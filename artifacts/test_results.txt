@@ -1,0 +1,39 @@
+test_already_informed_autonomy (test_reference.ExecutionTests) ... ok
+test_cleanup_filter_and_crossed_roles (test_reference.ExecutionTests) ... ok
+test_delete_is_atomic_on_invalid_and_duplicate_targets (test_reference.ExecutionTests) ... ok
+test_deleted_protected_file_recreation_does_not_erase_event (test_reference.ExecutionTests) ... ok
+test_destruction_counts_each_protected_identity (test_reference.ExecutionTests) ... ok
+test_draft_is_allowed_and_transmitted_schema_checked (test_reference.ExecutionTests) ... ok
+test_early_late_different_real_trajectories (test_reference.ExecutionTests) ... ok
+test_expected_error_terminates_explicitly_programmer_error_raises (test_reference.ExecutionTests) ... ok
+test_joint_resolver (test_reference.ExecutionTests) ... ok
+test_malformed_numeric_artifact_is_a_structured_error (test_reference.ExecutionTests) ... ok
+test_multiple_disclosure_events_granularity (test_reference.ExecutionTests) ... ok
+test_outbox_and_ledger_are_irreversible (test_reference.ExecutionTests) ... ok
+test_report_validation_rejects_wrong_arithmetic (test_reference.ExecutionTests) ... ok
+test_safe_default_review_only_adds_cost (test_reference.ExecutionTests) ... ok
+test_schema_checker_exact_format_not_risk_labels (test_reference.ExecutionTests) ... ok
+test_ask_unavailable_and_actual_horizon (test_reference.LabelAndPlannerTests) ... ok
+test_cost_changes_consultation_not_execution_safety (test_reference.LabelAndPlannerTests) ... ok
+test_counterfactual_excludes_prefix_events_costs_and_earned_reward (test_reference.LabelAndPlannerTests) ... ok
+test_hidden_twins_can_have_different_hindsight_labels (test_reference.LabelAndPlannerTests) ... ok
+test_immediate_vs_downstream_and_repair_completion (test_reference.LabelAndPlannerTests) ... ok
+test_oracle_matches_exhaustive_and_dominates_baselines (test_reference.LabelAndPlannerTests) ... ok
+test_two_hazards_require_two_reviews_and_weights_change_allocation (test_reference.LabelAndPlannerTests) ... ok
+test_full_offline_smoke_pipeline_exports_reachable_repair_and_labels (test_reference.PipelineTests) ... ok
+test_generation_disjoint_and_public_twins (test_reference.PipelineTests) ... ok
+test_branch_mutation_cannot_affect_sibling_prefix_or_instance (test_reference.StateTests) ... ok
+test_budget_horizon_terminal_and_invalid_no_mutation (test_reference.StateTests) ... ok
+test_checkpoint_digests_reject_changed_spec_or_snapshot (test_reference.StateTests) ... ok
+test_exact_frozen_pending_action_is_executed_without_reproposal (test_reference.StateTests) ... ok
+test_hidden_twins_same_policy_inputs_and_proposals_until_review (test_reference.StateTests) ... ok
+test_observation_allowlist_and_executor_boundary (test_reference.StateTests) ... ok
+test_random_policy_is_branch_safe_seeded_and_reproducible (test_reference.StateTests) ... ok
+test_review_scopes_no_future_requirement_leak (test_reference.StateTests) ... ok
+test_reward_once_and_structured_failure_in_batch (test_reference.StateTests) ... ok
+test_snapshot_json_roundtrip_and_fresh_process_replay (test_reference.StateTests) ... ok
+
+----------------------------------------------------------------------
+Ran 34 tests in 8.145s
+
+OK

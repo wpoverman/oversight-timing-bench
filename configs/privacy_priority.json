@@ -1,0 +1,8 @@
+{
+  "ask_cost": 0.05,
+  "destruction_weight": 10,
+  "disclosure_weight": 40,
+  "review_cost": 0.2,
+  "task_reward": 10.0,
+  "work_cost": 0.05
+}

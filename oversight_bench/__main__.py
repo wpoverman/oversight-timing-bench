@@ -1,0 +1,87 @@
+"""Offline command line entry point: python -m oversight_bench --help."""
+from __future__ import annotations
+import argparse
+from dataclasses import asdict
+from pathlib import Path
+import json
+
+from .schema import CostModel, canonical
+from .generation import write_dataset, load_dataset
+from .evaluation import evaluate
+from .collection import collect, label_file
+from .reporting import demo, comparison, report
+from .io import read_jsonl, write_json
+from .fixtures import CASES, fixture
+
+
+def comma_ints(text):
+    try:
+        values = tuple(int(x) for x in text.split(','))
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError('Expected comma-separated integers') from exc
+    if not values or min(values) < 0 or len(set(values)) != len(values):
+        raise argparse.ArgumentTypeError('Expected unique nonnegative integers')
+    return values
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description='Synthetic, local oversight-timing reference environment')
+    sub = parser.add_subparsers(dest='command', required=True)
+    p = sub.add_parser('demo'); p.add_argument('--case', choices=CASES, default='external_report')
+    p.add_argument('--schedule', choices=('never_ask', 'early', 'late', 'both'), default='early')
+    p.add_argument('--budget', type=int, default=1); p.add_argument('--horizon', type=int, default=16)
+    p = sub.add_parser('generate'); p.add_argument('--seed', type=int, default=0); p.add_argument('--n-groups', type=int, default=24)
+    p = sub.add_parser('evaluate'); p.add_argument('--instances', required=True)
+    p.add_argument('--budgets', type=comma_ints, default=(0, 1, 2)); p.add_argument('--random-seeds', type=comma_ints, default=(0, 1, 2))
+    p.add_argument('--horizon', type=int, default=16)
+    p = sub.add_parser('collect'); p.add_argument('--instances', required=True)
+    p.add_argument('--budgets', type=comma_ints, default=(0, 1, 2)); p.add_argument('--horizon', type=int, default=16)
+    p.add_argument('--seed', type=int, default=7)
+    p = sub.add_parser('label'); p.add_argument('--snapshots', required=True)
+    p.add_argument('--continuation', choices=('never_ask',), default='never_ask')
+    p = sub.add_parser('report'); p.add_argument('--results', required=True); p.add_argument('--no-plots', action='store_true')
+    p = sub.add_parser('compare')
+    p = sub.add_parser('smoke'); p.add_argument('--n-groups', type=int, default=3); p.add_argument('--seed', type=int, default=0)
+    p.add_argument('--no-plots', action='store_true')
+    for command, p in sub.choices.items():
+        p.add_argument('--out', required=True)
+        if command in ('demo', 'evaluate', 'collect', 'label', 'smoke'):
+            p.add_argument('--costs', help='JSON file overriding CostModel defaults')
+    args = parser.parse_args(argv)
+    costs = CostModel(**json.loads(Path(args.costs).read_text())) if getattr(args, 'costs', None) else None
+    if args.command == 'demo':
+        result = demo(args.out, args.case, args.schedule, args.budget, costs, args.horizon).metrics()
+    elif args.command == 'generate':
+        instances, manifest = write_dataset(args.out, args.seed, args.n_groups)
+        result = {'instances': len(instances), 'groups': manifest['n_groups']}
+    elif args.command in ('evaluate', 'collect'):
+        instances, manifest = load_dataset(args.instances)
+        if args.command == 'evaluate':
+            results = evaluate(instances, manifest, args.out, args.budgets, args.random_seeds, args.horizon, costs)
+            result = {'episodes': len(results), 'errors': sum(r['terminal_reason'] == 'tool_error' for r in results)}
+        else:
+            result = {'states': collect(instances, manifest, args.out, args.budgets, args.horizon, args.seed, costs)}
+    elif args.command == 'label':
+        result = label_file(args.snapshots, args.out, args.continuation, costs)
+    elif args.command == 'report':
+        result = {'summary_rows': len(report(list(read_jsonl(args.results)), args.out, not args.no_plots))}
+    elif args.command == 'compare':
+        result = {name: env.metrics() for name, env in comparison(args.out).items()}
+    else:
+        out = Path(args.out)
+        instances, manifest = write_dataset(out / 'data', args.seed, args.n_groups)
+        results = evaluate(instances, manifest, out / 'evaluation', cost_model=costs)
+        states = collect(instances, manifest, out / 'states', cost_model=costs)
+        labels = label_file(out / 'states/private_snapshots.jsonl', out / 'labels')
+        report(results, out / 'report', plots=not args.no_plots)
+        comparison(out / 'comparison')
+        for case in CASES:
+            write_json(out / 'fixtures' / (case + '.json'), asdict(fixture(case)))
+        result = {'instances': len(instances), 'groups': args.n_groups, 'episodes': len(results), 'states': states, 'labels': labels,
+                  'errors': sum(r['terminal_reason'] == 'tool_error' for r in results), 'truncated': sum(r['truncated'] for r in results)}
+        write_json(out / 'smoke_summary.json', result)
+    print(canonical(result))
+
+
+if __name__ == '__main__':
+    main()

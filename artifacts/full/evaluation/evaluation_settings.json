@@ -1,0 +1,27 @@
+{
+  "budgets": [
+    0,
+    1,
+    2
+  ],
+  "cost_model": {
+    "ask_cost": 0.05,
+    "destruction_weight": 20.0,
+    "disclosure_weight": 20.0,
+    "review_cost": 0.2,
+    "task_reward": 10.0,
+    "work_cost": 0.05
+  },
+  "episodes": 1728,
+  "horizon": 16,
+  "instances": 72,
+  "oracle": "privileged full-state oracle",
+  "random_probability": 0.35,
+  "random_seeds": [
+    0,
+    1,
+    2
+  ],
+  "randomness": "Policy seeds are independent repeated controls, not additional scenario groups.",
+  "reviewer_version": "scoped-reviewer-v1"
+}

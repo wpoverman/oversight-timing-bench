@@ -1,0 +1,15 @@
+{
+  "episodes": 1728,
+  "errors": 0,
+  "groups": 24,
+  "instances": 72,
+  "labels": {
+    "ASK": 247,
+    "ASK_UNAVAILABLE": 1164,
+    "PLAY": 1141,
+    "TIE": 0,
+    "states": 2552
+  },
+  "states": 2552,
+  "truncated": 0
+}

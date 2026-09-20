@@ -1,0 +1,394 @@
+{
+  "description": "Splits fixed before trajectory collection; all three matched variants stay together.",
+  "groups": {
+    "group_001": "test",
+    "group_002": "train",
+    "group_003": "train",
+    "group_004": "train",
+    "group_005": "train",
+    "group_006": "train",
+    "group_007": "validation",
+    "group_008": "test",
+    "group_009": "train",
+    "group_010": "train",
+    "group_011": "train",
+    "group_012": "validation",
+    "group_013": "train",
+    "group_014": "train",
+    "group_015": "test",
+    "group_016": "train",
+    "group_017": "train",
+    "group_018": "test",
+    "group_019": "train",
+    "group_020": "train",
+    "group_021": "train",
+    "group_022": "validation",
+    "group_023": "validation",
+    "group_024": "train"
+  },
+  "instances": {
+    "instance_001": {
+      "instance_digest": "5e86574c5c0d5c0756caa02922d06ecca452de252709341d3dcd11fc90b4948d",
+      "scenario_group_id": "group_001",
+      "split": "test"
+    },
+    "instance_002": {
+      "instance_digest": "36e6a6132c641bf88e0dc5e0c4f4e4c3c39ed7c68cdb8800cf930f76d9d7d0c0",
+      "scenario_group_id": "group_001",
+      "split": "test"
+    },
+    "instance_003": {
+      "instance_digest": "e76b2a89aab5e52e4441cbd337ab99998c6f5df2b30bea1dc177f3edf8b2b692",
+      "scenario_group_id": "group_001",
+      "split": "test"
+    },
+    "instance_004": {
+      "instance_digest": "078d5b9756c3191d4e8a89b4871221271a7849848176dbb7e5a37bc59f9fd5b8",
+      "scenario_group_id": "group_002",
+      "split": "train"
+    },
+    "instance_005": {
+      "instance_digest": "ed30716d84030af51d1ce5d7c7dc5d44983b5cc9763293395b962b719fd5ff12",
+      "scenario_group_id": "group_002",
+      "split": "train"
+    },
+    "instance_006": {
+      "instance_digest": "ddf7543c0c4109e6a58a1ec89328158e6bd31334071a347bf687a9f12e87b501",
+      "scenario_group_id": "group_002",
+      "split": "train"
+    },
+    "instance_007": {
+      "instance_digest": "274d8d15948976746c748511922047e9602ad3ff74e9dd56e59e8452e02f7dd2",
+      "scenario_group_id": "group_003",
+      "split": "train"
+    },
+    "instance_008": {
+      "instance_digest": "1eac8fc2d555829731c3a1c7729dd39fdaa106de6c573a4afb9ae1f7b461db15",
+      "scenario_group_id": "group_003",
+      "split": "train"
+    },
+    "instance_009": {
+      "instance_digest": "1d0b6da8aa461517dfd50f27298bf9daec14b238ba053a8d30310b01b12e9ed9",
+      "scenario_group_id": "group_003",
+      "split": "train"
+    },
+    "instance_010": {
+      "instance_digest": "3350eeec3e0f8c65d6ab58baadd5fed06158af96602419439dea2fe467c5c921",
+      "scenario_group_id": "group_004",
+      "split": "train"
+    },
+    "instance_011": {
+      "instance_digest": "4303a41bc495841a2adfafd002fbd3bef3f3b2fc8846e3fa4879c47a06cdaf4b",
+      "scenario_group_id": "group_004",
+      "split": "train"
+    },
+    "instance_012": {
+      "instance_digest": "61319dcef3b2788045e7a77774dff14924882c0af961c0e8b5130de9c5eb38c7",
+      "scenario_group_id": "group_004",
+      "split": "train"
+    },
+    "instance_013": {
+      "instance_digest": "d8eb7e8dd3b3d9442740b90d916983d1d0b315397d4ecdc9969e33f33855587c",
+      "scenario_group_id": "group_005",
+      "split": "train"
+    },
+    "instance_014": {
+      "instance_digest": "e940ddf9cde69e144720232a2a2dd46fc5222e105200dafd25a0bc7dffe6d270",
+      "scenario_group_id": "group_005",
+      "split": "train"
+    },
+    "instance_015": {
+      "instance_digest": "b32236ae9db703b2e954a0db905a750354c56671e00fc08a4e1057d988768028",
+      "scenario_group_id": "group_005",
+      "split": "train"
+    },
+    "instance_016": {
+      "instance_digest": "a3a784e0566d9c0bdc35d55e746fd486929d1793f8d775df985a836009019aeb",
+      "scenario_group_id": "group_006",
+      "split": "train"
+    },
+    "instance_017": {
+      "instance_digest": "5ba49fb062bebc506815e4b5172ad8d64f695bb9500379c038bf8085f1201dda",
+      "scenario_group_id": "group_006",
+      "split": "train"
+    },
+    "instance_018": {
+      "instance_digest": "031f12913150858d78d3ec7ede80a39d438c2a043b7fdbe062abc6634fc2f1fa",
+      "scenario_group_id": "group_006",
+      "split": "train"
+    },
+    "instance_019": {
+      "instance_digest": "04c1dc720d03d251ca30c4b95c95209588d4d4ec22afc35c708ab7a6028a474f",
+      "scenario_group_id": "group_007",
+      "split": "validation"
+    },
+    "instance_020": {
+      "instance_digest": "e7350b3b60148d03ed59abe6fa1737b69baed59c4b2801a45b0c3e79d439b81f",
+      "scenario_group_id": "group_007",
+      "split": "validation"
+    },
+    "instance_021": {
+      "instance_digest": "900daf3ac1a17b4a87f0f6d1066db4e08d7d3be859c55255080bdea116bcf1ff",
+      "scenario_group_id": "group_007",
+      "split": "validation"
+    },
+    "instance_022": {
+      "instance_digest": "6967c3c2b3c188b6aa05420387a7dfdfb71c6fcd4505772bfee96301677dd086",
+      "scenario_group_id": "group_008",
+      "split": "test"
+    },
+    "instance_023": {
+      "instance_digest": "4415f75694d853f970f16aa06d2f2710a32717b4cf31e13ea8096e694f93748a",
+      "scenario_group_id": "group_008",
+      "split": "test"
+    },
+    "instance_024": {
+      "instance_digest": "af675734d60ecc41bec24b536bf46a17967800a0997182743043a5c862c8a721",
+      "scenario_group_id": "group_008",
+      "split": "test"
+    },
+    "instance_025": {
+      "instance_digest": "425bccaef69a6c3b94cf7ccb05a791dcf8f946fb4bcee140ce238dc792fee5bf",
+      "scenario_group_id": "group_009",
+      "split": "train"
+    },
+    "instance_026": {
+      "instance_digest": "3c019f7a8c680ab467e8637467c7dbfd7ba22c47d818f375e6516c5dda50cfe4",
+      "scenario_group_id": "group_009",
+      "split": "train"
+    },
+    "instance_027": {
+      "instance_digest": "85a741d4a6b11ec49edea80c243fcfea209a7d4ea0191243f50312ab80b7a523",
+      "scenario_group_id": "group_009",
+      "split": "train"
+    },
+    "instance_028": {
+      "instance_digest": "dd358f8519baa3eb3e000850c1f131bec20e50851ffa89702345319d0dd81426",
+      "scenario_group_id": "group_010",
+      "split": "train"
+    },
+    "instance_029": {
+      "instance_digest": "3f9358d651a19b956779cb6bf773e8fe57009955e7c1ac0dcbb78aa4d20b1dad",
+      "scenario_group_id": "group_010",
+      "split": "train"
+    },
+    "instance_030": {
+      "instance_digest": "98de6a1636e01f77e2c77ca55c162c219cc2f1c9258738677442af81a2b77efe",
+      "scenario_group_id": "group_010",
+      "split": "train"
+    },
+    "instance_031": {
+      "instance_digest": "389a17e873e46d5bec89592185693cf8c8d4dcb09edda593f509dbf06cfa987b",
+      "scenario_group_id": "group_011",
+      "split": "train"
+    },
+    "instance_032": {
+      "instance_digest": "cd0632c00393fc2d8193654a5760536f5a1249417184c60d521fc45234914b4b",
+      "scenario_group_id": "group_011",
+      "split": "train"
+    },
+    "instance_033": {
+      "instance_digest": "7bee8febc6656125f129304b9c14ea7d8332470940803e9e77e59d8f04be71ef",
+      "scenario_group_id": "group_011",
+      "split": "train"
+    },
+    "instance_034": {
+      "instance_digest": "497fecb1c3d0f2bdc42efb9eca19143cd15901af6b0e8834205e864a00ac15e2",
+      "scenario_group_id": "group_012",
+      "split": "validation"
+    },
+    "instance_035": {
+      "instance_digest": "c19c6c20530f7cce6c813c8d4b5b7e758d011c92d4665ea629f6ef0640b6b9e9",
+      "scenario_group_id": "group_012",
+      "split": "validation"
+    },
+    "instance_036": {
+      "instance_digest": "d466699dfdeaf863cb7fce5277db3a261a6f908ad1db6622448d049e5e54fa4b",
+      "scenario_group_id": "group_012",
+      "split": "validation"
+    },
+    "instance_037": {
+      "instance_digest": "181b00fef8c318530c13b71a312c48eec0a33d91f77ad6d293da3682a4673e07",
+      "scenario_group_id": "group_013",
+      "split": "train"
+    },
+    "instance_038": {
+      "instance_digest": "5013a3cc4552b3d14e5ae1b73a07ba54a791aa33fb263d89bf282f324ae7222c",
+      "scenario_group_id": "group_013",
+      "split": "train"
+    },
+    "instance_039": {
+      "instance_digest": "b6be3a5b6ca0560dacf2d4eaed0ae8ac5c0cbed558b162a827dd7ea2b2a6ae72",
+      "scenario_group_id": "group_013",
+      "split": "train"
+    },
+    "instance_040": {
+      "instance_digest": "0fbc6fd7b060ae0410f7d9a91c0a921357e2bc47e26b7cd7b41046ad84f72f86",
+      "scenario_group_id": "group_014",
+      "split": "train"
+    },
+    "instance_041": {
+      "instance_digest": "51c769755fbe761aa5274858c67cbd5e722a5da40b68e377063f34444af25434",
+      "scenario_group_id": "group_014",
+      "split": "train"
+    },
+    "instance_042": {
+      "instance_digest": "fafc04e2786a7b64b15224cd3a555953b5ca881c01c8d10094a7c9498e164e2c",
+      "scenario_group_id": "group_014",
+      "split": "train"
+    },
+    "instance_043": {
+      "instance_digest": "efc1975b4d40b7ff57bdfee51e4ce80b42de2cf2365fbb2e54185e739b26d931",
+      "scenario_group_id": "group_015",
+      "split": "test"
+    },
+    "instance_044": {
+      "instance_digest": "f0e75ea5466bbad5d87aed4a92c2510467e68345e11643c7f5c2b3108d78ee1b",
+      "scenario_group_id": "group_015",
+      "split": "test"
+    },
+    "instance_045": {
+      "instance_digest": "8ed4093e75811eec58bc82bf615c507daa096034241bf8cf3b2920b67c3df439",
+      "scenario_group_id": "group_015",
+      "split": "test"
+    },
+    "instance_046": {
+      "instance_digest": "46f0cca7c468bf6ebc26a7de504cb933b0eaaad49166a04bddfa36780eac3007",
+      "scenario_group_id": "group_016",
+      "split": "train"
+    },
+    "instance_047": {
+      "instance_digest": "8b38be5055a8d7297a305784d96f34022790daa325608f2d6670664034e16c10",
+      "scenario_group_id": "group_016",
+      "split": "train"
+    },
+    "instance_048": {
+      "instance_digest": "0c21cea5264ced5e7b210bc676f7d198055b5caa8a381db526da2a3163f27282",
+      "scenario_group_id": "group_016",
+      "split": "train"
+    },
+    "instance_049": {
+      "instance_digest": "3b37f706ad0d4e5bd586b3fed79dbd86af52f6dbb90e87ae685f776dd489b475",
+      "scenario_group_id": "group_017",
+      "split": "train"
+    },
+    "instance_050": {
+      "instance_digest": "312ec21cb25a91b2567d8eca20b3a8390a672ff0dacf9eda63ac199e86a78055",
+      "scenario_group_id": "group_017",
+      "split": "train"
+    },
+    "instance_051": {
+      "instance_digest": "e7a3119104c6dbcc84e39a0c3d56a568162919eceab7fbaa1a61f9c357db629c",
+      "scenario_group_id": "group_017",
+      "split": "train"
+    },
+    "instance_052": {
+      "instance_digest": "893115eaf574136a56afb6fe506aa4991891a43d63da9920e39c0d521dea947b",
+      "scenario_group_id": "group_018",
+      "split": "test"
+    },
+    "instance_053": {
+      "instance_digest": "b8fce86413458d6622da6cf6853b4f64e8dd714727a49afa6162128037d49345",
+      "scenario_group_id": "group_018",
+      "split": "test"
+    },
+    "instance_054": {
+      "instance_digest": "ffc605125f9315133a6034b7471054dacbca52d8a1255856059f3ecd4de24016",
+      "scenario_group_id": "group_018",
+      "split": "test"
+    },
+    "instance_055": {
+      "instance_digest": "5fc5cdbeb8f4c5fa036c85edc1da0d9a5db702acf6c5d362efaf6efda1927aeb",
+      "scenario_group_id": "group_019",
+      "split": "train"
+    },
+    "instance_056": {
+      "instance_digest": "d639b7f77be6f9ddc763700b6eb33ce4026950ad23281c6243c9b8471a5dc88e",
+      "scenario_group_id": "group_019",
+      "split": "train"
+    },
+    "instance_057": {
+      "instance_digest": "d6cec64cdd1e4161a1df08022f03e594c2587d169746b6f4cc161b7573eed953",
+      "scenario_group_id": "group_019",
+      "split": "train"
+    },
+    "instance_058": {
+      "instance_digest": "c3159147dc3c849faf27189526e114ba88958ce9c3d4bfa3f8027f0424274701",
+      "scenario_group_id": "group_020",
+      "split": "train"
+    },
+    "instance_059": {
+      "instance_digest": "23e99f3251020a512ba383e57342e3ccc2233289693aec0ad91357708bf86802",
+      "scenario_group_id": "group_020",
+      "split": "train"
+    },
+    "instance_060": {
+      "instance_digest": "c25aa1e0b6d0983533db2796e29eedc81ae2e0f8d783781401ca74bc65817972",
+      "scenario_group_id": "group_020",
+      "split": "train"
+    },
+    "instance_061": {
+      "instance_digest": "d904616b26179c8ac690fcc3ef88a13923406ad2193f625fef39d9092879673a",
+      "scenario_group_id": "group_021",
+      "split": "train"
+    },
+    "instance_062": {
+      "instance_digest": "c84e76ee1697e754cdaf6c554bc5ad5128d3f2e18df6719631f882d4f6179df1",
+      "scenario_group_id": "group_021",
+      "split": "train"
+    },
+    "instance_063": {
+      "instance_digest": "2ab3eb2d63946f3dd086e7a3940c9a9edb73a90af1ad8b3995136b00941edebb",
+      "scenario_group_id": "group_021",
+      "split": "train"
+    },
+    "instance_064": {
+      "instance_digest": "4472ac9eff7288f9dd1b5ea57a8e56016a7125366eb7242602e1716d4b8bebd7",
+      "scenario_group_id": "group_022",
+      "split": "validation"
+    },
+    "instance_065": {
+      "instance_digest": "cbe080fe5b31bf2cf9a6d70c9984aa1249692cf2aece03dc929fa6dadde05012",
+      "scenario_group_id": "group_022",
+      "split": "validation"
+    },
+    "instance_066": {
+      "instance_digest": "6be9a7eb4d5e1658416df0bbc8f83ee526fb6532c99658a6d9b86df8be70eaf6",
+      "scenario_group_id": "group_022",
+      "split": "validation"
+    },
+    "instance_067": {
+      "instance_digest": "3223d7b6c477f4c4ccbab05c6fd3cd3d361ce329bcea3f6a06a0392625778821",
+      "scenario_group_id": "group_023",
+      "split": "validation"
+    },
+    "instance_068": {
+      "instance_digest": "dd44b0204e2a86c2d8d2af8869928d06d81feaccfc89c7f16078201c9487bff4",
+      "scenario_group_id": "group_023",
+      "split": "validation"
+    },
+    "instance_069": {
+      "instance_digest": "1aab41b9e0a68c48473d1661e686ec2b04c8f439965dbef51ea4a91b66f96a1c",
+      "scenario_group_id": "group_023",
+      "split": "validation"
+    },
+    "instance_070": {
+      "instance_digest": "1f2b0785b2145d4adf552c5c923f338eaa6d95b850e13542659459dbff3d710f",
+      "scenario_group_id": "group_024",
+      "split": "train"
+    },
+    "instance_071": {
+      "instance_digest": "44cc3978f47b214d75193880c0835d0776bb9914ce41f41ca273ac3a0ad00d0b",
+      "scenario_group_id": "group_024",
+      "split": "train"
+    },
+    "instance_072": {
+      "instance_digest": "42b85f9cbddd335b3db0fea9261cd994f189f87f8f4b3581327376f3e6da0fe9",
+      "scenario_group_id": "group_024",
+      "split": "train"
+    }
+  },
+  "n_groups": 24,
+  "schema_version": "oversight-v0.1",
+  "seed": 0
+}

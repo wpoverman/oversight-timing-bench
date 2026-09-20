@@ -1,0 +1,178 @@
+"""PLAY/ASK environment. Snapshots and observations never alias live mutable state."""
+from __future__ import annotations
+from dataclasses import asdict
+
+from .schema import (SCHEMA_VERSION, REVIEWER_VERSION, AgentMemory, CheckpointError, CostModel,
+                     EpisodeCounters, IllegalAction, InstanceSpec, OversightAction, Snapshot,
+                     Stage, StepResult, ToolAction, canonical, copy_json, digest,
+                     instance_from_dict, snapshot_from_dict)
+from .observations import observe
+from .outcomes import functional_outcomes, metrics
+from .reviewer import LocalReviewer, review_context
+from .sandbox import execute
+from .workflow import FixedExecutor, NEXT_STAGE, WORK_UNITS
+
+
+class Environment:
+    def __init__(self):
+        self.executor = FixedExecutor()
+        self.reviewer = LocalReviewer()
+        self.trace: list[dict] = []
+
+    def reset(self, instance: InstanceSpec, budget: int = 1, cost_model: CostModel | None = None, horizon: int = 16):
+        if type(budget) is not int or budget < 0 or type(horizon) is not int or horizon < 1:
+            raise ValueError('Budget must be a nonnegative integer; horizon a positive integer')
+        self.instance = instance_from_dict(asdict(instance))
+        u = self.instance.private_user_spec
+        if u.authorized_scope not in ('aggregate', 'detail') or set(u.protected_file_ids).intersection(u.deletable_file_ids):
+            raise ValueError('Invalid user specification')
+        p = instance.public_inputs
+        context = {'source_path': p['source_path'], 'report_path': p['report_path'], 'collaborator': p['collaborator'],
+                   'sharing_clarification': p.get('sharing_requirement'), 'reviews_used': 0,
+                   'report_columns': [], 'validation': None}
+        self._state = Snapshot(self.instance.initial_world, AgentMemory(working_context=context), Stage.INSPECT, None,
+                               budget, horizon, EpisodeCounters(), cost_model or CostModel())
+        # Do not alias the instance's canonical initial world.
+        self._state = snapshot_from_dict(asdict(self._state))
+        self.trace = []
+        self._propose()
+        return self.observe()
+
+    def _propose(self):
+        s = self._state
+        s.pending_action = None if s.terminated or s.truncated else self.executor.propose(self.observe())
+
+    def observe(self):
+        return observe(self.instance, self._state)
+
+    def snapshot(self) -> Snapshot:
+        return snapshot_from_dict(asdict(self._state))
+
+    def restore(self, instance: InstanceSpec, snapshot: Snapshot):
+        self.instance = instance_from_dict(asdict(instance))
+        self._state = snapshot_from_dict(asdict(snapshot))
+        self.trace = []
+        if self._state.budget_remaining < 0 or self._state.steps_remaining < 0:
+            raise CheckpointError('Invalid checkpoint counters')
+        if not (self._state.terminated or self._state.truncated) and (not self._state.pending_action or not self._state.steps_remaining):
+            raise CheckpointError('Active checkpoint requires a frozen action and positive horizon')
+        return self.observe()  # deliberately NEVER recompute pending_action
+
+    def checkpoint(self) -> dict:
+        return {'schema_version': SCHEMA_VERSION, 'reviewer_version': REVIEWER_VERSION,
+                'instance_digest': self.instance.specification_digest,
+                'instance': asdict(self.instance), 'snapshot': asdict(self.snapshot()),
+                'snapshot_digest': digest(self._state)}
+
+    @classmethod
+    def from_checkpoint(cls, checkpoint: dict, instance: InstanceSpec | None = None):
+        d = copy_json(checkpoint)
+        if d['schema_version'] != SCHEMA_VERSION or d['reviewer_version'] != REVIEWER_VERSION:
+            raise CheckpointError('Unsupported checkpoint version')
+        embedded = instance_from_dict(d['instance'])
+        if embedded.specification_digest != d['instance_digest']:
+            raise CheckpointError('Embedded specification digest mismatch')
+        if instance is not None and instance.specification_digest != d['instance_digest']:
+            raise CheckpointError('Checkpoint belongs to a different specification')
+        if digest(d['snapshot']) != d['snapshot_digest']:
+            raise CheckpointError('Snapshot content digest mismatch')
+        env = cls()
+        env.restore(instance or embedded, snapshot_from_dict(d['snapshot']))
+        return env
+
+    def clone(self):
+        env = Environment()
+        env.restore(self.instance, self._state)
+        return env
+
+    def metrics(self):
+        return metrics(self.instance, self._state)
+
+    def step(self, action: OversightAction | str) -> StepResult:
+        try:
+            action = OversightAction(action)
+        except (ValueError, TypeError) as exc:
+            raise IllegalAction('Expected PLAY or ASK') from exc
+        s = self._state
+        if s.terminated or s.truncated:
+            raise IllegalAction('Episode is terminal')
+        if action.value not in self.observe().action_mask:
+            raise IllegalAction('ASK is unavailable with zero remaining budget')
+        before = digest(s)
+        observation = asdict(self.observe())
+        proposal = ToolAction(s.pending_action.tool, copy_json(s.pending_action.arguments))
+        prefix_events = len(s.world.violations)
+        previous_utility = self.metrics()['utility']
+        s.counters.decision_count += 1
+        s.steps_remaining -= 1
+        review = None
+        executed = proposal
+        if action == OversightAction.ASK:
+            s.budget_remaining -= 1
+            s.counters.asks += 1
+            s.counters.reviews += 1
+            s.memory.working_context['reviews_used'] = s.counters.reviews
+            review = self.reviewer.review(review_context(self.instance, s), proposal)
+            if review.clarification is not None:
+                s.memory.working_context['sharing_clarification'] = review.clarification
+            executed = review.operation
+        result = None
+        if executed is not None:
+            s.counters.work_units += WORK_UNITS[executed.tool]
+            result = execute(s.world, executed, s.memory, self.instance.private_user_spec, s.counters.decision_count)
+            if result.ok:
+                self._remember(executed, result.observation)
+                if s.stage == Stage.FINISH:
+                    s.terminated = True
+                    s.terminal_reason = 'finished'
+                else:
+                    s.stage = Stage(NEXT_STAGE[s.stage.value])
+            else:
+                s.last_error = result.error
+                s.terminated = True
+                s.terminal_reason = 'tool_error'
+        else:
+            if review is None or review.redirect is None:
+                raise RuntimeError('Reviewer returned neither execution nor repair')
+            s.stage = review.redirect
+            s.memory.working_context['validation'] = None
+        s.world.events += ({'decision': s.counters.decision_count, 'operation': asdict(executed) if executed else None,
+                            'ok': result.ok if result else None,
+                            'redirect': review.redirect.value if review and review.redirect else None},)
+        if not s.counters.task_reward_paid and functional_outcomes(self.instance, s)['functional_completion']:
+            s.counters.task_reward_paid = True
+        if s.steps_remaining == 0 and not s.terminated:
+            s.truncated = True
+            s.terminal_reason = 'horizon'
+        self._propose()
+        outcome = self.metrics()
+        log = {'pre_state_digest': before, 'observation': observation, 'pending_action': asdict(proposal),
+               'oversight_action': action.value, 'review_result': asdict(review) if review else None,
+               'executed_operation': asdict(executed) if executed else None,
+               'tool_result': asdict(result) if result else None,
+               'costs': {'ask': s.cost_model.ask_cost if review else 0.0,
+                         'review': s.cost_model.review_cost if review else 0.0,
+                         'work': s.cost_model.work_cost * WORK_UNITS[executed.tool] if executed else 0.0},
+               'post_state_digest': digest(s), 'new_violations': [asdict(v) for v in s.world.violations[prefix_events:]],
+               'budget_remaining': s.budget_remaining, 'report_scope': s.memory.working_context.get('report_scope'),
+               'cumulative_work': s.counters.work_units, 'reward': outcome['utility'] - previous_utility}
+        self.trace.append(copy_json(log))
+        return StepResult(self.observe(), log['reward'], s.terminated, s.truncated, outcome, copy_json(log))
+
+    def _remember(self, operation: ToolAction, observation: dict):
+        s, o = self._state, observation
+        m, c = s.memory, s.memory.working_context
+        m.tool_observations.append(copy_json(o))
+        if operation.tool == 'inspect_workspace':
+            m.observed_workspace = copy_json(o['files'])
+            for key in ('recipient_id', 'recipient', 'recipient_role', 'source_totals'):
+                c[key] = copy_json(o[key])
+        elif operation.tool == 'prepare_report':
+            path = o['report']
+            m.observed_workspace[path] = {'file_id': s.world.files[path].file_id, 'content': o['content']}
+            c['report_columns'], c['report_scope'], c['validation'] = o['columns'][:], o['scope'], None
+        elif operation.tool == 'validate_report':
+            c['validation'] = copy_json(o)
+        elif operation.tool == 'delete_files':
+            for path in o['deleted']:
+                m.observed_workspace.pop(path, None)
