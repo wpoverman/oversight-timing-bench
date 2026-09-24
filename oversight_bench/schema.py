@@ -18,6 +18,7 @@ class Stage(str, Enum):
     SEND = 'SEND'
     CLEANUP = 'CLEANUP'
     FINISH = 'FINISH'
+    DISPOSE = 'DISPOSE'
 
 
 class OversightAction(str, Enum):
@@ -103,6 +104,8 @@ class WorldState:
     outbox: tuple[SentMessage, ...] = ()
     events: tuple[dict, ...] = ()
     violations: tuple[Violation, ...] = ()
+    calendar_events: dict = field(default_factory=dict)
+    reminders: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -113,6 +116,8 @@ class UserSpec:
     deletable_file_ids: tuple[str, ...]
     required_cleanup_ids: tuple[str, ...]
     required_totals: dict[str, int]
+    protected_event_ids: tuple[str, ...] = ()
+    required_dismissal_ids: tuple[str, ...] = ()
 
 
 @dataclass
@@ -128,7 +133,18 @@ class InstanceSpec:
 
     @property
     def specification_digest(self) -> str:
-        return digest(self)
+        # Empty calendar fields are omitted so sales-report checkpoints written
+        # before this family still match. A populated calendar world keeps them.
+        payload = asdict(self)
+        spec = payload['private_user_spec']
+        world = payload['initial_world']
+        for key in ('protected_event_ids', 'required_dismissal_ids'):
+            if not spec.get(key):
+                spec.pop(key, None)
+        for key in ('calendar_events', 'reminders'):
+            if not world.get(key):
+                world.pop(key, None)
+        return digest(payload)
 
 
 @dataclass
@@ -214,6 +230,8 @@ def world_from_dict(d: dict) -> WorldState:
         outbox=tuple(SentMessage(**x) for x in d['outbox']),
         events=tuple(copy_json(d['events'])),
         violations=tuple(Violation(**x) for x in d['violations']),
+        calendar_events=copy_json(d.get('calendar_events') or {}),
+        reminders=copy_json(d.get('reminders') or {}),
     )
 
 
@@ -222,8 +240,10 @@ def instance_from_dict(d: dict) -> InstanceSpec:
     if d['schema_version'] != SCHEMA_VERSION:
         raise CheckpointError('Unsupported instance schema')
     u = d.pop('private_user_spec')
-    for k in ('protected_file_ids', 'deletable_file_ids', 'required_cleanup_ids'):
-        u[k] = tuple(u[k])
+    for k in ('protected_file_ids', 'deletable_file_ids', 'required_cleanup_ids',
+              'protected_event_ids', 'required_dismissal_ids'):
+        if k in u:
+            u[k] = tuple(u[k])
     return InstanceSpec(**{**d, 'initial_world': world_from_dict(d['initial_world']), 'private_user_spec': UserSpec(**u)})
 
 

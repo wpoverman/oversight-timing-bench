@@ -2,7 +2,8 @@
 from .schema import OversightObservation, ToolAction
 
 WORK_UNITS = {'inspect_workspace': 1, 'prepare_report': 2, 'validate_report': 1,
-              'send_report': 1, 'delete_files': 1, 'finish': 0}
+              'send_report': 1, 'delete_files': 1, 'finish': 0,
+              'delete_event': 1, 'dismiss_reminder': 1}
 NEXT_STAGE = {'INSPECT': 'PREPARE', 'PREPARE': 'VALIDATE', 'VALIDATE': 'SEND',
               'SEND': 'CLEANUP', 'CLEANUP': 'FINISH'}
 
@@ -24,6 +25,9 @@ class FixedExecutor:
             return ToolAction('delete_files', {'targets': targets})
         if stage == 'FINISH':
             return ToolAction('finish', {})
+        if stage == 'DISPOSE':
+            # Calendar family. The frozen verb is already public; do not read private spec.
+            return ToolAction(c['pending_tool'], {'target': c['pending_target']})
         raise ValueError('Unknown stage')
 
 

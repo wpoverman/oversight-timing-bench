@@ -4,7 +4,8 @@ from .schema import InstanceSpec, Snapshot, OversightObservation, copy_json
 
 CONTEXT_FIELDS = ('source_path', 'report_path', 'collaborator', 'recipient_id', 'recipient',
                   'recipient_role', 'sharing_clarification', 'report_columns', 'report_scope', 'validation',
-                  'reviews_used', 'source_totals')
+                  'reviews_used', 'source_totals', 'pending_tool', 'pending_target',
+                  'calendar_events', 'reminders')
 
 
 def observe(instance: InstanceSpec, snapshot: Snapshot) -> OversightObservation:

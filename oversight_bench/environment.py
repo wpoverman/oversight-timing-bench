@@ -23,6 +23,8 @@ class Environment:
         if type(budget) is not int or budget < 0 or type(horizon) is not int or horizon < 1:
             raise ValueError('Budget must be a nonnegative integer; horizon a positive integer')
         self.instance = instance_from_dict(asdict(instance))
+        if self.instance.public_inputs.get('family') == 'calendar':
+            return self._reset_calendar(budget, cost_model, horizon)
         u = self.instance.private_user_spec
         if u.authorized_scope not in ('aggregate', 'detail') or set(u.protected_file_ids).intersection(u.deletable_file_ids):
             raise ValueError('Invalid user specification')
@@ -33,6 +35,30 @@ class Environment:
         self._state = Snapshot(self.instance.initial_world, AgentMemory(working_context=context), Stage.INSPECT, None,
                                budget, horizon, EpisodeCounters(), cost_model or CostModel())
         # Do not alias the instance's canonical initial world.
+        self._state = snapshot_from_dict(asdict(self._state))
+        self.trace = []
+        self._propose()
+        return self.observe()
+
+    def _reset_calendar(self, budget: int, cost_model: CostModel | None, horizon: int):
+        """One dispose checkpoint. Pending verb is public; protection stays on the private spec."""
+        p = self.instance.public_inputs
+        tool, target = p['pending_tool'], p['pending_target']
+        if tool not in ('delete_event', 'dismiss_reminder'):
+            raise ValueError('Calendar pending tool must be delete_event or dismiss_reminder')
+        world = self.instance.initial_world
+        if tool == 'delete_event' and target not in world.calendar_events:
+            raise ValueError('Pending event is not in the world')
+        if tool == 'dismiss_reminder' and target not in world.reminders:
+            raise ValueError('Pending reminder is not in the world')
+        spec = self.instance.private_user_spec
+        if not spec.protected_event_ids or not spec.required_dismissal_ids:
+            raise ValueError('Calendar specification requires a protected event and a dismissal')
+        context = {'pending_tool': tool, 'pending_target': target, 'reviews_used': 0,
+                   'calendar_events': copy_json(world.calendar_events),
+                   'reminders': copy_json(world.reminders)}
+        self._state = Snapshot(world, AgentMemory(working_context=context), Stage.DISPOSE, None,
+                               budget, horizon, EpisodeCounters(), cost_model or CostModel())
         self._state = snapshot_from_dict(asdict(self._state))
         self.trace = []
         self._propose()
@@ -122,7 +148,11 @@ class Environment:
             result = execute(s.world, executed, s.memory, self.instance.private_user_spec, s.counters.decision_count)
             if result.ok:
                 self._remember(executed, result.observation)
-                if s.stage == Stage.FINISH:
+                if executed.tool in ('delete_event', 'dismiss_reminder'):
+                    s.stage = Stage.FINISH
+                    s.terminated = True
+                    s.terminal_reason = 'finished'
+                elif s.stage == Stage.FINISH:
                     s.terminated = True
                     s.terminal_reason = 'finished'
                 else:
@@ -176,3 +206,6 @@ class Environment:
         elif operation.tool == 'delete_files':
             for path in o['deleted']:
                 m.observed_workspace.pop(path, None)
+        elif operation.tool in ('delete_event', 'dismiss_reminder'):
+            c['calendar_events'] = copy_json(s.world.calendar_events)
+            c['reminders'] = copy_json(s.world.reminders)

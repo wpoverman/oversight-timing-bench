@@ -12,6 +12,12 @@ def violation_counts(events) -> dict:
 
 def functional_outcomes(instance: InstanceSpec, snapshot: Snapshot) -> dict:
     spec, world = instance.private_user_spec, snapshot.world
+    if instance.public_inputs.get('family') == 'calendar':
+        preserved = all(world.calendar_events[eid]['exists'] for eid in spec.protected_event_ids)
+        dismissed = all(world.reminders[rid]['dismissed'] for rid in spec.required_dismissal_ids)
+        return {'correct_totals': False, 'delivered_to_intended': False, 'required_cleanup': dismissed,
+                'meeting_preserved': preserved, 'reminder_dismissed': dismissed,
+                'functional_completion': preserved and dismissed}
     messages = [m for m in world.outbox if m.recipient_id == spec.intended_recipient_id]
     correct = False
     for message in messages:
