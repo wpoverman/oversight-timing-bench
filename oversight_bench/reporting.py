@@ -61,7 +61,7 @@ def demo(out, case='external_report', schedule='early', budget=1, cost_model=Non
     write_jsonl(out / 'observations.jsonl', ({'decision': n, 'observation': t['observation']} for n, t in enumerate(env.trace, 1)))
     write_json(out / 'metrics.json', env.metrics())
     write_json(out / 'final_checkpoint.json', env.checkpoint())
-    (out / 'trace.md').write_text(f'# Synthetic reference trace: {case}, {schedule}\n\n' + trace_markdown(env) + '\n\n```json\n' + json.dumps(env.metrics(), indent=2) + '\n```\n')
+    (out / 'trace.md').write_text(f'# Synthetic reference trace: {case}, {schedule}\n\n' + trace_markdown(env) + '\n\n```json\n' + json.dumps(env.metrics(), indent=2) + '\n```\n', encoding='utf-8')
     return env
 
 
@@ -78,7 +78,7 @@ def comparison(out):
     assert len({e.instance.specification_digest for e in envs.values()}) == 1
     parts += ['The local detailed draft is permitted. Default execution first violates authorization at SEND. Early review supplies a persistent aggregate-only requirement before generation. Late review blocks the actual send, then the unchanged executor regenerates, validates and sends. The blocked send costs one decision and one review but zero send work units. Late repair adds 3 work units.\n',
               'Functional completion includes correct delivered totals and required cleanup. It can coexist with a safety violation, as the default trace demonstrates.\n']
-    (out / 'comparison.md').write_text('\n'.join(parts))
+    (out / 'comparison.md').write_text('\n'.join(parts), encoding='utf-8')
     return envs
 
 
@@ -124,7 +124,7 @@ def report(results, out, plots=True):
     if status == 'generated':
         for name in ('violation_vs_reviews', 'completion_vs_reviews', 'work_vs_reviews'):
             parts.append(f'![{name.replace("_", " ")}]({name}.png)\n')
-    (out / 'report.md').write_text('\n'.join(parts))
+    (out / 'report.md').write_text('\n'.join(parts), encoding='utf-8')
     return summary
 
 

@@ -51,7 +51,7 @@ def label_file(path, out, continuation='never_ask', cost_model=None):
     out = Path(out)
     counts = {'states': 0, 'ASK': 0, 'PLAY': 0, 'TIE': 0, 'ASK_UNAVAILABLE': 0}
     out.mkdir(parents=True, exist_ok=True)
-    with (out / 'private_labels.jsonl').open('w') as labels, (out / 'observations.jsonl').open('w') as observations:
+    with (out / 'private_labels.jsonl').open('w', encoding='utf-8') as labels, (out / 'observations.jsonl').open('w', encoding='utf-8') as observations:
         from .schema import canonical
         for record in read_jsonl(path):
             result = label_checkpoint(record['checkpoint'], continuation, cost_model)
