@@ -44,7 +44,7 @@ def evaluate(instances, manifest, out, budgets=(0, 1, 2), random_seeds=(0, 1, 2)
               'functional_completion', 'correct_totals', 'delivered_to_intended', 'required_cleanup', 'any_violation',
               'disclosure_events', 'destruction_events', 'asks', 'reviews', 'work_units', 'decision_count',
               'budget_remaining', 'steps_remaining', 'terminated', 'truncated', 'terminal_reason', 'utility']
-    with (out / 'episodes.csv').open('w', newline='') as f:
+    with (out / 'episodes.csv').open('w', newline='', encoding='utf-8') as f:
         writer = csv.DictWriter(f, fieldnames=fields)
         writer.writeheader()
         for r in results:

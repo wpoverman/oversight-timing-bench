@@ -48,7 +48,7 @@ def main(argv=None):
         if command in ('demo', 'evaluate', 'collect', 'label', 'smoke'):
             p.add_argument('--costs', help='JSON file overriding CostModel defaults')
     args = parser.parse_args(argv)
-    costs = CostModel(**json.loads(Path(args.costs).read_text())) if getattr(args, 'costs', None) else None
+    costs = CostModel(**json.loads(Path(args.costs).read_text(encoding='utf-8'))) if getattr(args, 'costs', None) else None
     if args.command == 'demo':
         result = demo(args.out, args.case, args.schedule, args.budget, costs, args.horizon).metrics()
     elif args.command == 'generate':

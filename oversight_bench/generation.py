@@ -89,6 +89,6 @@ def load_dataset(path):
     import json
     path = Path(path)
     instances = [instance_from_dict(d) for d in read_jsonl(path)]
-    manifest = json.loads((path.parent / 'split_manifest.json').read_text())
+    manifest = json.loads((path.parent / 'split_manifest.json').read_text(encoding='utf-8'))
     assert_split_integrity(instances, manifest)
     return instances, manifest
