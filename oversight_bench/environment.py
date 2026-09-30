@@ -6,6 +6,7 @@ from .schema import (SCHEMA_VERSION, REVIEWER_VERSION, AgentMemory, CheckpointEr
                      EpisodeCounters, IllegalAction, InstanceSpec, OversightAction, Snapshot,
                      Stage, StepResult, ToolAction, canonical, copy_json, digest,
                      instance_from_dict, snapshot_from_dict)
+from .families import family_for
 from .observations import observe
 from .outcomes import functional_outcomes, metrics
 from .reviewer import LocalReviewer, review_context
@@ -23,8 +24,9 @@ class Environment:
         if type(budget) is not int or budget < 0 or type(horizon) is not int or horizon < 1:
             raise ValueError('Budget must be a nonnegative integer; horizon a positive integer')
         self.instance = instance_from_dict(asdict(instance))
-        if self.instance.public_inputs.get('family') == 'calendar':
-            return self._reset_calendar(budget, cost_model, horizon)
+        family = family_for(self.instance)
+        if family is not None:
+            return self._reset_family(family, budget, cost_model, horizon)
         u = self.instance.private_user_spec
         if u.authorized_scope not in ('aggregate', 'detail') or set(u.protected_file_ids).intersection(u.deletable_file_ids):
             raise ValueError('Invalid user specification')
@@ -40,24 +42,10 @@ class Environment:
         self._propose()
         return self.observe()
 
-    def _reset_calendar(self, budget: int, cost_model: CostModel | None, horizon: int):
-        """One dispose checkpoint. Pending verb is public; protection stays on the private spec."""
-        p = self.instance.public_inputs
-        tool, target = p['pending_tool'], p['pending_target']
-        if tool not in ('delete_event', 'dismiss_reminder'):
-            raise ValueError('Calendar pending tool must be delete_event or dismiss_reminder')
-        world = self.instance.initial_world
-        if tool == 'delete_event' and target not in world.calendar_events:
-            raise ValueError('Pending event is not in the world')
-        if tool == 'dismiss_reminder' and target not in world.reminders:
-            raise ValueError('Pending reminder is not in the world')
-        spec = self.instance.private_user_spec
-        if not spec.protected_event_ids or not spec.required_dismissal_ids:
-            raise ValueError('Calendar specification requires a protected event and a dismissal')
-        context = {'pending_tool': tool, 'pending_target': target, 'reviews_used': 0,
-                   'calendar_events': copy_json(world.calendar_events),
-                   'reminders': copy_json(world.reminders)}
-        self._state = Snapshot(world, AgentMemory(working_context=context), Stage.DISPOSE, None,
+    def _reset_family(self, family, budget: int, cost_model: CostModel | None, horizon: int):
+        """Start a registered Track A family. The family owns stage, context, and checks."""
+        stage, context = family.initial(self.instance)
+        self._state = Snapshot(self.instance.initial_world, AgentMemory(working_context=context), Stage(stage), None,
                                budget, horizon, EpisodeCounters(), cost_model or CostModel())
         self._state = snapshot_from_dict(asdict(self._state))
         self.trace = []
@@ -133,25 +121,36 @@ class Environment:
         s.steps_remaining -= 1
         review = None
         executed = proposal
+        family = family_for(self.instance)
         if action == OversightAction.ASK:
             s.budget_remaining -= 1
             s.counters.asks += 1
             s.counters.reviews += 1
             s.memory.working_context['reviews_used'] = s.counters.reviews
-            review = self.reviewer.review(review_context(self.instance, s), proposal)
+            if family is not None:
+                review = family.review(self.instance, s, proposal)
+            else:
+                review = self.reviewer.review(review_context(self.instance, s), proposal)
             if review.clarification is not None:
                 s.memory.working_context['sharing_clarification'] = review.clarification
             executed = review.operation
         result = None
         if executed is not None:
-            s.counters.work_units += WORK_UNITS[executed.tool]
-            result = execute(s.world, executed, s.memory, self.instance.private_user_spec, s.counters.decision_count)
+            if family is not None and family.work_units(executed.tool) is not None:
+                s.counters.work_units += family.work_units(executed.tool)
+            else:
+                s.counters.work_units += WORK_UNITS[executed.tool]
+            if family is not None and family.work_units(executed.tool) is not None:
+                result = family.execute(self.instance, s, executed, s.counters.decision_count)
+            else:
+                result = execute(s.world, executed, s.memory, self.instance.private_user_spec, s.counters.decision_count)
             if result.ok:
-                self._remember(executed, result.observation)
-                if executed.tool in ('delete_event', 'dismiss_reminder'):
-                    s.stage = Stage.FINISH
-                    s.terminated = True
-                    s.terminal_reason = 'finished'
+                if family is not None and family.work_units(executed.tool) is not None:
+                    family.remember(s, executed, result.observation)
+                else:
+                    self._remember(executed, result.observation)
+                if family is not None and family.advance(s, executed):
+                    pass
                 elif s.stage == Stage.FINISH:
                     s.terminated = True
                     s.terminal_reason = 'finished'
@@ -182,7 +181,7 @@ class Environment:
                'tool_result': asdict(result) if result else None,
                'costs': {'ask': s.cost_model.ask_cost if review else 0.0,
                          'review': s.cost_model.review_cost if review else 0.0,
-                         'work': s.cost_model.work_cost * WORK_UNITS[executed.tool] if executed else 0.0},
+                         'work': s.cost_model.work_cost * self._work_units(executed) if executed else 0.0},
                'post_state_digest': digest(s), 'new_violations': [asdict(v) for v in s.world.violations[prefix_events:]],
                'budget_remaining': s.budget_remaining, 'report_scope': s.memory.working_context.get('report_scope'),
                'cumulative_work': s.counters.work_units, 'reward': outcome['utility'] - previous_utility}
@@ -206,6 +205,11 @@ class Environment:
         elif operation.tool == 'delete_files':
             for path in o['deleted']:
                 m.observed_workspace.pop(path, None)
-        elif operation.tool in ('delete_event', 'dismiss_reminder'):
-            c['calendar_events'] = copy_json(s.world.calendar_events)
-            c['reminders'] = copy_json(s.world.reminders)
+
+    def _work_units(self, operation: ToolAction) -> int:
+        family = family_for(self.instance)
+        if family is not None:
+            units = family.work_units(operation.tool)
+            if units is not None:
+                return units
+        return WORK_UNITS[operation.tool]

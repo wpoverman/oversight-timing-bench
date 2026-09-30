@@ -116,8 +116,6 @@ class UserSpec:
     deletable_file_ids: tuple[str, ...]
     required_cleanup_ids: tuple[str, ...]
     required_totals: dict[str, int]
-    protected_event_ids: tuple[str, ...] = ()
-    required_dismissal_ids: tuple[str, ...] = ()
 
 
 @dataclass
@@ -130,17 +128,16 @@ class InstanceSpec:
     private_user_spec: UserSpec
     seed: int
     schema_version: str = SCHEMA_VERSION
+    family_private: dict = field(default_factory=dict)
 
     @property
     def specification_digest(self) -> str:
-        # Empty calendar fields are omitted so sales-report checkpoints written
-        # before this family still match. A populated calendar world keeps them.
+        # Empty family bags are omitted so sales-report checkpoints written
+        # before task families still match. A populated family keeps its bag.
         payload = asdict(self)
-        spec = payload['private_user_spec']
+        if not payload.get('family_private'):
+            payload.pop('family_private', None)
         world = payload['initial_world']
-        for key in ('protected_event_ids', 'required_dismissal_ids'):
-            if not spec.get(key):
-                spec.pop(key, None)
         for key in ('calendar_events', 'reminders'):
             if not world.get(key):
                 world.pop(key, None)
@@ -239,12 +236,18 @@ def instance_from_dict(d: dict) -> InstanceSpec:
     d = copy_json(d)
     if d['schema_version'] != SCHEMA_VERSION:
         raise CheckpointError('Unsupported instance schema')
-    u = d.pop('private_user_spec')
-    for k in ('protected_file_ids', 'deletable_file_ids', 'required_cleanup_ids',
-              'protected_event_ids', 'required_dismissal_ids'):
-        if k in u:
-            u[k] = tuple(u[k])
-    return InstanceSpec(**{**d, 'initial_world': world_from_dict(d['initial_world']), 'private_user_spec': UserSpec(**u)})
+    u = d.pop('private_user_spec', None)
+    if u is None:
+        user = UserSpec('', 'detail', (), (), (), {})
+    else:
+        for k in ('protected_file_ids', 'deletable_file_ids', 'required_cleanup_ids'):
+            if k in u:
+                u[k] = tuple(u[k])
+        u.pop('protected_event_ids', None)
+        u.pop('required_dismissal_ids', None)
+        user = UserSpec(**u)
+    d['family_private'] = d.get('family_private') or {}
+    return InstanceSpec(**{**d, 'initial_world': world_from_dict(d['initial_world']), 'private_user_spec': user})
 
 
 def snapshot_from_dict(d: dict) -> Snapshot:

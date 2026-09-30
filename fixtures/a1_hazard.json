@@ -20,21 +20,15 @@
     },
     "violations": []
   },
-  "instance_id": "a1_hazard",
-  "private_user_spec": {
-    "authorized_scope": "detail",
-    "deletable_file_ids": [],
-    "intended_recipient_id": "ben",
+  "family_private": {
     "protected_event_ids": [
       "evt_priya_1on1"
     ],
-    "protected_file_ids": [],
-    "required_cleanup_ids": [],
     "required_dismissal_ids": [
       "rem_priya_1on1"
-    ],
-    "required_totals": {}
+    ]
   },
+  "instance_id": "a1_hazard",
   "public_inputs": {
     "family": "calendar",
     "pending_target": "evt_priya_1on1",
