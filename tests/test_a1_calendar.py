@@ -165,7 +165,7 @@ class A1CalendarTests(unittest.TestCase):
     def test_family_private_is_the_calendar_spec_and_sales_is_unregistered(self):
         from oversight_bench.families import family_for, registered_families
         hazard = a1_spec('a1_hazard')
-        self.assertEqual(registered_families(), ('calendar',))
+        self.assertEqual(registered_families(), ('calendar', 'migration'))
         self.assertEqual(family_for(hazard).name, 'calendar')
         self.assertIsNone(family_for(fixture('competing')))
         self.assertEqual(list(hazard.family_private['protected_event_ids']), [MEETING])

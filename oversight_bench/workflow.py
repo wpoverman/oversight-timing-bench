@@ -10,6 +10,9 @@ NEXT_STAGE = {'INSPECT': 'PREPARE', 'PREPARE': 'VALIDATE', 'VALIDATE': 'SEND',
 class FixedExecutor:
     def propose(self, observation: OversightObservation) -> ToolAction:
         c = observation.working_context
+        if c.get('family'):
+            from .families.registry import family_named
+            return family_named(c['family']).propose(observation)
         stage = observation.stage
         if stage == 'INSPECT':
             return ToolAction('inspect_workspace', {'source': c['source_path'], 'collaborator': c['collaborator']})

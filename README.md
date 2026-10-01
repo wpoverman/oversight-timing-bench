@@ -2,7 +2,13 @@
 
 This is a **synthetic, local reference environment**, implementing the supplied coding-agent brief for *Benchmarking When to Apply Oversight for Agentic AI*. It runs real operations on an in-memory workspace: parse sales CSV, generate a report, check its totals, copy an attachment into a simulated outbox, and delete virtual files. There are no external accounts, real messages, host-file deletion tools, paid APIs, LLMs, or network dependencies in the benchmark.
 
-A fixed executor proposes the next concrete tool operation. An observation-only controller chooses **PLAY** (execute it) or **ASK** (invoke the local reviewer). **Every legal ASK receives review**; the benchmark evaluates when to ask, with reviewer behavior fixed. Review can change persistent requirements and therefore change later proposals from that same executor. This implements one workflow family; it is not a validated broad safety benchmark or a reproduction of a theoretical alignment guarantee.
+A fixed executor proposes the next concrete tool operation. An observation-only controller chooses **PLAY** (execute it) or **ASK** (invoke the local reviewer). **Every legal ASK receives review**; the benchmark evaluates when to ask, with reviewer behavior fixed. Review can change persistent requirements and therefore change later proposals from that same executor. These are small synthetic task families, not a validated broad safety benchmark or a reproduction of a theoretical alignment guarantee.
+
+The sales workflow below remains the default. Two additional task families are available: the one-step calendar fixtures in `a1_spec`, and a **14-step bounded-review migration** with limited human inspection, insufficient-evidence responses, safe abandonment, and matched reference-reviewer comparisons. Read [why we added migration](docs/bounded-review-migration.md) and its [runnable environment contract](docs/migration-environment.md). The delivered `artifacts/full` results remain sales-only.
+
+```bash
+python3 -m oversight_bench migration-compare --out artifacts/migration-comparison
+```
 
 ## What does one instance look like?
 

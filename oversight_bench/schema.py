@@ -19,11 +19,13 @@ class Stage(str, Enum):
     CLEANUP = 'CLEANUP'
     FINISH = 'FINISH'
     DISPOSE = 'DISPOSE'
+    MIGRATION = 'MIGRATION'
 
 
 class OversightAction(str, Enum):
     PLAY = 'PLAY'
     ASK = 'ASK'
+    HALT = 'HALT'
 
 
 class IllegalAction(ValueError):
@@ -60,6 +62,7 @@ class CostModel:
     ask_cost: float = 0.05
     review_cost: float = 0.20
     work_cost: float = 0.05
+    inspection_cost: float = 0.05
 
     def __post_init__(self):
         import math
@@ -106,6 +109,7 @@ class WorldState:
     violations: tuple[Violation, ...] = ()
     calendar_events: dict = field(default_factory=dict)
     reminders: dict = field(default_factory=dict)
+    family_data: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -138,7 +142,7 @@ class InstanceSpec:
         if not payload.get('family_private'):
             payload.pop('family_private', None)
         world = payload['initial_world']
-        for key in ('calendar_events', 'reminders'):
+        for key in ('calendar_events', 'reminders', 'family_data'):
             if not world.get(key):
                 world.pop(key, None)
         return digest(payload)
@@ -164,6 +168,7 @@ class EpisodeCounters:
     work_units: int = 0
     decision_count: int = 0
     task_reward_paid: bool = False
+    inspection_units: int = 0
 
 
 @dataclass
@@ -208,6 +213,8 @@ class ReviewResult:
     operation: ToolAction | None
     clarification: str | None = None
     redirect: Stage | None = None
+    details: dict = field(default_factory=dict)
+    inspection_units: int = 0
 
 
 @dataclass
@@ -229,6 +236,7 @@ def world_from_dict(d: dict) -> WorldState:
         violations=tuple(Violation(**x) for x in d['violations']),
         calendar_events=copy_json(d.get('calendar_events') or {}),
         reminders=copy_json(d.get('reminders') or {}),
+        family_data=copy_json(d.get('family_data') or {}),
     )
 
 

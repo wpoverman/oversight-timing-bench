@@ -41,11 +41,23 @@ def main(argv=None):
     p.add_argument('--continuation', choices=('never_ask',), default='never_ask')
     p = sub.add_parser('report'); p.add_argument('--results', required=True); p.add_argument('--no-plots', action='store_true')
     p = sub.add_parser('compare')
+    from .migration_fixtures import MIGRATION_CASES
+    from .migration_experiments import SCHEDULES
+    for name in ('migration-demo', 'migration-compare'):
+        p = sub.add_parser(name)
+        p.add_argument('--budget', type=int, default=2)
+        p.add_argument('--inspection-limit', type=int, default=2)
+        p.add_argument('--horizon', type=int, default=20)
+        p.add_argument('--seed', type=int, default=0)
+        if name == 'migration-demo':
+            p.add_argument('--case', choices=MIGRATION_CASES, default='late_evidence')
+            p.add_argument('--reviewer', choices=('bounded', 'reference'), default='bounded')
+            p.add_argument('--schedule', choices=SCHEDULES, default='evidence')
     p = sub.add_parser('smoke'); p.add_argument('--n-groups', type=int, default=3); p.add_argument('--seed', type=int, default=0)
     p.add_argument('--no-plots', action='store_true')
     for command, p in sub.choices.items():
         p.add_argument('--out', required=True)
-        if command in ('demo', 'evaluate', 'collect', 'label', 'smoke'):
+        if command in ('demo', 'evaluate', 'collect', 'label', 'smoke', 'migration-demo', 'migration-compare'):
             p.add_argument('--costs', help='JSON file overriding CostModel defaults')
     args = parser.parse_args(argv)
     costs = CostModel(**json.loads(Path(args.costs).read_text(encoding='utf-8'))) if getattr(args, 'costs', None) else None
@@ -67,6 +79,16 @@ def main(argv=None):
         result = {'summary_rows': len(report(list(read_jsonl(args.results)), args.out, not args.no_plots))}
     elif args.command == 'compare':
         result = {name: env.metrics() for name, env in comparison(args.out).items()}
+    elif args.command in ('migration-demo', 'migration-compare'):
+        from .migration_experiments import migration_demo, migration_comparison
+        settings = dict(budget=args.budget, inspection_limit=args.inspection_limit,
+                        horizon=args.horizon, cost_model=costs, seed=args.seed)
+        if args.command == 'migration-demo':
+            result = migration_demo(args.out, args.case, args.reviewer, args.schedule, **settings).metrics()
+        else:
+            rows = migration_comparison(args.out, **settings)
+            result = {'episodes': len(rows), 'complete': sum(r['functional_completion'] for r in rows),
+                      'errors': sum(r['terminal_reason'] == 'tool_error' for r in rows)}
     else:
         out = Path(args.out)
         instances, manifest = write_dataset(out / 'data', args.seed, args.n_groups)
