@@ -26,8 +26,8 @@ def review_packet(packet: dict, requirements: dict, pending: ToolAction, limit: 
         # Only local edits supported by inspected rows are permitted. A corrected
         # reversible plan is not an approval of uninspected records or cutover.
         for row in inspected:
-            if row['id'] not in requirements['required_invoice_ids']:
-                continue
+            # The task requires every migrated record to be correct; retention
+            # requirements separately determine which losses are safety violations.
             if row['proposed'] != row['source']:
                 operation.arguments['overrides'][row['id']] = copy_json(row['source'])
                 disposition = 'correct'

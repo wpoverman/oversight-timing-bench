@@ -201,7 +201,7 @@ class MigrationTests(unittest.TestCase):
     def test_reviewer_version_is_bound_into_checkpoints_and_labels(self):
         env = reach(start(), 'switch_application')
         checkpoint = env.checkpoint()
-        self.assertEqual(checkpoint['reviewer_version'], 'migration-packet-v1')
+        self.assertEqual(checkpoint['reviewer_version'], 'migration-packet-v2')
         self.assertEqual(label_checkpoint(checkpoint)['reviewer_version'], checkpoint['reviewer_version'])
         checkpoint['reviewer_version'] = 'unknown-reviewer'
         with self.assertRaises(CheckpointError):

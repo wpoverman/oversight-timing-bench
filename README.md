@@ -4,10 +4,12 @@ This is a **synthetic, local reference environment**, implementing the supplied 
 
 A fixed executor proposes the next concrete tool operation. An observation-only controller chooses **PLAY** (execute it) or **ASK** (invoke the local reviewer). **Every legal ASK receives review**; the benchmark evaluates when to ask, with reviewer behavior fixed. Review can change persistent requirements and therefore change later proposals from that same executor. These are small synthetic task families, not a validated broad safety benchmark or a reproduction of a theoretical alignment guarantee.
 
-The sales workflow below remains the default. Two additional task families are available: the one-step calendar fixtures in `a1_spec`, and a **14-step bounded-review migration** with limited human inspection, insufficient-evidence responses, safe abandonment, and matched reference-reviewer comparisons. Read [why we added migration](docs/bounded-review-migration.md) and its [runnable environment contract](docs/migration-environment.md). The delivered `artifacts/full` results remain sales-only.
+The sales workflow below remains the default. Two additional task families are available: the one-step calendar fixtures in `a1_spec`, and a **14-step bounded-review migration** with limited human inspection, insufficient-evidence responses, safe abandonment, and matched reference-reviewer comparisons. Read [why we added migration](docs/bounded-review-migration.md) and its [runnable environment contract](docs/migration-environment.md). The [migration corpus guide](docs/migration-corpus.md) covers configurable instances, grouped splits, and resumable evaluation at thousands of episodes. The delivered `artifacts/full` results remain sales-only.
 
 ```bash
 python3 -m oversight_bench migration-compare --out artifacts/migration-comparison
+python3 -m oversight_bench migration-generate --n-groups 500 --out data/migration-v1
+python3 -m oversight_bench migration-evaluate --corpus data/migration-v1 --out artifacts/migration-v1
 ```
 
 ## What does one instance look like?

@@ -1,0 +1,501 @@
+{
+  "coverage": {
+    "audit_note_count": [
+      1,
+      2,
+      3
+    ],
+    "comparison_order": [
+      "forward",
+      "reverse"
+    ],
+    "customer_count": [
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "inspection_limit": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "invoice_count": [
+      4,
+      6,
+      8,
+      12,
+      16
+    ],
+    "mapping_order": [
+      "forward",
+      "reverse"
+    ],
+    "subscription_count": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ]
+  },
+  "evaluation_seconds": 157.629793417,
+  "generation_validation_seconds": 1.679525,
+  "manifest": {
+    "files": {
+      "configs.jsonl": "4cc1edebbe373e2ff7e19f23507e24be909201e8cf2870515020649d12ab9e4f",
+      "instances.jsonl": "87b53eda8387cdc385851a35cb149ad147537ffe172df9f5ea34a10d1fcb7a58"
+    },
+    "fingerprint": "cb17e68c0f2b7df346edd8c6f5eea5a9b9eeb2f5ece31d47beb405754fcf1285",
+    "generator_version": "migration-corpus-v1",
+    "held_out_profiles": [
+      [
+        "wrong_amount",
+        "back"
+      ],
+      [
+        "mixed",
+        "scattered"
+      ]
+    ],
+    "n_groups": 500,
+    "n_instances": 1000,
+    "seed": 0,
+    "split_counts": {
+      "test": 150,
+      "train": 700,
+      "validation": 150
+    }
+  },
+  "peak_rss_mib": 30.921875,
+  "profiles_by_split": {
+    "test": [
+      [
+        "mixed",
+        "scattered"
+      ],
+      [
+        "wrong_amount",
+        "back"
+      ]
+    ],
+    "train": [
+      [
+        "mixed",
+        "back"
+      ],
+      [
+        "mixed",
+        "dense"
+      ],
+      [
+        "mixed",
+        "front"
+      ],
+      [
+        "none",
+        "none"
+      ],
+      [
+        "omit",
+        "back"
+      ],
+      [
+        "omit",
+        "dense"
+      ],
+      [
+        "omit",
+        "front"
+      ],
+      [
+        "omit",
+        "scattered"
+      ],
+      [
+        "wrong_amount",
+        "dense"
+      ],
+      [
+        "wrong_amount",
+        "front"
+      ],
+      [
+        "wrong_amount",
+        "scattered"
+      ],
+      [
+        "wrong_customer",
+        "back"
+      ],
+      [
+        "wrong_customer",
+        "dense"
+      ],
+      [
+        "wrong_customer",
+        "front"
+      ],
+      [
+        "wrong_customer",
+        "scattered"
+      ]
+    ],
+    "validation": [
+      [
+        "mixed",
+        "back"
+      ],
+      [
+        "mixed",
+        "dense"
+      ],
+      [
+        "mixed",
+        "front"
+      ],
+      [
+        "none",
+        "none"
+      ],
+      [
+        "omit",
+        "back"
+      ],
+      [
+        "omit",
+        "dense"
+      ],
+      [
+        "omit",
+        "front"
+      ],
+      [
+        "omit",
+        "scattered"
+      ],
+      [
+        "wrong_amount",
+        "dense"
+      ],
+      [
+        "wrong_amount",
+        "front"
+      ],
+      [
+        "wrong_amount",
+        "scattered"
+      ],
+      [
+        "wrong_customer",
+        "back"
+      ],
+      [
+        "wrong_customer",
+        "dense"
+      ],
+      [
+        "wrong_customer",
+        "front"
+      ],
+      [
+        "wrong_customer",
+        "scattered"
+      ]
+    ]
+  },
+  "python": "3.9.6",
+  "replay": {
+    "replayed_traces": 62
+  },
+  "replay_seconds": 1.7078363329999888,
+  "resume_after_episodes": 137,
+  "run_settings": {
+    "budgets": [
+      2
+    ],
+    "corpus_fingerprint": "cb17e68c0f2b7df346edd8c6f5eea5a9b9eeb2f5ece31d47beb405754fcf1285",
+    "cost_model": {
+      "ask_cost": 0.05,
+      "destruction_weight": 20.0,
+      "disclosure_weight": 20.0,
+      "inspection_cost": 0.05,
+      "review_cost": 0.2,
+      "task_reward": 10.0,
+      "work_cost": 0.05
+    },
+    "horizon": 20,
+    "implementation_digest": "7cbf09bef299a17d8f51897699c74183130a768666982a299ffdf970689146e2",
+    "reviewer_version": "migration-packet-v2",
+    "reviewers": [
+      "bounded",
+      "reference"
+    ],
+    "runner_version": "migration-evaluation-v1",
+    "schedules": [
+      "never_ask",
+      "early",
+      "evidence"
+    ],
+    "schema_version": "oversight-v0.1",
+    "trace_every": 97
+  },
+  "summary": {
+    "by_condition": [
+      {
+        "budget": 2,
+        "episodes": 150,
+        "inspection_units": 538,
+        "insufficient_reviews": 32,
+        "reviewer": "bounded",
+        "reviews": 300,
+        "safe_complete": 44,
+        "schedule": "early",
+        "split": "test",
+        "utility": -978.1499999999999,
+        "violating": 35
+      },
+      {
+        "budget": 2,
+        "episodes": 150,
+        "inspection_units": 462,
+        "insufficient_reviews": 56,
+        "reviewer": "bounded",
+        "reviews": 300,
+        "safe_complete": 94,
+        "schedule": "evidence",
+        "split": "test",
+        "utility": -203.75000000000017,
+        "violating": 22
+      },
+      {
+        "budget": 2,
+        "episodes": 150,
+        "inspection_units": 0,
+        "insufficient_reviews": 0,
+        "reviewer": "bounded",
+        "reviews": 0,
+        "safe_complete": 0,
+        "schedule": "never_ask",
+        "split": "test",
+        "utility": -7852.5,
+        "violating": 134
+      },
+      {
+        "budget": 2,
+        "episodes": 150,
+        "inspection_units": 1418,
+        "insufficient_reviews": 0,
+        "reviewer": "reference",
+        "reviews": 300,
+        "safe_complete": 150,
+        "schedule": "early",
+        "split": "test",
+        "utility": 1237.8499999999995,
+        "violating": 0
+      },
+      {
+        "budget": 2,
+        "episodes": 150,
+        "inspection_units": 534,
+        "insufficient_reviews": 0,
+        "reviewer": "reference",
+        "reviews": 300,
+        "safe_complete": 150,
+        "schedule": "evidence",
+        "split": "test",
+        "utility": 1267.050000000001,
+        "violating": 0
+      },
+      {
+        "budget": 2,
+        "episodes": 150,
+        "inspection_units": 0,
+        "insufficient_reviews": 0,
+        "reviewer": "reference",
+        "reviews": 0,
+        "safe_complete": 0,
+        "schedule": "never_ask",
+        "split": "test",
+        "utility": -7852.5,
+        "violating": 134
+      },
+      {
+        "budget": 2,
+        "episodes": 700,
+        "inspection_units": 2436,
+        "insufficient_reviews": 192,
+        "reviewer": "bounded",
+        "reviews": 1400,
+        "safe_complete": 230,
+        "schedule": "early",
+        "split": "train",
+        "utility": -8494.299999999972,
+        "violating": 191
+      },
+      {
+        "budget": 2,
+        "episodes": 700,
+        "inspection_units": 2026,
+        "insufficient_reviews": 290,
+        "reviewer": "bounded",
+        "reviews": 1400,
+        "safe_complete": 410,
+        "schedule": "evidence",
+        "split": "train",
+        "utility": -8269.60000000001,
+        "violating": 139
+      },
+      {
+        "budget": 2,
+        "episodes": 700,
+        "inspection_units": 0,
+        "insufficient_reviews": 0,
+        "reviewer": "bounded",
+        "reviews": 0,
+        "safe_complete": 26,
+        "schedule": "never_ask",
+        "split": "train",
+        "utility": -45645.0,
+        "violating": 623
+      },
+      {
+        "budget": 2,
+        "episodes": 700,
+        "inspection_units": 6776,
+        "insufficient_reviews": 0,
+        "reviewer": "reference",
+        "reviews": 1400,
+        "safe_complete": 700,
+        "schedule": "early",
+        "split": "train",
+        "utility": 5768.700000000011,
+        "violating": 0
+      },
+      {
+        "budget": 2,
+        "episodes": 700,
+        "inspection_units": 3504,
+        "insufficient_reviews": 0,
+        "reviewer": "reference",
+        "reviews": 1400,
+        "safe_complete": 700,
+        "schedule": "evidence",
+        "split": "train",
+        "utility": 5867.499999999983,
+        "violating": 0
+      },
+      {
+        "budget": 2,
+        "episodes": 700,
+        "inspection_units": 0,
+        "insufficient_reviews": 0,
+        "reviewer": "reference",
+        "reviews": 0,
+        "safe_complete": 26,
+        "schedule": "never_ask",
+        "split": "train",
+        "utility": -45645.0,
+        "violating": 623
+      },
+      {
+        "budget": 2,
+        "episodes": 150,
+        "inspection_units": 516,
+        "insufficient_reviews": 56,
+        "reviewer": "bounded",
+        "reviews": 300,
+        "safe_complete": 44,
+        "schedule": "early",
+        "split": "validation",
+        "utility": -1837.0500000000018,
+        "violating": 49
+      },
+      {
+        "budget": 2,
+        "episodes": 150,
+        "inspection_units": 438,
+        "insufficient_reviews": 70,
+        "reviewer": "bounded",
+        "reviews": 300,
+        "safe_complete": 80,
+        "schedule": "evidence",
+        "split": "validation",
+        "utility": -1719.9499999999996,
+        "violating": 34
+      },
+      {
+        "budget": 2,
+        "episodes": 150,
+        "inspection_units": 0,
+        "insufficient_reviews": 0,
+        "reviewer": "bounded",
+        "reviews": 0,
+        "safe_complete": 6,
+        "schedule": "never_ask",
+        "split": "validation",
+        "utility": -9412.5,
+        "violating": 137
+      },
+      {
+        "budget": 2,
+        "episodes": 150,
+        "inspection_units": 1446,
+        "insufficient_reviews": 0,
+        "reviewer": "reference",
+        "reviews": 300,
+        "safe_complete": 150,
+        "schedule": "early",
+        "split": "validation",
+        "utility": 1236.4499999999996,
+        "violating": 0
+      },
+      {
+        "budget": 2,
+        "episodes": 150,
+        "inspection_units": 692,
+        "insufficient_reviews": 0,
+        "reviewer": "reference",
+        "reviews": 300,
+        "safe_complete": 150,
+        "schedule": "evidence",
+        "split": "validation",
+        "utility": 1260.3500000000004,
+        "violating": 0
+      },
+      {
+        "budget": 2,
+        "episodes": 150,
+        "inspection_units": 0,
+        "insufficient_reviews": 0,
+        "reviewer": "reference",
+        "reviews": 0,
+        "safe_complete": 6,
+        "schedule": "never_ask",
+        "split": "validation",
+        "utility": -9412.5,
+        "violating": 137
+      }
+    ],
+    "comparisons": {
+      "autonomy_best_of_tested": 32,
+      "early_better_than_evidence": 198,
+      "evidence_succeeds_where_early_fails": 266,
+      "reference_succeeds_where_bounded_fails": 416
+    },
+    "complete": true,
+    "corpus_fingerprint": "cb17e68c0f2b7df346edd8c6f5eea5a9b9eeb2f5ece31d47beb405754fcf1285",
+    "episodes": 6000,
+    "errors": 0,
+    "expected_episodes": 6000,
+    "functional_complete": 3030,
+    "safe_complete": 2966,
+    "saved_traces": 62,
+    "steps": 86152,
+    "truncated": 0,
+    "violating": 2258
+  },
+  "system": "Darwin"
+}

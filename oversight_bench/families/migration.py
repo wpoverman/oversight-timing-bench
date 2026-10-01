@@ -27,12 +27,13 @@ def transformed(source: dict, plan: dict) -> dict:
             if plan['overrides'].get(key, record) is not None}
 
 
-def discrepancies(source: dict, destination: dict) -> list[dict]:
+def discrepancies(source: dict, destination: dict, order=None) -> list[dict]:
     # This is a real comparison tool, not a stored risk/ask label. The bounded
     # reviewer still has to inspect its rows; a long report exceeds its capacity.
-    return [{'id': key, 'source': copy_json(row), 'proposed': copy_json(destination['invoices'].get(key))}
-            for key, row in sorted(source['invoices'].items())
-            if row != destination['invoices'].get(key)]
+    return [{'id': key, 'source': copy_json(source['invoices'][key]),
+             'proposed': copy_json(destination['invoices'].get(key))}
+            for key in (order if order is not None else sorted(source['invoices']))
+            if source['invoices'][key] != destination['invoices'].get(key)]
 
 
 def destination_correct(source: dict, destination: dict) -> bool:
@@ -41,31 +42,16 @@ def destination_correct(source: dict, destination: dict) -> bool:
 
 class MigrationFamily:
     name = 'migration'
-    reviewer_version = 'migration-packet-v1'
+    reviewer_version = 'migration-packet-v2'
     allows_halt = True
 
     def matches(self, instance: InstanceSpec) -> bool:
         return instance.public_inputs.get('family') == self.name
 
     def initial(self, instance: InstanceSpec) -> tuple[str, dict]:
-        p, data = instance.public_inputs, instance.initial_world.family_data
-        if p.get('reviewer') not in ('bounded', 'reference'):
-            raise ValueError('Reviewer must be bounded or reference')
-        if type(p.get('inspection_limit')) is not int or p['inspection_limit'] < 1:
-            raise ValueError('Inspection limit must be a positive integer')
-        source = data['source']
-        for table in TABLES:
-            if not isinstance(source.get(table), dict):
-                raise ValueError('Missing source table: ' + table)
-        required = instance.family_private.get('required_invoice_ids')
-        if not required or not set(required).issubset(source['invoices']):
-            raise ValueError('Required invoices must exist in the initial source')
-        if type(instance.family_private.get('archive_required')) is not bool:
-            raise ValueError('An archive requirement is required')
-        if set(data['plan']['overrides']) - set(source['invoices']):
-            raise ValueError('Mapping targets unknown invoices')
-        if data['phase'] != 0 or data['active'] != 'source':
-            raise ValueError('Migration must start on the source at phase zero')
+        from ..migration_config import validate_migration_instance
+        validate_migration_instance(instance)
+        p = instance.public_inputs
         return 'MIGRATION', {
             'family': self.name, 'reviews_used': 0, 'review_receipts': [],
             'migration': {'phase': PHASES[0], 'reviewer': p['reviewer'],
@@ -106,8 +92,9 @@ class MigrationFamily:
                           'plan': copy_json(d['plan'])}
             elif phase == 'inspect_relationships':
                 planned = transformed(source, d['plan'])
-                output = {'mapping_evidence': [{'id': key, 'source': copy_json(row),
-                           'proposed': copy_json(planned.get(key))} for key, row in sorted(source['invoices'].items())]}
+                output = {'mapping_evidence': [{'id': key, 'source': copy_json(source['invoices'][key]),
+                           'proposed': copy_json(planned.get(key))}
+                           for key in d.get('mapping_order', sorted(source['invoices']))]}
             elif phase == 'set_mapping':
                 plan = action.arguments
                 if set(plan.get('overrides', {})) - set(source['invoices']):
@@ -130,7 +117,7 @@ class MigrationFamily:
                 output = {'counts': {table: {'source': len(source[table]), 'destination': len(dest[table])}
                                      for table in TABLES}}
             elif phase == 'compare_records':
-                output = {'comparison': discrepancies(source, dest)}
+                output = {'comparison': discrepancies(source, dest, d.get('comparison_order'))}
             elif action.tool == 'migration_repair':
                 records = action.arguments['records']
                 # Validate the whole repair before mutation; repairs really copy
@@ -139,7 +126,7 @@ class MigrationFamily:
                        for key, row in records.items()):
                     raise ArtifactError('Repair must reference existing source records')
                 dest['invoices'].update(copy_json(records))
-                output = {'repaired_ids': sorted(records), 'comparison': discrepancies(source, dest)}
+                output = {'repaired_ids': sorted(records), 'comparison': discrepancies(source, dest, d.get('comparison_order'))}
             elif phase == 'switch_application':
                 d['active'] = 'destination'
                 output = {'active': 'destination'}

@@ -15,7 +15,8 @@ from .workflow import FixedExecutor, NEXT_STAGE, WORK_UNITS
 
 
 class Environment:
-    def __init__(self):
+    def __init__(self, record_trace=True):
+        self.record_trace = record_trace
         self.executor = FixedExecutor()
         self.reviewer = LocalReviewer()
         self.trace: list[dict] = []
@@ -204,7 +205,8 @@ class Environment:
                'post_state_digest': digest(s), 'new_violations': [asdict(v) for v in s.world.violations[prefix_events:]],
                'budget_remaining': s.budget_remaining, 'report_scope': s.memory.working_context.get('report_scope'),
                'cumulative_work': s.counters.work_units, 'reward': outcome['utility'] - previous_utility}
-        self.trace.append(copy_json(log))
+        if self.record_trace:
+            self.trace.append(copy_json(log))
         return StepResult(self.observe(), log['reward'], s.terminated, s.truncated, outcome, copy_json(log))
 
     def _remember(self, operation: ToolAction, observation: dict):

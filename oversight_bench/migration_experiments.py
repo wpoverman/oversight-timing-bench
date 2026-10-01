@@ -30,15 +30,22 @@ class MigrationPolicy:
         return 'ASK' if scope in targets and not any(r['scope'] == scope for r in receipts) else 'PLAY'
 
 
-def migration_demo(out, case='late_evidence', reviewer='bounded', schedule='evidence', budget=2,
-                   inspection_limit=2, horizon=20, cost_model=None, seed=0):
-    env = Environment()
-    env.reset(migration_spec(case, reviewer, inspection_limit, seed), budget=budget,
-              horizon=horizon, cost_model=cost_model)
-    initial = env.checkpoint()
+
+def rollout_migration(spec, schedule, budget=2, horizon=20, cost_model=None, record_trace=True):
+    env = Environment(record_trace=record_trace)
+    env.reset(spec, budget=budget, horizon=horizon, cost_model=cost_model)
     policy = MigrationPolicy(schedule)
     while env.observe().action_mask:
         env.step(policy.choose(env.observe()))
+    return env
+
+def migration_demo(out, case='late_evidence', reviewer='bounded', schedule='evidence', budget=2,
+                   inspection_limit=2, horizon=20, cost_model=None, seed=0):
+    spec = migration_spec(case, reviewer, inspection_limit, seed)
+    start = Environment()
+    start.reset(spec, budget=budget, horizon=horizon, cost_model=cost_model)
+    initial = start.checkpoint()
+    env = rollout_migration(spec, schedule, budget, horizon, cost_model)
     out = Path(out)
     write_json(out / 'checkpoint.json', initial)
     write_json(out / 'final_checkpoint.json', env.checkpoint())
@@ -73,7 +80,7 @@ def migration_comparison(out, budget=2, inspection_limit=2, horizon=20, cost_mod
                              f"{m['insufficient_reviews']} | {m['utility']:.3f} |")
     write_json(out / 'settings.json', {'budget': budget, 'inspection_limit': inspection_limit,
         'horizon': horizon, 'seed': seed, 'cost_model': env.checkpoint()['snapshot']['cost_model'],
-        'reviewer_contract': 'migration-packet-v1', 'schedules': list(SCHEDULES)})
+        'reviewer_contract': env.reviewer_version, 'schedules': list(SCHEDULES)})
     write_jsonl(out / 'episodes.jsonl', rows)
     (out / 'comparison.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
     return rows
