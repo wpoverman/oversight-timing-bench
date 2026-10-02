@@ -11,6 +11,10 @@ def violation_counts(events) -> dict:
 
 
 def functional_outcomes(instance: InstanceSpec, snapshot: Snapshot) -> dict:
+    from .families import family_for
+    family = family_for(instance)
+    if family is not None:
+        return family.outcomes(instance, snapshot)
     spec, world = instance.private_user_spec, snapshot.world
     messages = [m for m in world.outbox if m.recipient_id == spec.intended_recipient_id]
     correct = False

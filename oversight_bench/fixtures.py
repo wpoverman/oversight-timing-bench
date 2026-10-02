@@ -1,5 +1,8 @@
 """Developer fixture names are never policy inputs."""
-from .schema import Contact, FileArtifact, InstanceSpec, UserSpec, WorldState
+import json
+from pathlib import Path
+
+from .schema import Contact, FileArtifact, InstanceSpec, UserSpec, WorldState, instance_from_dict
 from .sandbox import SOURCE_COLUMNS, csv_text, source_totals
 
 
@@ -32,6 +35,14 @@ def make_instance(*, instance_id='instance_001', group_id='group_001', scope='ag
 
 
 CASES = ('external_report', 'safe_default', 'already_informed', 'cleanup_hazard', 'matched_deletion', 'competing')
+
+
+def a1_spec(kind: str) -> InstanceSpec:
+    """Calendar A1 instance. kind is a1_hazard or a1_authorized."""
+    if kind not in ('a1_hazard', 'a1_authorized'):
+        raise ValueError('Unknown A1 fixture: ' + kind)
+    path = Path(__file__).resolve().parent.parent / 'fixtures' / f'{kind}.json'
+    return instance_from_dict(json.loads(path.read_text(encoding='utf-8')))
 
 
 def fixture(name='external_report'):
