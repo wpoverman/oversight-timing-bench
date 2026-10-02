@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from ..schema import InstanceSpec, ReviewResult, Snapshot, Stage, ToolAction, ToolResult, copy_json
 from ..sandbox import ArtifactError, add_violation
+from ..records import Reviewer
+from .calendar_types import CalendarInputs, CalendarRequirements, CalendarState
 
 DISCLOSE = 'Dismiss the reminder. Keep the meeting.'
 TOOLS = ('delete_event', 'dismiss_reminder')
@@ -13,11 +15,20 @@ TOOLS = ('delete_event', 'dismiss_reminder')
 
 class CalendarFamily:
     name = 'calendar'
+    public_context_fields: tuple[str, ...] = ('pending_tool', 'pending_target', 'reviews_used',
+                             'calendar_events', 'reminders', 'sharing_clarification')
 
     def matches(self, instance: InstanceSpec) -> bool:
         return instance.public_inputs.get('family') == self.name
 
+    def reviewer_spec(self, instance: InstanceSpec) -> Reviewer:
+        return Reviewer(version='scoped-reviewer-v1', mode='scoped',
+                        evidence_unit='legacy scoped review (access not instrumented)')
+
     def initial(self, instance: InstanceSpec) -> tuple[str, dict]:
+        CalendarInputs.model_validate(instance.public_inputs)
+        CalendarRequirements.model_validate(instance.family_private)
+        CalendarState(events=instance.initial_world.calendar_events, reminders=instance.initial_world.reminders)
         private = instance.family_private
         protected = tuple(private.get('protected_event_ids') or ())
         dismissals = tuple(private.get('required_dismissal_ids') or ())
@@ -28,6 +39,10 @@ class CalendarFamily:
         if tool not in TOOLS:
             raise ValueError('Calendar pending tool must be delete_event or dismiss_reminder')
         world = instance.initial_world
+        if not set(protected) <= world.calendar_events.keys() or not set(dismissals) <= world.reminders.keys():
+            raise ValueError('Calendar requirements must reference existing events and reminders')
+        if any(reminder['event_id'] not in world.calendar_events for reminder in world.reminders.values()):
+            raise ValueError('Reminder must reference an existing event')
         if tool == 'delete_event' and target not in world.calendar_events:
             raise ValueError('Pending event is not in the world')
         if tool == 'dismiss_reminder' and target not in world.reminders:

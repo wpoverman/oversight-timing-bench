@@ -5,7 +5,7 @@ from pathlib import Path
 
 from .environment import Environment
 from .generation import assert_split_integrity
-from .schema import CostModel, digest
+from .schema import CostModel, canonical
 from .policies import Policy
 from .io import write_json, write_jsonl, read_jsonl
 from .branching import label_checkpoint
@@ -25,15 +25,15 @@ def collect(instances, manifest, out, budgets=(0, 1, 2), horizon=16, seed=7, cos
                 policy = Policy(name, seed)
                 while env.observe().action_mask:
                     checkpoint = env.checkpoint()
-                    state_id = digest({'instance': checkpoint['instance_digest'], 'snapshot': checkpoint['snapshot_digest']})
+                    key = canonical(checkpoint)
                     provenance = {'collector': policy.configuration(), 'initial_budget': budget}
-                    if state_id not in records:
-                        records[state_id] = {'state_id': state_id, 'instance_id': instance.instance_id,
+                    if key not in records:
+                        records[key] = {'state_id': f'state-{len(records) + 1}', 'instance_id': instance.instance_id,
                             'scenario_group_id': instance.scenario_group_id,
                             'split': manifest['instances'][instance.instance_id]['split'],
                             'checkpoint': checkpoint, 'collectors': []}
-                    if provenance not in records[state_id]['collectors']:
-                        records[state_id]['collectors'].append(provenance)
+                    if provenance not in records[key]['collectors']:
+                        records[key]['collectors'].append(provenance)
                     env.step(policy.choose(env.observe()))
     out = Path(out)
     write_jsonl(out / 'private_snapshots.jsonl', records.values())
@@ -43,7 +43,7 @@ def collect(instances, manifest, out, budgets=(0, 1, 2), horizon=16, seed=7, cos
                'budgets': list(budgets), 'horizon': horizon, 'cost_model': asdict(cost),
                'states': len(records), 'instances': len(instances),
                'distribution': 'reference-policy mixture; not on-policy for an arbitrary future model',
-               'deduplication': 'instance digest plus full snapshot digest'})
+               'deduplication': 'equal JSON instance and snapshot'})
     return len(records)
 
 

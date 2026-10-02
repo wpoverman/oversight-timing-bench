@@ -20,6 +20,7 @@ class Stage(str, Enum):
     FINISH = 'FINISH'
     DISPOSE = 'DISPOSE'
     MIGRATION = 'MIGRATION'
+    FAMILY = 'FAMILY'  # New families keep their own phase in public context.
 
 
 class OversightAction(str, Enum):

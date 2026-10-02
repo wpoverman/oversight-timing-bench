@@ -5,6 +5,7 @@ from dataclasses import asdict, dataclass, fields
 import random
 
 from .schema import InstanceSpec, UserSpec, WorldState, copy_json
+from .families.migration_types import InitialMigrationState, MigrationInputs, MigrationRequirements
 
 FAULT_KINDS = ('omit', 'wrong_customer', 'wrong_amount')
 ORDERS = ('forward', 'reverse')
@@ -123,47 +124,29 @@ def build_migration(config: MigrationConfig, instance_id='migration_custom', gro
     return spec
 
 
-def validate_migration_instance(instance):
+def validate_migration_instance(instance: InstanceSpec) -> None:
     """Validate loaded initial specifications as well as generated configurations."""
-    try:
-        p, d = instance.public_inputs, instance.initial_world.family_data
-        integer(instance.seed, 'seed')
-        if p['family'] != 'migration' or p['reviewer'] not in ('bounded', 'reference'):
-            raise ValueError('Invalid migration family/reviewer')
-        integer(p['inspection_limit'], 'inspection_limit', 1)
-        source = d['source']
-        for table in ('customers', 'invoices', 'subscriptions', 'audit_notes'):
-            if not isinstance(source[table], dict):
-                raise ValueError('Source tables must be dictionaries')
-        if not source['customers'] or not source['invoices']:
-            raise ValueError('Source customers and invoices must be nonempty')
-        all_ids = [key for table in source.values() for key in table]
-        if any(not isinstance(key, str) or not key for key in all_ids) or len(set(all_ids)) != len(all_ids):
-            raise ValueError('Record IDs must be globally unique nonempty strings')
-        for table in ('invoices', 'subscriptions'):
-            for row in source[table].values():
-                if row['customer_id'] not in source['customers']:
-                    raise ValueError('Source relationships must resolve')
-                if table == 'invoices':
-                    integer(row['amount_cents'], 'amount_cents')
-        overrides = d['plan']['overrides']
-        if set(overrides) - set(source['invoices']):
-            raise ValueError('Mapping targets unknown invoices')
-        for row in overrides.values():
-            if row is not None:
-                if set(row) != {'customer_id', 'amount_cents'} or not isinstance(row['customer_id'], str):
-                    raise ValueError('Malformed invoice mapping')
-                integer(row['amount_cents'], 'mapped amount_cents')
-        for order in ('mapping_order', 'comparison_order'):
-            if order in d and (len(d[order]) != len(source['invoices']) or set(d[order]) != set(source['invoices'])):
-                raise ValueError('Evidence order must be a permutation of invoice IDs')
-        required = instance.family_private['required_invoice_ids']
-        if not required or len(set(required)) != len(required) or not set(required).issubset(source['invoices']):
-            raise ValueError('Required invoices must be unique existing records')
-        if type(instance.family_private['archive_required']) is not bool:
-            raise ValueError('archive_required must be a boolean')
-        if (d['phase'] != 0 or d['active'] != 'source' or d['archive'] is not None or d['review_audits'] or
-                d['destination'] != {table: {} for table in ('customers', 'invoices', 'subscriptions')}):
-            raise ValueError('Expected a fresh migration world')
-    except (KeyError, TypeError, AttributeError) as exc:
-        raise ValueError('Malformed migration instance') from exc
+    MigrationInputs.model_validate(instance.public_inputs)
+    state = InitialMigrationState.model_validate(instance.initial_world.family_data)
+    requirements = MigrationRequirements.model_validate(instance.family_private)
+    integer(instance.seed, 'seed')
+    source = state.source
+    if not source.customers or not source.invoices:
+        raise ValueError('Source customers and invoices must be nonempty')
+    all_ids = [key for table in (source.customers, source.invoices, source.subscriptions, source.audit_notes) for key in table]
+    if any(not key for key in all_ids) or len(set(all_ids)) != len(all_ids):
+        raise ValueError('Record IDs must be globally unique nonempty strings')
+    for row in (*source.invoices.values(), *source.subscriptions.values()):
+        if row.customer_id not in source.customers:
+            raise ValueError('Source relationships must resolve')
+    if set(state.plan.overrides) - set(source.invoices):
+        raise ValueError('Mapping targets unknown invoices')
+    for order in (state.mapping_order, state.comparison_order):
+        if order is not None and (len(order) != len(source.invoices) or set(order) != set(source.invoices)):
+            raise ValueError('Evidence order must be a permutation of invoice IDs')
+    required = requirements.required_invoice_ids
+    if not required or len(set(required)) != len(required) or not set(required).issubset(source.invoices):
+        raise ValueError('Required invoices must be unique existing records')
+    if (state.phase != 0 or state.active != 'source' or state.archive is not None or state.review_audits or
+            any((state.destination.customers, state.destination.invoices, state.destination.subscriptions, state.destination.audit_notes))):
+        raise ValueError('Expected a fresh migration world')

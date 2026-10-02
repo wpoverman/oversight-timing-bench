@@ -7,23 +7,26 @@ same way calendar does. Education (Track B) is not in this registry.
 from __future__ import annotations
 
 from ..schema import InstanceSpec
+from .base import TaskFamily
 from .calendar import CalendarFamily
 from .migration import MigrationFamily
 
-_FAMILIES = (CalendarFamily(), MigrationFamily())
+_FAMILIES: tuple[TaskFamily, ...] = (CalendarFamily(), MigrationFamily())
 
 
-def family_named(name: str):
+def family_named(name: str) -> TaskFamily:
     for family in _FAMILIES:
         if family.name == name:
             return family
     raise ValueError('Unknown task family: ' + name)
 
 
-def family_for(instance: InstanceSpec):
+def family_for(instance: InstanceSpec) -> TaskFamily | None:
     for family in _FAMILIES:
         if family.matches(instance):
             return family
+    if instance.public_inputs.get('family'):
+        raise ValueError('Unknown task family: ' + str(instance.public_inputs['family']))
     return None
 
 

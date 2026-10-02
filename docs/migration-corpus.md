@@ -4,7 +4,7 @@ The migration family now has validated task configurations, a deterministic corp
 
 ## Run a corpus
 
-From the repository root, with Python 3.9+ and no additional packages:
+From the repository root, after `uv sync --extra dev --extra test` with Python 3.13+ (prefix the commands below with `uv run` unless your environment is already activated):
 
 ```sh
 # 500 worlds, each with two private-retention variants: 1,000 instances.

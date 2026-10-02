@@ -5,7 +5,7 @@ budget. Neither condition plans a migration or reconstructs unseen evidence.
 """
 from __future__ import annotations
 
-from ..schema import ReviewResult, Stage, ToolAction, copy_json, digest
+from ..schema import ReviewResult, Stage, ToolAction, copy_json
 
 
 def review_packet(packet: dict, requirements: dict, pending: ToolAction, limit: int | None) -> ReviewResult:
@@ -13,8 +13,7 @@ def review_packet(packet: dict, requirements: dict, pending: ToolAction, limit: 
     inspected = copy_json(rows if limit is None else rows[:limit])
     unseen = rows[len(inspected):]
     details = {
-        'scope': packet['scope'], 'pending_digest': digest(pending),
-        'evidence_digest': digest(packet),
+        'scope': packet['scope'],
         'inspected_ids': [r['id'] for r in inspected],
         'unresolved_ids': [r['id'] for r in unseen],
         'scope_complete': not unseen,

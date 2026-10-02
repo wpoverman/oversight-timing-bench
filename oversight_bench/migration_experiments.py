@@ -52,6 +52,8 @@ def migration_demo(out, case='late_evidence', reviewer='bounded', schedule='evid
     write_json(out / 'metrics.json', env.metrics())
     write_jsonl(out / 'private_trace.jsonl', env.trace)
     write_jsonl(out / 'observations.jsonl', ({'observation': t['observation']} for t in env.trace))
+    from .recording import write_records
+    write_records(env, out, schedule)
     (out / 'trace.md').write_text('# Bounded-review migration\n\n' +
         f'Case: {case}; reviewer: {reviewer}; schedule: {schedule}; budget: {budget}.\n\n' +
         trace_markdown(env) + '\n', encoding='utf-8')

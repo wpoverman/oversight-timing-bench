@@ -9,10 +9,10 @@ from .families.migration import MigrationFamily
 from .migration_config import integer
 from .migration_corpus import file_digest, iter_corpus, validate_corpus
 from .migration_experiments import SCHEDULES, rollout_migration
-from .schema import CostModel, SCHEMA_VERSION, digest, instance_from_dict
+from .schema import CostModel, SCHEMA_VERSION, copy_json, digest, instance_from_dict
 from .streaming import EpisodeJournal, atomic_json
 
-RUNNER_VERSION = 'migration-evaluation-v1'
+RUNNER_VERSION = 'migration-evaluation-v2'
 
 
 def implementation_digest():
@@ -90,7 +90,6 @@ def evaluate_corpus(corpus, out, schedules=('never_ask', 'early', 'evidence'),
                 'corpus_fingerprint': manifest['fingerprint'], 'schedules': list(schedules),
                 'reviewers': list(reviewers), 'budgets': list(budgets), 'horizon': horizon,
                 'cost_model': asdict(cost_model or CostModel()), 'trace_every': trace_every}
-    run_digest = digest(settings)
     journal = EpisodeJournal(out, settings, resume=resume)
     ordinal, added, stop = 0, 0, False
     try:
@@ -101,8 +100,8 @@ def evaluate_corpus(corpus, out, schedules=('never_ask', 'early', 'evidence'),
                 spec = instance_from_dict(raw)
                 for budget in budgets:
                     for schedule in schedules:
-                        episode_id = digest([run_digest, original.specification_digest, reviewer, budget, schedule])
                         current = ordinal
+                        episode_id = f'episode-{current + 1:06d}'
                         ordinal += 1
                         if journal.contains(episode_id):
                             continue
@@ -110,9 +109,9 @@ def evaluate_corpus(corpus, out, schedules=('never_ask', 'early', 'evidence'),
                         env = rollout_migration(spec, schedule, budget, horizon, cost_model, record_trace=save)
                         row = {'episode_id': episode_id, 'ordinal': current, 'instance_id': spec.instance_id,
                                'group_id': spec.scenario_group_id, 'split': meta['split'], 'profile': meta['profile'],
-                               'specification_digest': spec.specification_digest, 'reviewer': reviewer,
+                               'reviewer': reviewer,
                                'schedule': schedule, 'budget': budget, 'inspection_limit': spec.public_inputs['inspection_limit'],
-                               'trace_saved': save, 'final_state_digest': digest(env.snapshot()), **env.metrics()}
+                               'trace_saved': save, **env.metrics()}
                         if save:
                             initial = Environment()
                             initial.reset(spec, budget=budget, horizon=horizon, cost_model=cost_model)
@@ -144,7 +143,7 @@ def evaluate_corpus(corpus, out, schedules=('never_ask', 'early', 'evidence'),
 
 
 def replay_saved_traces(out):
-    """Verify saved actions, every transition digest, final state and journal metrics."""
+    """Compare replayed JSON transitions, final state and journal metrics directly."""
     import sqlite3
     out = Path(out)
     db = sqlite3.connect(f'file:{out / "episodes.sqlite3"}?mode=ro', uri=True)
@@ -160,7 +159,7 @@ def replay_saved_traces(out):
                 result = env.step(recorded['oversight_action'])
                 if result.trace != recorded:
                     raise ValueError('Replay transition mismatch: ' + row['episode_id'])
-            if (digest(env.checkpoint()) != digest(artifact['final_checkpoint']) or digest(env.snapshot()) != row['final_state_digest']
+            if (copy_json(env.checkpoint()) != artifact['final_checkpoint']
                     or any(row[key] != value for key, value in env.metrics().items())):
                 raise ValueError('Replay final state/metrics mismatch: ' + row['episode_id'])
             checked += 1

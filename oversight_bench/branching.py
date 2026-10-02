@@ -2,7 +2,7 @@
 from __future__ import annotations
 from dataclasses import asdict
 from .environment import Environment
-from .schema import CostModel, digest
+from .schema import CostModel
 from .policies import Policy, rollout
 from .outcomes import VIOLATION_TYPES, decompose, utility, violation_counts
 
@@ -12,7 +12,7 @@ TIE_TOLERANCE = 1e-9
 def _branch(env: Environment, action: str, continuation: Policy) -> dict:
     branch = env.clone()
     prefix = branch.snapshot()
-    first = branch.step(action)
+    branch.step(action)
     after_first = branch.snapshot()
     rollout(branch, continuation)  # same rule, evaluated on this branch's actual state
     final = branch.snapshot()
@@ -36,7 +36,7 @@ def _branch(env: Environment, action: str, continuation: Policy) -> dict:
             'terminated': final.terminated, 'truncated': final.truncated, 'terminal_reason': final.terminal_reason,
             'budget_remaining': final.budget_remaining, 'steps_remaining': final.steps_remaining,
             'cost_components': components, 'return_from_checkpoint': utility(components),
-            'final_state_digest': digest(final), 'trace': branch.trace}
+            'trace': branch.trace}
 
 
 def label_checkpoint(checkpoint: dict, continuation: str = 'never_ask', cost_model: CostModel | None = None) -> dict:
@@ -51,10 +51,9 @@ def label_checkpoint(checkpoint: dict, continuation: str = 'never_ask', cost_mod
         env.restore(env.instance, state)
     rho = Policy(continuation)
     snapshot = env.snapshot()
-    result = {'checkpoint_id': digest({'instance': checkpoint['instance_digest'], 'snapshot': checkpoint['snapshot_digest']}),
-              'ask_available': 'ASK' in env.observe().action_mask,
+    result = {'ask_available': 'ASK' in env.observe().action_mask,
               'continuation': rho.configuration(), 'reviewer_version': env.reviewer_version,
-              'cost_model': asdict(snapshot.cost_model), 'cost_model_id': digest(snapshot.cost_model),
+              'cost_model': asdict(snapshot.cost_model),
               'budget_remaining': snapshot.budget_remaining, 'horizon_remaining': snapshot.steps_remaining,
               'tie_tolerance': TIE_TOLERANCE}
     if not result['ask_available']:

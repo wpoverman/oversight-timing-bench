@@ -226,15 +226,14 @@ print(canonical(env.snapshot()))
             output = subprocess.check_output([sys.executable, '-c', code, str(path)], cwd=ROOT, text=True)
             self.assertEqual(output.strip(), canonical(env.snapshot()))
 
-    def test_checkpoint_digests_reject_changed_spec_or_snapshot(self):
+    def test_readable_checkpoints_reject_wrong_instance_and_invalid_resources(self):
         env = environment(); checkpoint = env.checkpoint()
         twin = make_instance(scope='detail')
         with self.assertRaises(CheckpointError):
             Environment.from_checkpoint(checkpoint, twin)
-        checkpoint['instance']['private_user_spec']['authorized_scope'] = 'detail'
-        with self.assertRaises(CheckpointError):
-            Environment.from_checkpoint(checkpoint)
-        checkpoint = env.checkpoint(); checkpoint['snapshot']['budget_remaining'] = 999
+        self.assertNotIn('instance_digest', checkpoint)
+        self.assertNotIn('snapshot_digest', checkpoint)
+        checkpoint['snapshot']['budget_remaining'] = -1
         with self.assertRaises(CheckpointError):
             Environment.from_checkpoint(checkpoint)
 

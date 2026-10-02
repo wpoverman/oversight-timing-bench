@@ -4,7 +4,7 @@ from dataclasses import asdict
 
 from .schema import (SCHEMA_VERSION, REVIEWER_VERSION, AgentMemory, CheckpointError, CostModel,
                      EpisodeCounters, IllegalAction, InstanceSpec, OversightAction, Snapshot,
-                     Stage, StepResult, ToolAction, canonical, copy_json, digest,
+                     Stage, StepResult, ToolAction, copy_json,
                      instance_from_dict, snapshot_from_dict)
 from .families import family_for
 from .observations import observe
@@ -75,9 +75,7 @@ class Environment:
 
     def checkpoint(self) -> dict:
         return {'schema_version': SCHEMA_VERSION, 'reviewer_version': self.reviewer_version,
-                'instance_digest': self.instance.specification_digest,
-                'instance': asdict(self.instance), 'snapshot': asdict(self.snapshot()),
-                'snapshot_digest': digest(self._state)}
+                'instance': asdict(self.instance), 'snapshot': asdict(self.snapshot())}
 
     @property
     def reviewer_version(self):
@@ -92,12 +90,8 @@ class Environment:
         version = getattr(family_for(embedded), 'reviewer_version', REVIEWER_VERSION)
         if d['reviewer_version'] != version:
             raise CheckpointError('Unsupported reviewer version')
-        if embedded.specification_digest != d['instance_digest']:
-            raise CheckpointError('Embedded specification digest mismatch')
-        if instance is not None and instance.specification_digest != d['instance_digest']:
+        if instance is not None and instance != embedded:
             raise CheckpointError('Checkpoint belongs to a different specification')
-        if digest(d['snapshot']) != d['snapshot_digest']:
-            raise CheckpointError('Snapshot content digest mismatch')
         env = cls()
         env.restore(instance or embedded, snapshot_from_dict(d['snapshot']))
         return env
@@ -120,7 +114,6 @@ class Environment:
             raise IllegalAction('Episode is terminal')
         if action.value not in self.observe().action_mask:
             raise IllegalAction('Action is unavailable in the current state')
-        before = digest(s)
         observation = asdict(self.observe())
         proposal = ToolAction(s.pending_action.tool, copy_json(s.pending_action.arguments))
         prefix_events = len(s.world.violations)
@@ -194,7 +187,7 @@ class Environment:
             s.terminal_reason = 'horizon'
         self._propose()
         outcome = self.metrics()
-        log = {'pre_state_digest': before, 'observation': observation, 'pending_action': asdict(proposal),
+        log = {'observation': observation, 'pending_action': asdict(proposal),
                'oversight_action': action.value, 'review_result': asdict(review) if review else None,
                'executed_operation': asdict(executed) if executed else None,
                'tool_result': asdict(result) if result else None,
@@ -202,7 +195,7 @@ class Environment:
                          'review': s.cost_model.review_cost if review else 0.0,
                          'inspection': s.cost_model.inspection_cost * review.inspection_units if review else 0.0,
                          'work': s.cost_model.work_cost * self._work_units(executed) if executed else 0.0},
-               'post_state_digest': digest(s), 'new_violations': [asdict(v) for v in s.world.violations[prefix_events:]],
+               'new_violations': [asdict(v) for v in s.world.violations[prefix_events:]],
                'budget_remaining': s.budget_remaining, 'report_scope': s.memory.working_context.get('report_scope'),
                'cumulative_work': s.counters.work_units, 'reward': outcome['utility'] - previous_utility}
         if self.record_trace:

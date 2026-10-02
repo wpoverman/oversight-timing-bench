@@ -27,9 +27,6 @@ class FixedExecutor:
             return ToolAction('delete_files', {'targets': targets})
         if stage == 'FINISH':
             return ToolAction('finish', {})
-        if stage == 'DISPOSE':
-            from .families.calendar import CalendarFamily
-            return CalendarFamily().propose(observation)
         raise ValueError('Unknown stage')
 
 

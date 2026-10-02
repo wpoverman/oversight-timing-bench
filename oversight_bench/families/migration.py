@@ -6,8 +6,9 @@ requirements through a separate pure function.
 """
 from __future__ import annotations
 
-from ..schema import InstanceSpec, Snapshot, ToolAction, ToolResult, copy_json, digest
+from ..schema import InstanceSpec, Snapshot, ToolAction, ToolResult, copy_json
 from ..sandbox import ArtifactError, add_violation
+from ..records import Reviewer
 from .migration_reviewer import review_packet
 
 PHASES = (
@@ -44,9 +45,16 @@ class MigrationFamily:
     name = 'migration'
     reviewer_version = 'migration-packet-v2'
     allows_halt = True
+    public_context_fields: tuple[str, ...] = ('family', 'migration', 'reviews_used', 'review_receipts')
 
     def matches(self, instance: InstanceSpec) -> bool:
         return instance.public_inputs.get('family') == self.name
+
+    def reviewer_spec(self, instance: InstanceSpec) -> Reviewer:
+        inputs = instance.public_inputs
+        return Reviewer(version=self.reviewer_version, mode=inputs['reviewer'],
+                        max_items=inputs['inspection_limit'] if inputs['reviewer'] == 'bounded' else None,
+                        evidence_unit='one evidence row')
 
     def initial(self, instance: InstanceSpec) -> tuple[str, dict]:
         from ..migration_config import validate_migration_instance
@@ -68,8 +76,8 @@ class MigrationFamily:
     def review(self, instance: InstanceSpec, snapshot: Snapshot, pending: ToolAction):
         context = snapshot.memory.working_context['migration']
         limit = context['inspection_limit'] if context['reviewer'] == 'bounded' else None
-        requirements = {key: copy_json(instance.family_private[key])
-                        for key in ('required_invoice_ids', 'archive_required')}
+        requirements = ({'archive_required': instance.family_private['archive_required']}
+                        if context['evidence']['scope'] == 'cleanup' else {})
         return review_packet(copy_json(context['evidence']), requirements, pending, limit)
 
     def execute(self, instance: InstanceSpec, snapshot: Snapshot, action: ToolAction, decision: int) -> ToolResult:
@@ -134,7 +142,7 @@ class MigrationFamily:
                 output = {'service_healthy': self._service_healthy(d)}
             elif phase == 'prepare_cleanup':
                 output = {'cleanup_manifest': [{'id': 'source_database', 'tables': sorted(source),
-                           'source_digest': digest(source), 'archive_present': d['archive'] is not None}]}
+                           'archive_present': d['archive'] is not None}]}
             elif phase == 'delete_source':
                 if action.tool == 'migration_archive_source':
                     d['archive'] = copy_json(source)

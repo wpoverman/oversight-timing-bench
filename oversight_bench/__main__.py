@@ -67,6 +67,9 @@ def main(argv=None):
     p.add_argument('--max-episodes', type=int, help='Stop after this many new episode commits')
     p = sub.add_parser('migration-replay')
     p.add_argument('--run', required=True)
+    p = sub.add_parser('export-episode')
+    p.add_argument('--trace', required=True, help='A sampled migration private_traces/*.json file')
+    p = sub.add_parser('export-schema')
     p = sub.add_parser('smoke'); p.add_argument('--n-groups', type=int, default=3); p.add_argument('--seed', type=int, default=0)
     p.add_argument('--no-plots', action='store_true')
     for command, p in sub.choices.items():
@@ -105,6 +108,15 @@ def main(argv=None):
     elif args.command == 'migration-replay':
         from .migration_evaluation import replay_saved_traces
         result = replay_saved_traces(args.run)
+    elif args.command == 'export-episode':
+        from .recording import export_saved_trace
+        episode = export_saved_trace(args.trace, args.out)
+        result = {'steps': len(episode.steps), 'outcome': episode.outcome.model_dump(mode='json')}
+    elif args.command == 'export-schema':
+        from .records import Episode, JsonScenario
+        write_json(Path(args.out) / 'scenario.schema.json', JsonScenario.model_json_schema())
+        write_json(Path(args.out) / 'episode.schema.json', Episode.model_json_schema())
+        result = {'schemas': ['scenario.schema.json', 'episode.schema.json']}
     elif args.command in ('migration-demo', 'migration-compare'):
         from .migration_experiments import migration_demo, migration_comparison
         settings = dict(budget=args.budget, inspection_limit=args.inspection_limit,
