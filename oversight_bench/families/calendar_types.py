@@ -1,4 +1,5 @@
 """Calendar inputs are checked before executing a scenario."""
+
 from typing import Literal
 
 from ..records import Record
@@ -27,6 +28,6 @@ class CalendarRequirements(Record):
 
 
 class CalendarInputs(Record):
-    family: Literal['calendar']
-    pending_tool: Literal['delete_event', 'dismiss_reminder']
+    family: Literal["calendar"]
+    pending_tool: Literal["delete_event", "dismiss_reminder"]
     pending_target: str

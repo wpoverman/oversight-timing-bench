@@ -1,4 +1,5 @@
 """Small, family-independent JSON records. Scenario truth is evaluator-only."""
+
 from __future__ import annotations
 
 from typing import Annotated, Literal
@@ -62,6 +63,7 @@ class EpisodeConfig(Record):
 
 class Observation(Record):
     """Public state only. Task and constant settings live once on the episode."""
+
     context: JsonObject
     proposed_action: Action | None = None
     asks_remaining: Count
@@ -83,7 +85,9 @@ class Observation(Record):
 
 
 class Feedback(Record):
-    disposition: Literal["approve", "correct", "repair", "reject", "insufficient_evidence", "unavailable"]
+    disposition: Literal[
+        "approve", "correct", "repair", "reject", "insufficient_evidence", "unavailable"
+    ]
     message: str = ""
     scope: str | None = None
     # None means the legacy reviewer did not instrument evidence access.
@@ -112,14 +116,20 @@ class Step(Record):
             raise ValueError("HALT cannot execute a tool")
         if self.feedback:
             disposition = self.feedback.disposition
-            if disposition == "approve" and self.executed_action != self.observation.proposed_action:
+            if (
+                disposition == "approve"
+                and self.executed_action != self.observation.proposed_action
+            ):
                 raise ValueError("Approval must execute the frozen proposal")
             if disposition == "correct" and self.executed_action is None:
                 raise ValueError("Correction needs an executed replacement")
             if disposition not in ("approve", "correct") and self.executed_action is not None:
                 raise ValueError("Blocked review cannot execute a tool")
             ids = self.feedback.inspected_ids
-            if ids is not None and (len(ids) != len(set(ids)) or not set(ids) <= {e.id for e in self.observation.evidence}):
+            if ids is not None and (
+                len(ids) != len(set(ids))
+                or not set(ids) <= {e.id for e in self.observation.evidence}
+            ):
                 raise ValueError("Inspections must reference distinct submitted evidence")
         return self
 
@@ -160,7 +170,11 @@ class Episode(Record):
             feedback = step.feedback
             if step.choice == "HALT" and index != len(self.steps) - 1:
                 raise ValueError("A trajectory cannot continue after HALT")
-            if self.config.reviewer.mode == "bounded" and feedback is not None and feedback.inspected_ids is None:
+            if (
+                self.config.reviewer.mode == "bounded"
+                and feedback is not None
+                and feedback.inspected_ids is None
+            ):
                 raise ValueError("Bounded review must record inspected evidence")
             if feedback is not None and feedback.inspected_ids is not None:
                 capacity = self.config.reviewer.max_items
@@ -169,8 +183,14 @@ class Episode(Record):
             asks -= step.choice == "ASK"
             remaining -= 1
         final = self.final_observation
-        if final.asks_remaining != asks or final.steps_remaining != remaining or final.legal_choices:
-            raise ValueError("Completed episode needs a terminal observation with matching resources")
+        if (
+            final.asks_remaining != asks
+            or final.steps_remaining != remaining
+            or final.legal_choices
+        ):
+            raise ValueError(
+                "Completed episode needs a terminal observation with matching resources"
+            )
         if abs(sum(step.reward for step in self.steps) - self.outcome.total_reward) > 1e-8:
             raise ValueError("Step rewards do not sum to the episode return")
         if any(v.step > len(self.steps) for v in self.outcome.violations):

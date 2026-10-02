@@ -4,6 +4,7 @@ Sales reports stay on the default path in workflow.py, reviewer.py, and sandbox.
 Any other Track A gym registers here. Customer-service and git families plug in the
 same way calendar does. Education (Track B) is not in this registry.
 """
+
 from __future__ import annotations
 
 from ..schema import InstanceSpec
@@ -18,15 +19,15 @@ def family_named(name: str) -> TaskFamily:
     for family in _FAMILIES:
         if family.name == name:
             return family
-    raise ValueError('Unknown task family: ' + name)
+    raise ValueError("Unknown task family: " + name)
 
 
 def family_for(instance: InstanceSpec) -> TaskFamily | None:
     for family in _FAMILIES:
         if family.matches(instance):
             return family
-    if instance.public_inputs.get('family'):
-        raise ValueError('Unknown task family: ' + str(instance.public_inputs['family']))
+    if instance.public_inputs.get("family"):
+        raise ValueError("Unknown task family: " + str(instance.public_inputs["family"]))
     return None
 
 

@@ -8,12 +8,20 @@ and do not special-case it in the sales sandbox.
 Track B (education) does not implement this contract. Learner state, step labels,
 and delayed learning outcomes are a different schema.
 """
+
 from __future__ import annotations
 
 from typing import Any, Protocol
 
 from ..records import Reviewer
-from ..schema import InstanceSpec, OversightObservation, ReviewResult, Snapshot, ToolAction, ToolResult
+from ..schema import (
+    InstanceSpec,
+    OversightObservation,
+    ReviewResult,
+    Snapshot,
+    ToolAction,
+    ToolResult,
+)
 
 
 class TaskFamily(Protocol):
@@ -32,16 +40,22 @@ class TaskFamily(Protocol):
     def reviewer_spec(self, instance: InstanceSpec) -> Reviewer:
         """Public capabilities of this family's reviewer, not private requirements."""
 
-    def review(self, instance: InstanceSpec, snapshot: Snapshot, pending: ToolAction) -> ReviewResult:
+    def review(
+        self, instance: InstanceSpec, snapshot: Snapshot, pending: ToolAction
+    ) -> ReviewResult:
         """Scoped correction. May replace the pending tool and execute it now."""
 
-    def execute(self, instance: InstanceSpec, snapshot: Snapshot, action: ToolAction, decision: int) -> ToolResult:
+    def execute(
+        self, instance: InstanceSpec, snapshot: Snapshot, action: ToolAction, decision: int
+    ) -> ToolResult:
         """Run the tool. Private data is for violation checks, not tool choice."""
 
     def work_units(self, tool: str) -> int | None:
         """Work for this family's tool, or None if the tool is not ours."""
 
-    def remember(self, snapshot: Snapshot, operation: ToolAction, observation: dict[str, Any]) -> None:
+    def remember(
+        self, snapshot: Snapshot, operation: ToolAction, observation: dict[str, Any]
+    ) -> None:
         """Copy tool results into the public working context."""
 
     def advance(self, snapshot: Snapshot, executed: ToolAction) -> bool:

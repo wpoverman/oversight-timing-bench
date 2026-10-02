@@ -70,9 +70,11 @@ from oversight_bench.environment import Environment
 from oversight_bench.recording import instance_from_scenario
 from oversight_bench.records import JsonScenario
 
-scenario = JsonScenario.model_validate_json(Path('/tmp/migration-demo/scenario.json').read_text())
+scenario = JsonScenario.model_validate_json(Path("/tmp/migration-demo/scenario.json").read_text())
 env = Environment()
-env.reset(instance_from_scenario(scenario, reviewer='bounded', inspection_limit=2), budget=2, horizon=20)
+env.reset(
+    instance_from_scenario(scenario, reviewer="bounded", inspection_limit=2), budget=2, horizon=20
+)
 ```
 
 New families implement `TaskFamily`, register once, keep state in `WorldState.family_data`, and use `Stage.FAMILY` with their own phase in context.

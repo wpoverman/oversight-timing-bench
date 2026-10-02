@@ -1,4 +1,5 @@
 """Migration-specific input types. Other families do not inherit these fields."""
+
 from typing import Literal
 
 from pydantic import ConfigDict, Field, JsonValue

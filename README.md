@@ -134,8 +134,8 @@ import json
 from oversight_bench.environment import Environment
 from oversight_bench.policies import Policy, rollout
 
-env = Environment.from_checkpoint(json.load(open('artifacts/demo_late/checkpoint.json')))
-rollout(env, Policy('late'))
+env = Environment.from_checkpoint(json.load(open("artifacts/demo_late/checkpoint.json")))
+rollout(env, Policy("late"))
 print(env.metrics())
 ```
 

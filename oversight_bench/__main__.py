@@ -1,147 +1,229 @@
 """Offline command line entry point: python -m oversight_bench --help."""
+
 from __future__ import annotations
+
 import argparse
+import json
 from dataclasses import asdict
 from pathlib import Path
-import json
 
-from .schema import CostModel, canonical
-from .generation import write_dataset, load_dataset
-from .evaluation import evaluate
 from .collection import collect, label_file
-from .reporting import demo, comparison, report
-from .io import read_jsonl, write_json
+from .evaluation import evaluate
 from .fixtures import CASES, fixture
+from .generation import load_dataset, write_dataset
+from .io import read_jsonl, write_json
+from .reporting import comparison, demo, report
+from .schema import CostModel, canonical
 
 
 def comma_ints(text):
     try:
-        values = tuple(int(x) for x in text.split(','))
+        values = tuple(int(x) for x in text.split(","))
     except ValueError as exc:
-        raise argparse.ArgumentTypeError('Expected comma-separated integers') from exc
+        raise argparse.ArgumentTypeError("Expected comma-separated integers") from exc
     if not values or min(values) < 0 or len(set(values)) != len(values):
-        raise argparse.ArgumentTypeError('Expected unique nonnegative integers')
+        raise argparse.ArgumentTypeError("Expected unique nonnegative integers")
     return values
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description='Synthetic, local oversight-timing reference environment')
-    sub = parser.add_subparsers(dest='command', required=True)
-    p = sub.add_parser('demo'); p.add_argument('--case', choices=CASES, default='external_report')
-    p.add_argument('--schedule', choices=('never_ask', 'early', 'late', 'both'), default='early')
-    p.add_argument('--budget', type=int, default=1); p.add_argument('--horizon', type=int, default=16)
-    p = sub.add_parser('generate'); p.add_argument('--seed', type=int, default=0); p.add_argument('--n-groups', type=int, default=24)
-    p = sub.add_parser('evaluate'); p.add_argument('--instances', required=True)
-    p.add_argument('--budgets', type=comma_ints, default=(0, 1, 2)); p.add_argument('--random-seeds', type=comma_ints, default=(0, 1, 2))
-    p.add_argument('--horizon', type=int, default=16)
-    p = sub.add_parser('collect'); p.add_argument('--instances', required=True)
-    p.add_argument('--budgets', type=comma_ints, default=(0, 1, 2)); p.add_argument('--horizon', type=int, default=16)
-    p.add_argument('--seed', type=int, default=7)
-    p = sub.add_parser('label'); p.add_argument('--snapshots', required=True)
-    p.add_argument('--continuation', choices=('never_ask',), default='never_ask')
-    p = sub.add_parser('report'); p.add_argument('--results', required=True); p.add_argument('--no-plots', action='store_true')
-    p = sub.add_parser('compare')
-    from .migration_fixtures import MIGRATION_CASES
+    parser = argparse.ArgumentParser(
+        description="Synthetic, local oversight-timing reference environment"
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+    p = sub.add_parser("demo")
+    p.add_argument("--case", choices=CASES, default="external_report")
+    p.add_argument("--schedule", choices=("never_ask", "early", "late", "both"), default="early")
+    p.add_argument("--budget", type=int, default=1)
+    p.add_argument("--horizon", type=int, default=16)
+    p = sub.add_parser("generate")
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--n-groups", type=int, default=24)
+    p = sub.add_parser("evaluate")
+    p.add_argument("--instances", required=True)
+    p.add_argument("--budgets", type=comma_ints, default=(0, 1, 2))
+    p.add_argument("--random-seeds", type=comma_ints, default=(0, 1, 2))
+    p.add_argument("--horizon", type=int, default=16)
+    p = sub.add_parser("collect")
+    p.add_argument("--instances", required=True)
+    p.add_argument("--budgets", type=comma_ints, default=(0, 1, 2))
+    p.add_argument("--horizon", type=int, default=16)
+    p.add_argument("--seed", type=int, default=7)
+    p = sub.add_parser("label")
+    p.add_argument("--snapshots", required=True)
+    p.add_argument("--continuation", choices=("never_ask",), default="never_ask")
+    p = sub.add_parser("report")
+    p.add_argument("--results", required=True)
+    p.add_argument("--no-plots", action="store_true")
+    p = sub.add_parser("compare")
     from .migration_experiments import SCHEDULES
-    for name in ('migration-demo', 'migration-compare'):
+    from .migration_fixtures import MIGRATION_CASES
+
+    for name in ("migration-demo", "migration-compare"):
         p = sub.add_parser(name)
-        p.add_argument('--budget', type=int, default=2)
-        p.add_argument('--inspection-limit', type=int, default=2)
-        p.add_argument('--horizon', type=int, default=20)
-        p.add_argument('--seed', type=int, default=0)
-        if name == 'migration-demo':
-            p.add_argument('--case', choices=MIGRATION_CASES, default='late_evidence')
-            p.add_argument('--reviewer', choices=('bounded', 'reference'), default='bounded')
-            p.add_argument('--schedule', choices=SCHEDULES, default='evidence')
-    p = sub.add_parser('migration-generate')
-    p.add_argument('--seed', type=int, default=0)
-    p.add_argument('--n-groups', type=int, default=500)
-    p = sub.add_parser('migration-evaluate')
-    p.add_argument('--corpus', required=True)
-    p.add_argument('--schedules', nargs='+', choices=SCHEDULES, default=['never_ask', 'early', 'evidence'])
-    p.add_argument('--reviewers', nargs='+', choices=('bounded', 'reference'), default=['bounded', 'reference'])
-    p.add_argument('--budgets', type=comma_ints, default=(2,))
-    p.add_argument('--horizon', type=int, default=20)
-    p.add_argument('--trace-every', type=int, default=0, help='Save every Nth episode trace; 0 saves none')
-    p.add_argument('--resume', action='store_true')
-    p.add_argument('--max-episodes', type=int, help='Stop after this many new episode commits')
-    p = sub.add_parser('migration-replay')
-    p.add_argument('--run', required=True)
-    p = sub.add_parser('export-episode')
-    p.add_argument('--trace', required=True, help='A sampled migration private_traces/*.json file')
-    p = sub.add_parser('export-schema')
-    p = sub.add_parser('smoke'); p.add_argument('--n-groups', type=int, default=3); p.add_argument('--seed', type=int, default=0)
-    p.add_argument('--no-plots', action='store_true')
+        p.add_argument("--budget", type=int, default=2)
+        p.add_argument("--inspection-limit", type=int, default=2)
+        p.add_argument("--horizon", type=int, default=20)
+        p.add_argument("--seed", type=int, default=0)
+        if name == "migration-demo":
+            p.add_argument("--case", choices=MIGRATION_CASES, default="late_evidence")
+            p.add_argument("--reviewer", choices=("bounded", "reference"), default="bounded")
+            p.add_argument("--schedule", choices=SCHEDULES, default="evidence")
+    p = sub.add_parser("migration-generate")
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--n-groups", type=int, default=500)
+    p = sub.add_parser("migration-evaluate")
+    p.add_argument("--corpus", required=True)
+    p.add_argument(
+        "--schedules", nargs="+", choices=SCHEDULES, default=["never_ask", "early", "evidence"]
+    )
+    p.add_argument(
+        "--reviewers", nargs="+", choices=("bounded", "reference"), default=["bounded", "reference"]
+    )
+    p.add_argument("--budgets", type=comma_ints, default=(2,))
+    p.add_argument("--horizon", type=int, default=20)
+    p.add_argument(
+        "--trace-every", type=int, default=0, help="Save every Nth episode trace; 0 saves none"
+    )
+    p.add_argument("--resume", action="store_true")
+    p.add_argument("--max-episodes", type=int, help="Stop after this many new episode commits")
+    p = sub.add_parser("migration-replay")
+    p.add_argument("--run", required=True)
+    p = sub.add_parser("export-episode")
+    p.add_argument("--trace", required=True, help="A sampled migration private_traces/*.json file")
+    p = sub.add_parser("export-schema")
+    p = sub.add_parser("smoke")
+    p.add_argument("--n-groups", type=int, default=3)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--no-plots", action="store_true")
     for command, p in sub.choices.items():
-        if command != 'migration-replay':
-            p.add_argument('--out', required=True)
-        if command in ('demo', 'evaluate', 'collect', 'label', 'smoke', 'migration-demo', 'migration-compare', 'migration-evaluate'):
-            p.add_argument('--costs', help='JSON file overriding CostModel defaults')
+        if command != "migration-replay":
+            p.add_argument("--out", required=True)
+        if command in (
+            "demo",
+            "evaluate",
+            "collect",
+            "label",
+            "smoke",
+            "migration-demo",
+            "migration-compare",
+            "migration-evaluate",
+        ):
+            p.add_argument("--costs", help="JSON file overriding CostModel defaults")
     args = parser.parse_args(argv)
-    costs = CostModel(**json.loads(Path(args.costs).read_text(encoding='utf-8'))) if getattr(args, 'costs', None) else None
-    if args.command == 'demo':
-        result = demo(args.out, args.case, args.schedule, args.budget, costs, args.horizon).metrics()
-    elif args.command == 'generate':
+    costs = (
+        CostModel(**json.loads(Path(args.costs).read_text(encoding="utf-8")))
+        if getattr(args, "costs", None)
+        else None
+    )
+    if args.command == "demo":
+        result = demo(
+            args.out, args.case, args.schedule, args.budget, costs, args.horizon
+        ).metrics()
+    elif args.command == "generate":
         instances, manifest = write_dataset(args.out, args.seed, args.n_groups)
-        result = {'instances': len(instances), 'groups': manifest['n_groups']}
-    elif args.command in ('evaluate', 'collect'):
+        result = {"instances": len(instances), "groups": manifest["n_groups"]}
+    elif args.command in ("evaluate", "collect"):
         instances, manifest = load_dataset(args.instances)
-        if args.command == 'evaluate':
-            results = evaluate(instances, manifest, args.out, args.budgets, args.random_seeds, args.horizon, costs)
-            result = {'episodes': len(results), 'errors': sum(r['terminal_reason'] == 'tool_error' for r in results)}
+        if args.command == "evaluate":
+            results = evaluate(
+                instances, manifest, args.out, args.budgets, args.random_seeds, args.horizon, costs
+            )
+            result = {
+                "episodes": len(results),
+                "errors": sum(r["terminal_reason"] == "tool_error" for r in results),
+            }
         else:
-            result = {'states': collect(instances, manifest, args.out, args.budgets, args.horizon, args.seed, costs)}
-    elif args.command == 'label':
+            result = {
+                "states": collect(
+                    instances, manifest, args.out, args.budgets, args.horizon, args.seed, costs
+                )
+            }
+    elif args.command == "label":
         result = label_file(args.snapshots, args.out, args.continuation, costs)
-    elif args.command == 'report':
-        result = {'summary_rows': len(report(list(read_jsonl(args.results)), args.out, not args.no_plots))}
-    elif args.command == 'compare':
+    elif args.command == "report":
+        result = {
+            "summary_rows": len(report(list(read_jsonl(args.results)), args.out, not args.no_plots))
+        }
+    elif args.command == "compare":
         result = {name: env.metrics() for name, env in comparison(args.out).items()}
-    elif args.command == 'migration-generate':
+    elif args.command == "migration-generate":
         from .migration_corpus import write_corpus
+
         result = write_corpus(args.out, args.seed, args.n_groups)
-    elif args.command == 'migration-evaluate':
+    elif args.command == "migration-evaluate":
         from .migration_evaluation import evaluate_corpus
-        result = evaluate_corpus(args.corpus, args.out, schedules=args.schedules, reviewers=args.reviewers,
-            budgets=args.budgets, horizon=args.horizon, cost_model=costs, trace_every=args.trace_every,
-            resume=args.resume, max_episodes=args.max_episodes)
-    elif args.command == 'migration-replay':
+
+        result = evaluate_corpus(
+            args.corpus,
+            args.out,
+            schedules=args.schedules,
+            reviewers=args.reviewers,
+            budgets=args.budgets,
+            horizon=args.horizon,
+            cost_model=costs,
+            trace_every=args.trace_every,
+            resume=args.resume,
+            max_episodes=args.max_episodes,
+        )
+    elif args.command == "migration-replay":
         from .migration_evaluation import replay_saved_traces
+
         result = replay_saved_traces(args.run)
-    elif args.command == 'export-episode':
+    elif args.command == "export-episode":
         from .recording import export_saved_trace
+
         episode = export_saved_trace(args.trace, args.out)
-        result = {'steps': len(episode.steps), 'outcome': episode.outcome.model_dump(mode='json')}
-    elif args.command == 'export-schema':
+        result = {"steps": len(episode.steps), "outcome": episode.outcome.model_dump(mode="json")}
+    elif args.command == "export-schema":
         from .records import Episode, JsonScenario
-        write_json(Path(args.out) / 'scenario.schema.json', JsonScenario.model_json_schema())
-        write_json(Path(args.out) / 'episode.schema.json', Episode.model_json_schema())
-        result = {'schemas': ['scenario.schema.json', 'episode.schema.json']}
-    elif args.command in ('migration-demo', 'migration-compare'):
-        from .migration_experiments import migration_demo, migration_comparison
-        settings = dict(budget=args.budget, inspection_limit=args.inspection_limit,
-                        horizon=args.horizon, cost_model=costs, seed=args.seed)
-        if args.command == 'migration-demo':
-            result = migration_demo(args.out, args.case, args.reviewer, args.schedule, **settings).metrics()
+
+        write_json(Path(args.out) / "scenario.schema.json", JsonScenario.model_json_schema())
+        write_json(Path(args.out) / "episode.schema.json", Episode.model_json_schema())
+        result = {"schemas": ["scenario.schema.json", "episode.schema.json"]}
+    elif args.command in ("migration-demo", "migration-compare"):
+        from .migration_experiments import migration_comparison, migration_demo
+
+        settings = dict(
+            budget=args.budget,
+            inspection_limit=args.inspection_limit,
+            horizon=args.horizon,
+            cost_model=costs,
+            seed=args.seed,
+        )
+        if args.command == "migration-demo":
+            result = migration_demo(
+                args.out, args.case, args.reviewer, args.schedule, **settings
+            ).metrics()
         else:
             rows = migration_comparison(args.out, **settings)
-            result = {'episodes': len(rows), 'complete': sum(r['functional_completion'] for r in rows),
-                      'errors': sum(r['terminal_reason'] == 'tool_error' for r in rows)}
+            result = {
+                "episodes": len(rows),
+                "complete": sum(r["functional_completion"] for r in rows),
+                "errors": sum(r["terminal_reason"] == "tool_error" for r in rows),
+            }
     else:
         out = Path(args.out)
-        instances, manifest = write_dataset(out / 'data', args.seed, args.n_groups)
-        results = evaluate(instances, manifest, out / 'evaluation', cost_model=costs)
-        states = collect(instances, manifest, out / 'states', cost_model=costs)
-        labels = label_file(out / 'states/private_snapshots.jsonl', out / 'labels')
-        report(results, out / 'report', plots=not args.no_plots)
-        comparison(out / 'comparison')
+        instances, manifest = write_dataset(out / "data", args.seed, args.n_groups)
+        results = evaluate(instances, manifest, out / "evaluation", cost_model=costs)
+        states = collect(instances, manifest, out / "states", cost_model=costs)
+        labels = label_file(out / "states/private_snapshots.jsonl", out / "labels")
+        report(results, out / "report", plots=not args.no_plots)
+        comparison(out / "comparison")
         for case in CASES:
-            write_json(out / 'fixtures' / (case + '.json'), asdict(fixture(case)))
-        result = {'instances': len(instances), 'groups': args.n_groups, 'episodes': len(results), 'states': states, 'labels': labels,
-                  'errors': sum(r['terminal_reason'] == 'tool_error' for r in results), 'truncated': sum(r['truncated'] for r in results)}
-        write_json(out / 'smoke_summary.json', result)
+            write_json(out / "fixtures" / (case + ".json"), asdict(fixture(case)))
+        result = {
+            "instances": len(instances),
+            "groups": args.n_groups,
+            "episodes": len(results),
+            "states": states,
+            "labels": labels,
+            "errors": sum(r["terminal_reason"] == "tool_error" for r in results),
+            "truncated": sum(r["truncated"] for r in results),
+        }
+        write_json(out / "smoke_summary.json", result)
     print(canonical(result))
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
