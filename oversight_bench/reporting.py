@@ -44,7 +44,8 @@ def trace_markdown(env):
         action = t['pending_action']
         pending = action['tool'] + '(' + canonical(action['arguments']) + ')'
         actual = t['executed_operation']
-        execution = actual['tool'] + '(' + canonical(actual['arguments']) + ')' if actual else 'redirect → ' + t['review_result']['redirect']
+        execution = actual['tool'] + '(' + canonical(actual['arguments']) + ')' if actual else (
+            'halt' if t['oversight_action'] == 'HALT' else 'redirect → ' + t['review_result']['redirect'])
         violations = ', '.join(v['kind'] + ':' + v['object_id'] for v in t['new_violations']) or '—'
         lines.append(f"| {n} | {t['observation']['stage']} | `{pending}` | {t['oversight_action']} | `{execution}` | {t['budget_remaining']} | {t['report_scope'] or '—'} | {violations} | {t['cumulative_work']} |")
     return '\n'.join(lines)

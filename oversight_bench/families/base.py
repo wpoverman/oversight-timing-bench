@@ -1,7 +1,7 @@
 """Track A task-family contract.
 
 A family is one gym: its own world, tools, reviewer, and outcome checks.
-The shared stepper in environment.py only does PLAY/ASK, budget, checkpoints,
+The shared stepper in environment.py handles PLAY/ASK, optional HALT, budget, checkpoints,
 and branching. Register a family in registry.py. Do not add its fields to UserSpec
 and do not special-case it in the sales sandbox.
 
@@ -44,3 +44,8 @@ class TaskFamily(Protocol):
 
     def outcomes(self, instance: InstanceSpec, snapshot: Snapshot) -> dict:
         """Grounded completion predicates. No stored should-ask label."""
+
+    # Optional capabilities are discovered with getattr: allows_halt (default
+    # False), reviewer_version (default scoped-reviewer-v1), and audit_review.
+    # An audit is evaluator-only and runs after the review/transition. It must
+    # never change tool behavior or leak private assessments into observations.

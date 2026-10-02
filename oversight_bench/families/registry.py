@@ -8,8 +8,16 @@ from __future__ import annotations
 
 from ..schema import InstanceSpec
 from .calendar import CalendarFamily
+from .migration import MigrationFamily
 
-_FAMILIES = (CalendarFamily(),)
+_FAMILIES = (CalendarFamily(), MigrationFamily())
+
+
+def family_named(name: str):
+    for family in _FAMILIES:
+        if family.name == name:
+            return family
+    raise ValueError('Unknown task family: ' + name)
 
 
 def family_for(instance: InstanceSpec):

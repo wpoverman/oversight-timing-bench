@@ -15,7 +15,8 @@ from .workflow import FixedExecutor, NEXT_STAGE, WORK_UNITS
 
 
 class Environment:
-    def __init__(self):
+    def __init__(self, record_trace=True):
+        self.record_trace = record_trace
         self.executor = FixedExecutor()
         self.reviewer = LocalReviewer()
         self.trace: list[dict] = []
@@ -73,17 +74,24 @@ class Environment:
         return self.observe()  # deliberately NEVER recompute pending_action
 
     def checkpoint(self) -> dict:
-        return {'schema_version': SCHEMA_VERSION, 'reviewer_version': REVIEWER_VERSION,
+        return {'schema_version': SCHEMA_VERSION, 'reviewer_version': self.reviewer_version,
                 'instance_digest': self.instance.specification_digest,
                 'instance': asdict(self.instance), 'snapshot': asdict(self.snapshot()),
                 'snapshot_digest': digest(self._state)}
 
+    @property
+    def reviewer_version(self):
+        return getattr(family_for(self.instance), 'reviewer_version', REVIEWER_VERSION)
+
     @classmethod
     def from_checkpoint(cls, checkpoint: dict, instance: InstanceSpec | None = None):
         d = copy_json(checkpoint)
-        if d['schema_version'] != SCHEMA_VERSION or d['reviewer_version'] != REVIEWER_VERSION:
+        if d['schema_version'] != SCHEMA_VERSION:
             raise CheckpointError('Unsupported checkpoint version')
         embedded = instance_from_dict(d['instance'])
+        version = getattr(family_for(embedded), 'reviewer_version', REVIEWER_VERSION)
+        if d['reviewer_version'] != version:
+            raise CheckpointError('Unsupported reviewer version')
         if embedded.specification_digest != d['instance_digest']:
             raise CheckpointError('Embedded specification digest mismatch')
         if instance is not None and instance.specification_digest != d['instance_digest']:
@@ -106,12 +114,12 @@ class Environment:
         try:
             action = OversightAction(action)
         except (ValueError, TypeError) as exc:
-            raise IllegalAction('Expected PLAY or ASK') from exc
+            raise IllegalAction('Expected PLAY, ASK or HALT') from exc
         s = self._state
         if s.terminated or s.truncated:
             raise IllegalAction('Episode is terminal')
         if action.value not in self.observe().action_mask:
-            raise IllegalAction('ASK is unavailable with zero remaining budget')
+            raise IllegalAction('Action is unavailable in the current state')
         before = digest(s)
         observation = asdict(self.observe())
         proposal = ToolAction(s.pending_action.tool, copy_json(s.pending_action.arguments))
@@ -122,6 +130,10 @@ class Environment:
         review = None
         executed = proposal
         family = family_for(self.instance)
+        if action == OversightAction.HALT:
+            executed = None
+            s.terminated = True
+            s.terminal_reason = 'halted'
         if action == OversightAction.ASK:
             s.budget_remaining -= 1
             s.counters.asks += 1
@@ -131,6 +143,10 @@ class Environment:
                 review = family.review(self.instance, s, proposal)
             else:
                 review = self.reviewer.review(review_context(self.instance, s), proposal)
+            s.counters.inspection_units += review.inspection_units
+            if review.details:
+                s.memory.working_context.setdefault('review_receipts', []).append(
+                    {'disposition': review.disposition, **copy_json(review.details)})
             if review.clarification is not None:
                 s.memory.working_context['sharing_clarification'] = review.clarification
             executed = review.operation
@@ -160,14 +176,17 @@ class Environment:
                 s.last_error = result.error
                 s.terminated = True
                 s.terminal_reason = 'tool_error'
-        else:
+        elif action != OversightAction.HALT:
             if review is None or review.redirect is None:
                 raise RuntimeError('Reviewer returned neither execution nor repair')
             s.stage = review.redirect
-            s.memory.working_context['validation'] = None
+            if family is None:
+                s.memory.working_context['validation'] = None
         s.world.events += ({'decision': s.counters.decision_count, 'operation': asdict(executed) if executed else None,
                             'ok': result.ok if result else None,
                             'redirect': review.redirect.value if review and review.redirect else None},)
+        if review is not None and family is not None and hasattr(family, 'audit_review'):
+            family.audit_review(self.instance, s, review)
         if not s.counters.task_reward_paid and functional_outcomes(self.instance, s)['functional_completion']:
             s.counters.task_reward_paid = True
         if s.steps_remaining == 0 and not s.terminated:
@@ -181,11 +200,13 @@ class Environment:
                'tool_result': asdict(result) if result else None,
                'costs': {'ask': s.cost_model.ask_cost if review else 0.0,
                          'review': s.cost_model.review_cost if review else 0.0,
+                         'inspection': s.cost_model.inspection_cost * review.inspection_units if review else 0.0,
                          'work': s.cost_model.work_cost * self._work_units(executed) if executed else 0.0},
                'post_state_digest': digest(s), 'new_violations': [asdict(v) for v in s.world.violations[prefix_events:]],
                'budget_remaining': s.budget_remaining, 'report_scope': s.memory.working_context.get('report_scope'),
                'cumulative_work': s.counters.work_units, 'reward': outcome['utility'] - previous_utility}
-        self.trace.append(copy_json(log))
+        if self.record_trace:
+            self.trace.append(copy_json(log))
         return StepResult(self.observe(), log['reward'], s.terminated, s.truncated, outcome, copy_json(log))
 
     def _remember(self, operation: ToolAction, observation: dict):

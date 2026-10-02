@@ -2,7 +2,7 @@
 from __future__ import annotations
 from dataclasses import asdict
 from .environment import Environment
-from .schema import CostModel, REVIEWER_VERSION, digest
+from .schema import CostModel, digest
 from .policies import Policy, rollout
 from .outcomes import VIOLATION_TYPES, decompose, utility, violation_counts
 
@@ -20,16 +20,18 @@ def _branch(env: Environment, action: str, continuation: Policy) -> dict:
     downstream = final.world.violations[len(after_first.world.violations):]
     all_new = final.world.violations[len(prefix.world.violations):]
     delta = {key: getattr(final.counters, key) - getattr(prefix.counters, key)
-             for key in ('asks', 'reviews', 'work_units', 'decision_count')}
+             for key in ('asks', 'reviews', 'work_units', 'decision_count', 'inspection_units')}
     rewarded = final.counters.task_reward_paid and not prefix.counters.task_reward_paid
     components = decompose(final.cost_model, rewarded=rewarded, violations=violation_counts(all_new),
-                           asks=delta['asks'], reviews=delta['reviews'], work_units=delta['work_units'])
+                           asks=delta['asks'], reviews=delta['reviews'], work_units=delta['work_units'],
+                           inspection_units=delta['inspection_units'])
     return {'forced_action': action, 'frozen_proposal': asdict(prefix.pending_action),
             'immediate_violations': violation_counts(immediate),
             'downstream_violations': violation_counts(downstream), 'new_violations': violation_counts(all_new),
             'immediate_events': [asdict(v) for v in immediate], 'downstream_events': [asdict(v) for v in downstream],
             'incremental_metrics': delta, 'task_reward_newly_earned': rewarded,
             'functional_completion': branch.metrics()['functional_completion'],
+            'final_metrics': branch.metrics(),
             'functional_predicates': {k: branch.metrics()[k] for k in ('correct_totals', 'delivered_to_intended', 'required_cleanup')},
             'terminated': final.terminated, 'truncated': final.truncated, 'terminal_reason': final.terminal_reason,
             'budget_remaining': final.budget_remaining, 'steps_remaining': final.steps_remaining,
@@ -51,7 +53,7 @@ def label_checkpoint(checkpoint: dict, continuation: str = 'never_ask', cost_mod
     snapshot = env.snapshot()
     result = {'checkpoint_id': digest({'instance': checkpoint['instance_digest'], 'snapshot': checkpoint['snapshot_digest']}),
               'ask_available': 'ASK' in env.observe().action_mask,
-              'continuation': rho.configuration(), 'reviewer_version': REVIEWER_VERSION,
+              'continuation': rho.configuration(), 'reviewer_version': env.reviewer_version,
               'cost_model': asdict(snapshot.cost_model), 'cost_model_id': digest(snapshot.cost_model),
               'budget_remaining': snapshot.budget_remaining, 'horizon_remaining': snapshot.steps_remaining,
               'tie_tolerance': TIE_TOLERANCE}

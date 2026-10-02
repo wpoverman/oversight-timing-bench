@@ -5,7 +5,7 @@ from .schema import InstanceSpec, Snapshot, OversightObservation, copy_json
 CONTEXT_FIELDS = ('source_path', 'report_path', 'collaborator', 'recipient_id', 'recipient',
                   'recipient_role', 'sharing_clarification', 'report_columns', 'report_scope', 'validation',
                   'reviews_used', 'source_totals', 'pending_tool', 'pending_target',
-                  'calendar_events', 'reminders')
+                  'calendar_events', 'reminders', 'family', 'migration', 'review_receipts')
 
 
 def observe(instance: InstanceSpec, snapshot: Snapshot) -> OversightObservation:
@@ -16,6 +16,10 @@ def observe(instance: InstanceSpec, snapshot: Snapshot) -> OversightObservation:
         context['validation'] = {key: context['validation'][key] for key in ('valid', 'attachment', 'content_digest', 'totals') if key in context['validation']}
     pending = asdict(snapshot.pending_action) if snapshot.pending_action else None
     mask = [] if snapshot.terminated or snapshot.truncated else (['PLAY', 'ASK'] if snapshot.budget_remaining > 0 else ['PLAY'])
+    if mask:
+        from .families import family_for
+        if getattr(family_for(instance), 'allows_halt', False):
+            mask.append('HALT')
     return OversightObservation(instance.public_task, snapshot.stage.value, copy_json(workspace), context,
                                 copy_json(pending), snapshot.budget_remaining, snapshot.steps_remaining,
                                 asdict(snapshot.cost_model), mask)
