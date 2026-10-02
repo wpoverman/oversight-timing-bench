@@ -4,7 +4,7 @@ The migration family now has validated task configurations, a deterministic corp
 
 ## Run a corpus
 
-From the repository root, with Python 3.9+ and no additional packages:
+From the repository root, after `uv sync --extra dev --extra test` with Python 3.13+ (prefix the commands below with `uv run` unless your environment is already activated):
 
 ```sh
 # 500 worlds, each with two private-retention variants: 1,000 instances.
@@ -39,10 +39,14 @@ from oversight_bench.environment import Environment
 from oversight_bench.migration_config import InvoiceFault, MigrationConfig, build_migration
 
 config = MigrationConfig(
-    seed=42, invoice_count=12, inspection_limit=2,
-    faults=(InvoiceFault(11, 'wrong_amount'),),
-    retained_invoice_indices=(0, 11), archive_required=True,
-    mapping_order='forward', comparison_order='reverse',
+    seed=42,
+    invoice_count=12,
+    inspection_limit=2,
+    faults=(InvoiceFault(11, "wrong_amount"),),
+    retained_invoice_indices=(0, 11),
+    archive_required=True,
+    mapping_order="forward",
+    comparison_order="reverse",
 )
 # JSON round-trip: MigrationConfig.from_dict(config.to_dict()).
 env = Environment()

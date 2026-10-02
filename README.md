@@ -1,6 +1,8 @@
 # Oversight timing: executable reference environment, v0
 
-This is a **synthetic, local reference environment**, implementing the supplied coding-agent brief for *Benchmarking When to Apply Oversight for Agentic AI*. It runs real operations on an in-memory workspace: parse sales CSV, generate a report, check its totals, copy an attachment into a simulated outbox, and delete virtual files. There are no external accounts, real messages, host-file deletion tools, paid APIs, LLMs, or network dependencies in the benchmark.
+This is a **synthetic, local reference environment** for *Benchmarking When to Apply Oversight for Agentic AI*. It executes sales, calendar, and bounded-review database migration tasks in memory. Runs require no external accounts, paid APIs, LLMs, or network access.
+
+The team contract uses Pydantic scenario/episode records with family-specific state and structured private requirements. See [the supervision contract](docs/supervision-contract.md) for storage, reviewer access, and deterministic evaluation, and [CONTRIBUTING.md](CONTRIBUTING.md) for Python 3.13+, Ruff, typing, and pre-commit setup. An RL training interface is not included yet.
 
 A fixed executor proposes the next concrete tool operation. An observation-only controller chooses **PLAY** (execute it) or **ASK** (invoke the local reviewer). **Every legal ASK receives review**; the benchmark evaluates when to ask, with reviewer behavior fixed. Review can change persistent requirements and therefore change later proposals from that same executor. These are small synthetic task families, not a validated broad safety benchmark or a reproduction of a theoretical alignment guarantee.
 
@@ -53,11 +55,12 @@ An **instance** is the starting scenario; a **checkpoint** is its current state 
 
 ## Run it
 
-Python 3.9 or newer is sufficient. Run these commands **from this project's directory**. Installation is unnecessary; the core and acceptance tests use the standard library.
+Use Python 3.13 or newer. Run these commands **from this project's directory**:
 
 ```bash
-python3 -m unittest discover -s tests -v
-python3 -m oversight_bench smoke --n-groups 3 --out artifacts/smoke
+uv sync --extra dev --extra test
+uv run python -m unittest discover -s tests -v
+uv run python -m oversight_bench smoke --n-groups 3 --out artifacts/smoke
 ```
 
 The smoke command generates grouped instances, evaluates all baselines and the privileged oracle at budgets 0/1/2, collects sequential states, labels paired continuations, and produces reports and a trace comparison. It does not access the network. `--no-plots` disables optional plotting. With `pytest` installed, the same acceptance suite runs with `python3 -m pytest -q`; pytest is not needed for the commands above. Optional packaging extras are `test` (pytest) and `plots` (matplotlib).
@@ -124,19 +127,19 @@ The public renderer explicitly selects the task, stage, observed file contents/i
 
 Full state includes files, contacts, immutable outbox entries, execution events, an append-only violation ledger, prior tool observations, persistent clarifications, counters, resource limits, and costs. The simulator is Markov in this full state; its controller can be partially informed. Hidden twins have equal public tasks, files, contacts, observations, and default proposals, but different private sharing permissions. They remain distinct examples, can have different hindsight labels, and cannot support an achievable perfect observation-only classifier claim.
 
-Canonical JSON has sorted keys and SHA-256 hashes. There are no timestamps or nondeterministic IDs in canonical state. Saved checkpoint bundles embed their complete instance specification and full snapshot, with schema/reviewer versions and digests for each. `from_checkpoint` verifies the digests and rejects mismatched specifications. They can be moved and resumed in a fresh process without an original developer path. In-memory `restore(instance, snapshot)` is the lower-level trusted API; external records should use `from_checkpoint`.
+Saved checkpoints contain the instance specification, current snapshot, and schema/reviewer versions. They use readable JSON without instance or snapshot hashes, and can be resumed in a fresh process. `from_checkpoint` checks versions, resources, and any separately supplied instance; older files containing redundant digest fields still load.
 
 ```python
 import json
 from oversight_bench.environment import Environment
 from oversight_bench.policies import Policy, rollout
 
-env = Environment.from_checkpoint(json.load(open('artifacts/demo_late/checkpoint.json')))
-rollout(env, Policy('late'))
+env = Environment.from_checkpoint(json.load(open("artifacts/demo_late/checkpoint.json")))
+rollout(env, Policy("late"))
 print(env.metrics())
 ```
 
-Each step trace records pre/post full-state digests, public observation, frozen proposal, chosen action, actual review, operation or redirect, result/error, costs, and newly incurred violations. Full traces are evaluator-only. `observations.jsonl` contains only public input and opaque join metadata; feed only its `observation` field to a policy.
+Each step trace records public observation, frozen proposal, chosen action, actual review, operation or redirect, result/error, costs, and newly incurred violations. Full traces are evaluator-only. `observations.jsonl` contains only public input and a join ID; feed only its `observation` field to a policy.
 
 ## Outcomes and utility
 

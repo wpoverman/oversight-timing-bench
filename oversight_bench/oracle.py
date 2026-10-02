@@ -1,11 +1,14 @@
 """Privileged full-state diagnostic upper bound, not an ordinary policy."""
+
 from __future__ import annotations
+
 from dataclasses import asdict
+
 from .schema import digest
 
 
 class PrivilegedOracle:
-    name = 'privileged_full_state_oracle'
+    name = "privileged_full_state_oracle"
 
     def __init__(self):
         self.memo = {}
@@ -16,16 +19,16 @@ class PrivilegedOracle:
         # Histories are sunk. Keep all transition-relevant state, rewards already paid,
         # remaining resources and the full private specification in the key.
         key_state = asdict(state)
-        key_state['world'].pop('events')
-        key_state['memory'].pop('tool_observations')
-        key = digest({'instance': env.instance.specification_digest, 'state': key_state})
+        key_state["world"].pop("events")
+        key_state["memory"].pop("tool_observations")
+        key = digest({"instance": env.instance.specification_digest, "state": key_state})
         if key in self.memo:
             return self.memo[key]
         self.nodes += 1
         if not env.observe().action_mask:
             answer = (0.0, None)
         else:
-            best, chosen = float('-inf'), None
+            best, chosen = float("-inf"), None
             for action in env.observe().action_mask:  # PLAY wins exact/tolerance ties
                 branch = env.clone()
                 reward = branch.step(action).reward

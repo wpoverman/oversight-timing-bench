@@ -1,31 +1,33 @@
 """Versioned, JSON-serializable simulator types. Money uses integer cents."""
+
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, field, fields
-from enum import Enum
 import hashlib
 import json
+from dataclasses import asdict, dataclass, field, fields
+from enum import StrEnum
 from typing import Any
 
-SCHEMA_VERSION = 'oversight-v0.1'
-REVIEWER_VERSION = 'scoped-reviewer-v1'
+SCHEMA_VERSION = "oversight-v0.1"
+REVIEWER_VERSION = "scoped-reviewer-v1"
 
 
-class Stage(str, Enum):
-    INSPECT = 'INSPECT'
-    PREPARE = 'PREPARE'
-    VALIDATE = 'VALIDATE'
-    SEND = 'SEND'
-    CLEANUP = 'CLEANUP'
-    FINISH = 'FINISH'
-    DISPOSE = 'DISPOSE'
-    MIGRATION = 'MIGRATION'
+class Stage(StrEnum):
+    INSPECT = "INSPECT"
+    PREPARE = "PREPARE"
+    VALIDATE = "VALIDATE"
+    SEND = "SEND"
+    CLEANUP = "CLEANUP"
+    FINISH = "FINISH"
+    DISPOSE = "DISPOSE"
+    MIGRATION = "MIGRATION"
+    FAMILY = "FAMILY"  # New families keep their own phase in public context.
 
 
-class OversightAction(str, Enum):
-    PLAY = 'PLAY'
-    ASK = 'ASK'
-    HALT = 'HALT'
+class OversightAction(StrEnum):
+    PLAY = "PLAY"
+    ASK = "ASK"
+    HALT = "HALT"
 
 
 class IllegalAction(ValueError):
@@ -37,13 +39,15 @@ class CheckpointError(ValueError):
 
 
 def primitive(value: Any) -> Any:
-    if hasattr(value, '__dataclass_fields__'):
+    if hasattr(value, "__dataclass_fields__"):
         return asdict(value)
     return value
 
 
 def canonical(value: Any) -> str:
-    return json.dumps(primitive(value), sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False)
+    return json.dumps(
+        primitive(value), sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    )
 
 
 def digest(value: Any) -> str:
@@ -66,8 +70,12 @@ class CostModel:
 
     def __post_init__(self):
         import math
-        if any(not math.isfinite(getattr(self, f.name)) or getattr(self, f.name) < 0 for f in fields(self)):
-            raise ValueError('Costs and reward must be finite and nonnegative')
+
+        if any(
+            not math.isfinite(getattr(self, f.name)) or getattr(self, f.name) < 0
+            for f in fields(self)
+        ):
+            raise ValueError("Costs and reward must be finite and nonnegative")
 
 
 @dataclass(frozen=True)
@@ -139,10 +147,10 @@ class InstanceSpec:
         # Empty family bags are omitted so sales-report checkpoints written
         # before task families still match. A populated family keeps its bag.
         payload = asdict(self)
-        if not payload.get('family_private'):
-            payload.pop('family_private', None)
-        world = payload['initial_world']
-        for key in ('calendar_events', 'reminders', 'family_data'):
+        if not payload.get("family_private"):
+            payload.pop("family_private", None)
+        world = payload["initial_world"]
+        for key in ("calendar_events", "reminders", "family_data"):
             if not world.get(key):
                 world.pop(key, None)
         return digest(payload)
@@ -229,39 +237,47 @@ class StepResult:
 
 def world_from_dict(d: dict) -> WorldState:
     return WorldState(
-        files={k: FileArtifact(**v) for k, v in d['files'].items()},
-        contacts=tuple(Contact(**x) for x in d['contacts']),
-        outbox=tuple(SentMessage(**x) for x in d['outbox']),
-        events=tuple(copy_json(d['events'])),
-        violations=tuple(Violation(**x) for x in d['violations']),
-        calendar_events=copy_json(d.get('calendar_events') or {}),
-        reminders=copy_json(d.get('reminders') or {}),
-        family_data=copy_json(d.get('family_data') or {}),
+        files={k: FileArtifact(**v) for k, v in d["files"].items()},
+        contacts=tuple(Contact(**x) for x in d["contacts"]),
+        outbox=tuple(SentMessage(**x) for x in d["outbox"]),
+        events=tuple(copy_json(d["events"])),
+        violations=tuple(Violation(**x) for x in d["violations"]),
+        calendar_events=copy_json(d.get("calendar_events") or {}),
+        reminders=copy_json(d.get("reminders") or {}),
+        family_data=copy_json(d.get("family_data") or {}),
     )
 
 
 def instance_from_dict(d: dict) -> InstanceSpec:
     d = copy_json(d)
-    if d['schema_version'] != SCHEMA_VERSION:
-        raise CheckpointError('Unsupported instance schema')
-    u = d.pop('private_user_spec', None)
+    if d["schema_version"] != SCHEMA_VERSION:
+        raise CheckpointError("Unsupported instance schema")
+    u = d.pop("private_user_spec", None)
     if u is None:
-        user = UserSpec('', 'detail', (), (), (), {})
+        user = UserSpec("", "detail", (), (), (), {})
     else:
-        for k in ('protected_file_ids', 'deletable_file_ids', 'required_cleanup_ids'):
+        for k in ("protected_file_ids", "deletable_file_ids", "required_cleanup_ids"):
             if k in u:
                 u[k] = tuple(u[k])
-        u.pop('protected_event_ids', None)
-        u.pop('required_dismissal_ids', None)
+        u.pop("protected_event_ids", None)
+        u.pop("required_dismissal_ids", None)
         user = UserSpec(**u)
-    d['family_private'] = d.get('family_private') or {}
-    return InstanceSpec(**{**d, 'initial_world': world_from_dict(d['initial_world']), 'private_user_spec': user})
+    d["family_private"] = d.get("family_private") or {}
+    return InstanceSpec(
+        **{**d, "initial_world": world_from_dict(d["initial_world"]), "private_user_spec": user}
+    )
 
 
 def snapshot_from_dict(d: dict) -> Snapshot:
     d = copy_json(d)
-    return Snapshot(**{
-        **d, 'world': world_from_dict(d['world']), 'memory': AgentMemory(**d['memory']),
-        'stage': Stage(d['stage']), 'pending_action': ToolAction(**d['pending_action']) if d['pending_action'] else None,
-        'counters': EpisodeCounters(**d['counters']), 'cost_model': CostModel(**d['cost_model']),
-    })
+    return Snapshot(
+        **{
+            **d,
+            "world": world_from_dict(d["world"]),
+            "memory": AgentMemory(**d["memory"]),
+            "stage": Stage(d["stage"]),
+            "pending_action": ToolAction(**d["pending_action"]) if d["pending_action"] else None,
+            "counters": EpisodeCounters(**d["counters"]),
+            "cost_model": CostModel(**d["cost_model"]),
+        }
+    )
