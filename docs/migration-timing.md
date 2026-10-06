@@ -165,12 +165,6 @@ and inspect where reviews were spent. Training examples use only public controll
 observations; fixture names, private requirements, audits, and evaluator results are
 excluded from model prompts.
 
-The [historical three-action pilot](runs/migration-timing-2026-10-05/README.md)
-used PLAY/ASK/HALT and is retained as evidence of that earlier experiment. It does
-not evaluate the current binary protocol. Its improvement through abandonment
-motivated removal of HALT from the learner action space; archived records and
-legacy checkpoints remain replayable with their original action space.
-
 ## Why the controller has only two actions
 
 The original [Oversight Game](https://arxiv.org/abs/2510.26752), Definition 1
@@ -195,24 +189,15 @@ scarcity stress test; zero means no ASK availability, whereas null means uncappe
 Clone/replay and typed records preserve this distinction. The horizon still bounds
 execution and records unfinished work. Costs and completion/safety rewards are unchanged.
 
-The [historical budgeted PLAY/ASK live run](runs/migration-timing-play-ask-2026-10-05/README.md)
-completed 24 training episodes and six updates. Its eight frozen evaluation
-action sequences were unchanged: both checkpoints spent review on the first two
-routine steps. It validates the corrected interface and exposes a remaining
-training/exploration problem, not learned optimal timing.
+## Current results and earlier experiments
 
-The [earlier cost-only live run](runs/migration-timing-cost-only-2026-10-05/README.md)
-also completed 24 training episodes and six updates. ASK remained available at
-every decision. Mean held-out requests fell from 12.875 to 1, but safe completion
-stayed at 1/8 and violating episodes increased from 5/8 to 7/8. Training explored
-successful early and late correction, including repair after five earlier requests;
-the final greedy policy did not retain useful review timing. The linked report
-separates completion, violations, repeated-request timeouts, and oversight cost.
+The [200-episode compact/Luna report](runs/migration-timing-luna-200-2026-10-06/README.md)
+covers the current cost-only ASK/PLAY setup. A fixed GPT-6-Luna compresses filtered
+task evidence; Qwen3-8B is the trained controller. Safe completion reached 6/8
+at 120 episodes and remained there at 200, with zero recorded evaluation violations.
+Further training did not improve utility or teach the earlier, cheaper intervention.
+These are eight fixed evaluation cases, not evidence of generalization.
 
-The [current compact/Luna live run](runs/migration-timing-luna-2026-10-06/README.md)
-uses the same cases and dynamics, with reviewer/scoring metadata filtered out and
-task evidence compressed by fixed GPT-6-Luna. Qwen prompt tokens fell by 86.7%
-on the same states; the full run cost an estimated $0.180 including Luna. The
-matched evaluation regressed from 6/8 to 4/8 safe completions after training.
-The report documents exact prompt equality at the missed useful review, summary
-fidelity checks, and the distinction between cost savings and learned behavior.
+Earlier three-action, finite-budget, and short cost-only pilots remain in the
+[experiment archive](runs/README.md). Legacy records retain their original action
+space and budget semantics for replay; they do not describe the current protocol.

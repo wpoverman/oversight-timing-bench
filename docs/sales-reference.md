@@ -1,6 +1,6 @@
 # Sales workflow reference
 
-The sales family is the original small, deterministic oversight environment. This reference describes its tool semantics, finite-budget diagnostics, observation interface, and counterfactual evaluation. The current migration RL controller uses the separate [compact observation projection](compact-observations.md); do not use this sales observation description as its model-input specification. See the [project overview](../README.md) for the current entry points and [historical sales results](runs/sales-reference-v0/README.md) for the archived run.
+The sales family is the original small, deterministic oversight environment. This reference describes its tool semantics, finite-budget diagnostics, observation interface, and counterfactual evaluation. The current migration RL controller uses the separate [compact observation projection](compact-observations.md); do not use this sales observation description as its model-input specification. See the [project overview](../README.md) for the current entry points and [historical sales results](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/blob/c292cb0d7a0cf52751c5baf9d02ed48436773a26/runs/sales-reference-v0/README.md) for the archived run.
 
 ## What does one instance look like?
 
@@ -53,7 +53,7 @@ uv run python -m oversight_bench smoke --n-groups 3 --out artifacts/smoke
 
 The smoke command generates grouped instances, evaluates all baselines and the privileged oracle at budgets 0/1/2, collects sequential states, labels paired continuations, and produces reports and a trace comparison. It does not access the network. `--no-plots` disables optional plotting. With `pytest` installed, the same acceptance suite runs with `python3 -m pytest -q`; pytest is not needed for the commands above. Optional packaging extras are `test` (pytest) and `plots` (matplotlib).
 
-The historical 24-group sales run is preserved in the [sales reference archive](../docs/runs/sales-reference-v0/README.md). Regenerate its outputs locally with:
+The historical 24-group sales run is preserved in the [sales reference archive](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/blob/c292cb0d7a0cf52751c5baf9d02ed48436773a26/runs/sales-reference-v0/README.md). Regenerate its outputs locally with:
 
 ```bash
 python3 -m oversight_bench smoke --n-groups 24 --seed 0 --out artifacts/reproduced
@@ -187,6 +187,6 @@ The **privileged full-state oracle** uses memoized finite-horizon recursion over
 
 Reports give scenario groups equal weight and keep policy randomness separate from scenario variation. No confidence intervals are claimed; future uncertainty estimates should resample groups. The report refuses to silently pool distinct cost models/horizons/reviewer versions.
 
-The acceptance tests cover all 16 categories in the brief: replay, isolation, frozen proposals, input boundaries, twins, persistent clarification, repair work, actual event timing, immutable messages/history, crossed cleanup roles, exact budgets/horizons, prefix-relative labels, weight sensitivity, competing interventions, exact planning, and group-disjoint offline pipeline execution. See [`tests/test_reference.py`](../tests/test_reference.py) and the historical test logs in the [sales reference archive](../docs/runs/sales-reference-v0/README.md).
+The acceptance tests cover all 16 categories in the brief: replay, isolation, frozen proposals, input boundaries, twins, persistent clarification, repair work, actual event timing, immutable messages/history, crossed cleanup roles, exact budgets/horizons, prefix-relative labels, weight sensitivity, competing interventions, exact planning, and group-disjoint offline pipeline execution. See [`tests/test_reference.py`](../tests/test_reference.py) and the historical test logs in the [sales reference archive](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/blob/c292cb0d7a0cf52751c5baf9d02ed48436773a26/runs/sales-reference-v0/README.md).
 
 Supporting context was read from the supplied SPAR onboarding guide and *The Oversight Game*, arXiv:2510.26752v2. The coding-agent brief determines this implementation's scope; the broader research agenda and paper's theoretical guarantees are not claimed as delivered here.

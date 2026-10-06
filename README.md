@@ -52,6 +52,6 @@ New families should implement the shared family contract while retaining domain-
 
 ## Results and storage
 
-[Experiment reports](docs/runs/README.md) contain the learning curves and links to immutable evidence. Full traces, generated datasets, summary caches and detailed results live in the **[private Hugging Face archive](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs)**. Access is needed only to retrieve those historical artifacts; normal tests and local environment runs work offline.
+The [current results](docs/runs/README.md) include a learning curve and links to immutable evidence; earlier experiment reports are archived on HF. Full traces, generated datasets, summary caches and detailed results live in the **[private Hugging Face archive](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs)**. Access is needed only to retrieve those historical artifacts; normal tests and local environment runs work offline.
 
 Git holds source code, configurations, small test fixtures, focused documentation and artifact pointers. Generated output belongs under `artifacts/`, which is ignored. See the [artifact guide](docs/runs/README.md) for downloads, verification and future uploads.

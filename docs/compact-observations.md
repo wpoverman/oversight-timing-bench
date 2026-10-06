@@ -1,23 +1,5 @@
 # Task-facing observations and a fixed summarizer
 
-The [unchanged continuation to 200 episodes](runs/migration-timing-luna-200-2026-10-06/README.md)
-retained 6/8 safe completions but brought no further evaluation improvement:
-mean utility was 1.975 at 120, 1.94375 at 160, and 1.9125 at 200. The final policy
-added two unnecessary requests and still missed early mapping review. This extension
-cost about $0.52 in estimated tokens; no exploration intervention was added.
-
-The [fivefold continuation](runs/migration-timing-luna-5x-2026-10-06/README.md) reached
-120 training episodes and 30 retained updates. Final safe completion recovered
-from 4/8 to 6/8 and mean utility rose from −2.594 to 1.975, for about $0.67 in
-additional estimated token costs including recovery. The useful review returned
-at cutover; the controller still did not learn the earlier, cheaper intervention.
-
-The [completed Luna pilot](runs/migration-timing-luna-2026-10-06/README.md)
-reduced Qwen prompt tokens by 86.7% against the old rendering and 48.3% against
-deterministic compaction on the same states. Combined estimated token cost was
-$0.180. Held-out safe completion fell from 6/8 to 4/8 after six RL updates, so
-the result demonstrates cheaper inputs, not successful learning of oversight timing.
-
 The controller should learn when human involvement helps from the task it is
 doing, not from simulator bookkeeping or an explicit description of the scoring
 function. The migration pilot now shows a task, a naturally described proposed
@@ -26,6 +8,8 @@ review receipts, reviewer capacity, inspection scope, request counts, reward
 coefficients, dependency manifests, export queues, or rebuild counters. The
 environment still uses its full state to execute actions and calculate rewards.
 Removing information from the observation does not remove its physical consequences.
+
+See the [current 200-episode results](runs/migration-timing-luna-200-2026-10-06/README.md) for learning curves, costs, and limitations, and the [run archive](runs/README.md) for earlier experiments.
 
 The deterministic `compact` mode is the default. An allowlist constructs the
 task view from the public observation; it never receives private requirements or
@@ -75,7 +59,7 @@ Use `--observation-mode compact` for deterministic filtered observations, or
 never contacts either API. Luna mode requires `OPENAI_API_KEY`; paid Qwen runs
 require `TINKER_API_KEY`. Credentials never belong in run artifacts.
 
-To extend a completed run to five times its original 24 training episodes:
+To continue a completed run with 96 additional training episodes:
 
 ```sh
 uv run python -m oversight_bench migration-pilot \
@@ -88,11 +72,10 @@ uv run python -m oversight_bench migration-pilot \
 
 Here `--train-episodes` means **additional** episodes. Continuation restores the
 saved Qwen weights, optimizer state, and moving reward baseline, and imports the
-validated Luna cache without charging its earlier API usage to the new run. The
-96 fresh episodes retain the original task-profile proportions, with disjoint
-group IDs and seeds. The eight evaluation cases remain fixed. Evaluations at
-48, 72, 96, and 120 cumulative training episodes describe the learning curve;
-they do not change training or select which checkpoint is reported. Each
+validated Luna cache without charging its earlier API usage to the new run.
+Fresh episodes retain the original task-profile proportions, with disjoint
+group IDs and seeds. Evaluation cases remain fixed. Periodic evaluations describe
+the learning curve; they do not change training or select a checkpoint. Each
 intermediate evaluation saves both sampler weights and optimizer state, and the
 original run directory is preserved.
 

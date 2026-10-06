@@ -18,4 +18,3 @@ docs/runs/**/*.parquet
 docs/runs/**/*.json
 !docs/runs/**/artifact-checksums.json
 !docs/runs/**/artifact-location.json
-!docs/runs/hf-migration.json

@@ -1,19 +1,8 @@
-# Experiment reports and private run artifacts
+# Results and run artifacts
 
-Training code, small fixtures, readable reports, plots, and artifact pointers live in GitHub. Full migration training traces, summary caches, manifests, detailed metrics, and audits live in the **[private HF dataset repository](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs)**. This separates code review from experiment storage. There is no W&B integration.
+Start with the [200-episode report and learning curve](migration-timing-luna-200-2026-10-06/README.md). It covers the current compact-input, cost-only ASK/PLAY pilot. Safe completion remains 6/8 on the fixed evaluation set; the best measured utility was at 120 episodes, with no further improvement by 200.
 
-The initial migration preserves six report bundles exactly as recorded at Git commit `3e94ba231132d1feeb048279e4f6aadaf837fcb9`. All 82 uploaded files were downloaded at HF revision `92cdadc0e9ea9788daab89488277a9f1deb4db78` and verified with SHA-256 before removing bulk copies from this Git branch. The evidence includes 420 archived scenario records, including repeated evaluation and recovery records; this is not a count of unique training cases. See [the migration receipt](hf-migration.json).
-
-## Reports
-
-- [Historical sales reference](sales-reference-v0/README.md) — original sales-only outputs, archived separately with their own revision.
-
-- [migration-timing-2026-10-05](migration-timing-2026-10-05/README.md) — [complete HF bundle](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/tree/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-2026-10-05)
-- [migration-timing-cost-only-2026-10-05](migration-timing-cost-only-2026-10-05/README.md) — [complete HF bundle](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/tree/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-cost-only-2026-10-05)
-- [migration-timing-luna-200-2026-10-06](migration-timing-luna-200-2026-10-06/README.md) — [complete HF bundle](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/tree/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-luna-200-2026-10-06)
-- [migration-timing-luna-2026-10-06](migration-timing-luna-2026-10-06/README.md) — [complete HF bundle](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/tree/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-luna-2026-10-06)
-- [migration-timing-luna-5x-2026-10-06](migration-timing-luna-5x-2026-10-06/README.md) — [complete HF bundle](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/tree/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-luna-5x-2026-10-06)
-- [migration-timing-play-ask-2026-10-05](migration-timing-play-ask-2026-10-05/README.md) — [complete HF bundle](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/tree/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-play-ask-2026-10-05)
+Full traces, summary caches, detailed metrics and [earlier experiments](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/tree/c5a9174faa548004452a39f44697b382735b9cc6/runs) live in the **private HF archive**. Git keeps the current report and the code needed to run and test the benchmark. Older report pages and migration records are preserved in a [documentation snapshot](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/tree/c5a9174faa548004452a39f44697b382735b9cc6/history/repository-reports-6edf044) and Git history.
 
 ## Download and verify
 
@@ -26,7 +15,7 @@ hf download oversight-timing/oversight-timing-runs \
   --local-dir artifacts/hf-runs
 ```
 
-Each report has an `artifact-location.json` with its exact HF revision and directory. The remote `migration-manifest.json` includes SHA-256 checksums for every original report file. Verify a downloaded snapshot with:
+The current report has an `artifact-location.json` with its exact HF revision and directory. The remote `migration-manifest.json` includes SHA-256 checksums for every original report file. Verify a downloaded snapshot with:
 
 ```python
 import hashlib
@@ -42,7 +31,7 @@ for name, expected in manifest["files"].items():
 print("All original report files verified")
 ```
 
-The original report-local `artifact-checksums.json` files remain in GitHub too. Their paths now refer to the complete downloaded HF bundle, not the reduced GitHub report folder. The archived HF report text is byte-for-byte historical; relative links to code documentation may assume the old GitHub layout. Use these GitHub reports for navigation to the current code documentation.
+The current report also keeps `artifact-checksums.json` in Git. Its paths refer to the complete downloaded HF bundle. Historical HF reports preserve their original text; some relative links assume the former GitHub layout.
 
 ## Checkpoints and continuation
 
@@ -58,6 +47,4 @@ hf upload oversight-timing/oversight-timing-runs \
   --repo-type dataset
 ```
 
-Check the destination is still private, scan the bundle for credentials, and verify a download at the resulting commit before adding a GitHub pointer. Keep only the report, small plots, checksums and `artifact-location.json` in `docs/runs/`. Live automatic uploads are not implemented by this migration; interrupted uploads leave the local run intact and can be retried.
-
-Previously committed artifacts still exist in older Git history. This change removes them from the current branch without rewriting shared history. The later [sales archive cleanup](sales-reference-v0/README.md) also moves the original generated sales outputs to HF; small test fixtures remain in Git.
+Check the destination is still private, scan the bundle for credentials, and verify a download at the resulting commit before adding a GitHub pointer. Keep the current report, small plots, checksums and `artifact-location.json` in `docs/runs/`; move superseded reports to HF and update references. Live automatic uploads are not implemented by this migration; interrupted uploads leave the local run intact and can be retried.
