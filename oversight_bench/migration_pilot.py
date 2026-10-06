@@ -36,7 +36,7 @@ from .tinker_loop import (
     render_nonthinking_prompt,
 )
 
-PILOT_VERSION = "migration-frozen-pilot-v2-play-ask"
+PILOT_VERSION = "migration-frozen-pilot-v3-cost-only"
 MAX_OUTPUT_TOKENS = 12
 PRICES_PER_MILLION = {"prompt": 0.195, "output": 0.60, "training": 0.44}
 
@@ -48,7 +48,7 @@ class PilotCase:
     split: str
     condition: str
     config: object
-    budget: int = 2
+    budget: int | None = None
     horizon: int = 48
 
     def instance(self):
@@ -95,7 +95,7 @@ def generate_suite(train_episodes=24, eval_episodes=8, seed=20261005):
                         split=split,
                         condition=condition,
                         config=replace(config, archive_required=retain),
-                        budget=(1, 2, 3)[variant % 3] if split == "train" else 2,
+                        budget=None,
                         horizon=30 if split == "train" and variant == 0 else 48,
                     )
                 )
@@ -321,6 +321,8 @@ def run_pilot(
         "batch_size": batch_size,
         "learning_rate": learning_rate,
         "actions": list(ACTIONS),
+        "ask_budget": None,
+        "oversight_regime": "cost_only",
         "thinking": False,
         "training_temperature": 1.0,
         "evaluation_temperature": 0.0,

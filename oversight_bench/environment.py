@@ -42,14 +42,18 @@ class Environment:
     def reset(
         self,
         instance: InstanceSpec,
-        budget: int = 1,
+        budget: int | None = None,
         cost_model: CostModel | None = None,
         horizon: int = 16,
         *,
         oversight_actions: tuple[str, ...] = BINARY_OVERSIGHT_ACTIONS,
     ):
-        if type(budget) is not int or budget < 0 or type(horizon) is not int or horizon < 1:
-            raise ValueError("Budget must be a nonnegative integer; horizon a positive integer")
+        if (budget is not None and (type(budget) is not int or budget < 0)) or (
+            type(horizon) is not int or horizon < 1
+        ):
+            raise ValueError(
+                "Budget must be None or a nonnegative integer; horizon a positive integer"
+            )
         actions = validate_oversight_actions(oversight_actions)
         self.instance = instance_from_dict(asdict(instance))
         family = family_for(self.instance)
@@ -90,7 +94,7 @@ class Environment:
     def _reset_family(
         self,
         family,
-        budget: int,
+        budget: int | None,
         cost_model: CostModel | None,
         horizon: int,
         actions: tuple[str, ...],
@@ -129,7 +133,9 @@ class Environment:
         self.instance = instance_from_dict(asdict(instance))
         self._state = snapshot_from_dict(asdict(snapshot))
         self.trace = []
-        if self._state.budget_remaining < 0 or self._state.steps_remaining < 0:
+        if (
+            self._state.budget_remaining is not None and self._state.budget_remaining < 0
+        ) or self._state.steps_remaining < 0:
             raise CheckpointError("Invalid checkpoint counters")
         if not (self._state.terminated or self._state.truncated) and (
             not self._state.pending_action or not self._state.steps_remaining
@@ -198,7 +204,8 @@ class Environment:
             s.terminated = True
             s.terminal_reason = "halted"
         if action == OversightAction.ASK:
-            s.budget_remaining -= 1
+            if s.budget_remaining is not None:
+                s.budget_remaining -= 1
             s.counters.asks += 1
             s.counters.reviews += 1
             s.memory.working_context["reviews_used"] = s.counters.reviews

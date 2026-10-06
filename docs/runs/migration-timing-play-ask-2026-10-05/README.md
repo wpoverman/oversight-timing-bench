@@ -1,4 +1,7 @@
-# Corrected PLAY/ASK migration pilot — October 5, 2026
+# Historical budgeted PLAY/ASK pilot — October 5, 2026
+
+This run used a hard ASK budget. The current main pilot uses cost-only oversight
+with ASK always available. Reproduce the results below using commit `49dc811`.
 
 The controller now has the two AI actions in the original Oversight Game: PLAY
 executes the proposed operation and ASK requests oversight. The paper's shutdown

@@ -196,7 +196,7 @@ class Snapshot:
     memory: AgentMemory
     stage: Stage
     pending_action: ToolAction | None
-    budget_remaining: int
+    budget_remaining: int | None
     steps_remaining: int
     counters: EpisodeCounters
     cost_model: CostModel
@@ -214,7 +214,7 @@ class OversightObservation:
     observed_workspace: dict
     working_context: dict
     pending_action: dict | None
-    budget_remaining: int
+    budget_remaining: int | None
     steps_remaining: int
     cost_model: dict
     action_mask: list[str]

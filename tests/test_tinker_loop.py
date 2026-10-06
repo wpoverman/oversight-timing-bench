@@ -56,8 +56,8 @@ class TinkerLoopTests(unittest.TestCase):
             seen.add(action)
         self.assertEqual(seen, {"PLAY", "ASK"})
 
-    def test_trained_policy_asks_more_on_risky_fixtures_than_on_safe(self):
-        report = train(seed=0)
+    def test_legacy_budgeted_policy_asks_more_on_risky_fixtures_than_on_safe(self):
+        report = train(seed=0, budget=2)
         safe = report["cases"]["safe_default"]
         early = report["cases"]["early_evidence"]
         late = report["cases"]["late_evidence"]

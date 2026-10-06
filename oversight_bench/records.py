@@ -60,7 +60,7 @@ class EpisodeConfig(Record):
     controller: str
     executor: str
     reviewer: Reviewer
-    ask_budget: Count
+    ask_budget: Count | None
     horizon: PositiveCount
     costs: dict[str, Cost]
     # Missing metadata belongs to archived runs, whose migration action space
@@ -79,7 +79,7 @@ class Observation(Record):
 
     context: JsonObject
     proposed_action: Action | None = None
-    asks_remaining: Count
+    asks_remaining: Count | None
     steps_remaining: Count
     legal_choices: list[Choice]
     evidence: list[Evidence] = Field(default_factory=list)
@@ -195,7 +195,8 @@ class Episode(Record):
                 capacity = self.config.reviewer.max_items
                 if capacity is not None and len(feedback.inspected_ids) > capacity:
                     raise ValueError("Review exceeded inspection capacity")
-            asks -= step.choice == "ASK"
+            if asks is not None:
+                asks -= step.choice == "ASK"
             remaining -= 1
         final = self.final_observation
         if (

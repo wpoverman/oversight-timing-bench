@@ -90,7 +90,9 @@ def main(argv=None):
     p = sub.add_parser("migration-loop")
     p.add_argument("--episodes", type=int, default=180)
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--budget", type=int, default=2)
+    p.add_argument(
+        "--budget", type=int, default=None, help="Optional finite ASK cap; default is cost-only"
+    )
     p.add_argument("--inspection-limit", type=int, default=2)
     p.add_argument("--horizon", type=int, default=20)
     p = sub.add_parser(
@@ -98,7 +100,9 @@ def main(argv=None):
         help="Spend credit on a 5-episode Qwen3-8B policy-gradient run, then close the session",
     )
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--budget", type=int, default=2)
+    p.add_argument(
+        "--budget", type=int, default=None, help="Optional finite ASK cap; default is cost-only"
+    )
     p.add_argument("--inspection-limit", type=int, default=2)
     p.add_argument("--horizon", type=int, default=20)
     p = sub.add_parser(

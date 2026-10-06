@@ -34,6 +34,7 @@ class MigrationPilotTests(unittest.TestCase):
             self.assertEqual(len(by_condition), 4)
             self.assertEqual(len(set(by_condition.values())), 1)
         train, evaluation = suite["train"], suite["eval"]
+        self.assertTrue(all(c.budget is None for c in train + evaluation))
         for value in (
             lambda c: c.id,
             lambda c: c.group_id,
@@ -44,7 +45,6 @@ class MigrationPilotTests(unittest.TestCase):
             lambda c: c.config.invoice_count,
             lambda c: c.config.inspection_limit,
             lambda c: c.config.mapping_order,
-            lambda c: c.budget,
             lambda c: c.horizon,
         ):
             self.assertGreater(len({value(c) for c in train}), 1)
@@ -130,8 +130,10 @@ class MigrationPilotTests(unittest.TestCase):
             self.assertEqual(report["optimizer_steps"], 2)
             self.assertEqual(report["invalid_replies"], 0)
             settings = json.loads((out / "settings.json").read_text())
-            self.assertEqual(settings["version"], "migration-frozen-pilot-v2-play-ask")
+            self.assertEqual(settings["version"], "migration-frozen-pilot-v3-cost-only")
             self.assertEqual(settings["actions"], ["PLAY", "ASK"])
+            self.assertIsNone(settings["ask_budget"])
+            self.assertEqual(settings["oversight_regime"], "cost_only")
             self.assertNotIn(
                 "halt_on_insufficient", json.loads((out / "baselines.json").read_text())
             )

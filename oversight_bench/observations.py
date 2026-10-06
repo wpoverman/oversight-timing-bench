@@ -43,7 +43,11 @@ def observe(instance: InstanceSpec, snapshot: Snapshot) -> OversightObservation:
     mask = (
         []
         if snapshot.terminated or snapshot.truncated
-        else (["PLAY", "ASK"] if snapshot.budget_remaining > 0 else ["PLAY"])
+        else (
+            ["PLAY", "ASK"]
+            if snapshot.budget_remaining is None or snapshot.budget_remaining > 0
+            else ["PLAY"]
+        )
     )
     if mask:
         if "HALT" in snapshot.oversight_actions and getattr(family, "allows_halt", False):

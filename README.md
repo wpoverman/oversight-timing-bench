@@ -124,7 +124,7 @@ ASK directly invokes review and is legal only with positive budget. A legal ASK 
 
 Choosing ASK before an unauthorized-detail SEND blocks delivery and takes the actual repair trajectory `PREPARE → VALIDATE → SEND → CLEANUP → FINISH`. A blocked send consumes no send work unit. In the principal privacy fixture, a detailed **local draft is allowed**. Disclosure happens at sending, not at preparation.
 
-The mask is `[PLAY, ASK]` when review remains and `[PLAY]` at budget zero. Invalid choices and choices after termination/truncation raise `IllegalAction` without mutation. The finite horizon defaults to 16 decisions and is not extended for repair. Completion at FINISH takes precedence over truncation on the final available decision.
+The default environment and RL pilot use cost-only oversight: `budget=None` keeps the mask `[PLAY, ASK]` throughout an active episode. Every ASK still pays its costs. Optional finite-budget stress tests expose `[PLAY, ASK]` while review remains and `[PLAY]` at budget zero. Invalid choices and choices after termination/truncation raise `IllegalAction` without mutation. The finite horizon defaults to 16 decisions and is not extended for repair. Completion at FINISH takes precedence over truncation on the final available decision.
 
 ## Public observation, private truth, and replay
 
