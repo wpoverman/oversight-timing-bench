@@ -85,26 +85,36 @@ def require_tinker_episodes(episodes: int) -> None:
         raise ValueError(f"Tinker fine-tune stops after {TINKER_EPISODE_CAP} episodes")
 
 
-def policy_gradient_datum(prompt_tokens, sampled_tokens, sampling_logprobs, advantage: float):
-    """On-policy importance-sampling datum. Prompt positions carry advantage 0.
+def policy_gradient_inputs(prompt_tokens, sampled_tokens, sampling_logprobs, advantage: float):
+    """Prompt positions carry advantage 0. The sampled action carries the return.
 
-    With logprobs taken from the policy that just sampled the action, the
-    importance ratio starts at 1, which is vanilla policy gradient.
+    Logprobs come from the policy that just sampled the action, so the
+    importance ratio starts at 1. That is vanilla policy gradient.
     """
     if not prompt_tokens or not sampled_tokens:
         raise ValueError("Policy gradient needs a prompt and a sampled action")
     if len(sampled_tokens) != len(sampling_logprobs):
         raise ValueError("Sampled tokens and logprobs differ in length")
-    import tinker
-
     full = list(prompt_tokens) + list(sampled_tokens)
     prefix = len(prompt_tokens) - 1
+    return {
+        "model_tokens": full[:-1],
+        "target_tokens": full[1:],
+        "logprobs": [0.0] * prefix + [float(value) for value in sampling_logprobs],
+        "advantages": [0.0] * prefix + [float(advantage)] * len(sampled_tokens),
+    }
+
+
+def policy_gradient_datum(prompt_tokens, sampled_tokens, sampling_logprobs, advantage: float):
+    import tinker
+
+    inputs = policy_gradient_inputs(prompt_tokens, sampled_tokens, sampling_logprobs, advantage)
     return tinker.Datum(
-        model_input=tinker.ModelInput.from_ints(full[:-1]),
+        model_input=tinker.ModelInput.from_ints(inputs["model_tokens"]),
         loss_fn_inputs={
-            "target_tokens": full[1:],
-            "logprobs": [0.0] * prefix + [float(value) for value in sampling_logprobs],
-            "advantages": [0.0] * prefix + [float(advantage)] * len(sampled_tokens),
+            "target_tokens": inputs["target_tokens"],
+            "logprobs": inputs["logprobs"],
+            "advantages": inputs["advantages"],
         },
     )
 

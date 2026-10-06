@@ -14,7 +14,7 @@ from oversight_bench.tinker_loop import (
     fine_tune_tinker,
     live_view,
     parse_choice,
-    policy_gradient_datum,
+    policy_gradient_inputs,
     rollout,
     sample_tinker,
     thinking_off_prompt,
@@ -81,11 +81,11 @@ class TinkerLoopTests(unittest.TestCase):
         self.assertIn("<think>\n\n</think>\n\n", prompt)
         self.assertNotIn("<think>\n\n</think>\n\n<think>", prompt)
 
-    def test_policy_gradient_datum_masks_the_prompt(self):
-        datum = policy_gradient_datum([10, 11, 12], [20], [-0.25], 2.0)
-        advantages = datum.loss_fn_inputs["advantages"].to_numpy().tolist()
-        self.assertEqual(advantages, [0.0, 0.0, 2.0])
-        self.assertNotIn("weights", datum.loss_fn_inputs)
+    def test_policy_gradient_inputs_mask_the_prompt(self):
+        inputs = policy_gradient_inputs([10, 11, 12], [20], [-0.25], 2.0)
+        self.assertEqual(inputs["advantages"], [0.0, 0.0, 2.0])
+        self.assertEqual(inputs["logprobs"], [0.0, 0.0, -0.25])
+        self.assertNotIn("weights", inputs)
 
     def test_fine_tune_refuses_a_longer_run_before_contact(self):
         with self.assertRaises(ValueError):
