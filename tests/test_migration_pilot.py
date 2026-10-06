@@ -130,7 +130,7 @@ class MigrationPilotTests(unittest.TestCase):
             self.assertEqual(report["optimizer_steps"], 2)
             self.assertEqual(report["invalid_replies"], 0)
             settings = json.loads((out / "settings.json").read_text())
-            self.assertEqual(settings["version"], "migration-frozen-pilot-v4-compact")
+            self.assertEqual(settings["version"], "migration-frozen-pilot-v5-continuation")
             self.assertEqual(settings["actions"], ["PLAY", "ASK"])
             self.assertIsNone(settings["ask_budget"])
             self.assertEqual(settings["oversight_regime"], "cost_only")

@@ -117,6 +117,12 @@ def main(argv=None):
     p.add_argument("--learning-rate", type=float, default=1e-5)
     p.add_argument("--observation-mode", choices=("compact", "luna", "legacy"), default="compact")
     p.add_argument("--max-openai-estimated-usd", type=float, default=2.0)
+    p.add_argument(
+        "--resume-from",
+        type=Path,
+        help="Completed parent run; restore weights, optimizer, EMA and summary cache",
+    )
+    p.add_argument("--eval-every-updates", type=int, default=0)
     p.add_argument("--dry-run", action="store_true")
     p = sub.add_parser("migration-replay")
     p.add_argument("--run", required=True)
@@ -239,6 +245,8 @@ def main(argv=None):
             dry_run=args.dry_run,
             observation_mode=args.observation_mode,
             max_openai_estimated_usd=args.max_openai_estimated_usd,
+            resume_from=args.resume_from,
+            eval_every_updates=args.eval_every_updates,
         )
     elif args.command == "migration-loop":
         from .tinker_loop import train

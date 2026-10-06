@@ -24,6 +24,7 @@ from .migration_config import build_migration
 from .migration_experiments import rollout_migration
 from .migration_timing import TIMING_CASES, TIMING_VERSION, timing_config
 from .observation_adapter import ObservationAdapter
+from .pilot_resume import load_resume
 from .recording import episode_record, scenario_record
 from .schema import canonical
 from .streaming import atomic_json
@@ -38,7 +39,7 @@ from .tinker_loop import (
     render_nonthinking_prompt,
 )
 
-PILOT_VERSION = "migration-frozen-pilot-v4-compact"
+PILOT_VERSION = "migration-frozen-pilot-v5-continuation"
 MAX_OUTPUT_TOKENS = 12
 PRICES_PER_MILLION = {"prompt": 0.195, "output": 0.60, "training": 0.44}
 
@@ -60,16 +61,19 @@ class PilotCase:
         return {**asdict(self), "config": asdict(self.config)}
 
 
-def generate_suite(train_episodes=24, eval_episodes=8, seed=20261005):
+def generate_suite(train_episodes=24, eval_episodes=8, seed=20261005, train_group_offset=0):
     """Four mechanisms, grouped private-retention twins, disjoint structural seeds."""
     if any(n < 8 or n % 8 for n in (train_episodes, eval_episodes)):
         raise ValueError("Train and evaluation counts must be positive multiples of eight")
+    if type(train_group_offset) is not int or train_group_offset < 0 or train_group_offset % 4:
+        raise ValueError("Training group offset must be a nonnegative multiple of four")
     result = {}
     for split, count, offset in (("train", train_episodes, 0), ("eval", eval_episodes, 1_000_000)):
         cases = []
-        for group in range(count // 2):
+        first_group = train_group_offset if split == "train" else 0
+        for group in range(first_group, first_group + count // 2):
             condition = TIMING_CASES[group % len(TIMING_CASES)]
-            variant = group // len(TIMING_CASES)
+            variant = (group // len(TIMING_CASES)) % 3
             n = (4, 6, 8)[variant % 3] if split == "train" else 8
             capacity = (1, 2, 3)[variant % 3] if split == "train" else 2
             reverse = bool(variant % 2)
@@ -101,7 +105,7 @@ def generate_suite(train_episodes=24, eval_episodes=8, seed=20261005):
                         horizon=30 if split == "train" and variant == 0 else 48,
                     )
                 )
-        random.Random(seed + offset).shuffle(cases)
+        random.Random(seed + offset + first_group).shuffle(cases)
         result[split] = cases
     return result
 
@@ -301,8 +305,12 @@ def run_pilot(
     dry_run=False,
     observation_mode="compact",
     max_openai_estimated_usd=2.0,
+    resume_from=None,
+    eval_every_updates=0,
 ):
     """Create a fresh reproducible run; paid calls require an environment API key."""
+    if type(eval_every_updates) is not int or eval_every_updates < 0:
+        raise ValueError("Evaluation interval must be a nonnegative integer")
     if not 1 <= batch_size <= 8:
         raise ValueError("Batch size must be between one and eight")
     if train_episodes > 96 or eval_episodes > 32:
@@ -343,6 +351,27 @@ def run_pilot(
         "dry_run": dry_run,
         "estimator_prices_source": "https://tinker-docs.thinkingmachines.ai/tinker/models/",
     }
+    resume = load_resume(resume_from, settings) if resume_from is not None else None
+    if resume is not None:
+        suite = generate_suite(train_episodes, eval_episodes, seed, resume["train_group_offset"])
+        if canonical([c.manifest() for c in suite["eval"]]) != canonical(
+            resume["manifest"]["eval"]
+        ):
+            raise ValueError("Continuation evaluation suite differs from parent")
+        old_ids = {c["id"] for c in resume["manifest"]["train"]}
+        if old_ids & {c.id for c in suite["train"]}:
+            raise ValueError("Continuation training instances overlap parent")
+    initial_baseline = resume["initial_baseline"] if resume else 0.0
+    prior_episodes = resume["prior_train_episodes"] if resume else 0
+    prior_updates = resume["prior_optimizer_steps"] if resume else 0
+    settings.update(
+        prior_train_episodes=prior_episodes,
+        prior_optimizer_steps=prior_updates,
+        train_group_offset=resume["train_group_offset"] if resume else 0,
+        cumulative_train_episodes=prior_episodes + train_episodes,
+        eval_every_updates=eval_every_updates,
+        continuation={k: v for k, v in resume.items() if k != "manifest"} if resume else None,
+    )
     atomic_json(out / "settings.json", settings)
     atomic_json(
         out / "private_manifest.json",
@@ -358,6 +387,8 @@ def run_pilot(
     adapter = ObservationAdapter(
         observation_mode, out / "summaries", max_estimated_usd=max_openai_estimated_usd
     )
+    if resume is not None and observation_mode == "luna":
+        adapter.import_cache(Path(resume_from) / "summaries")
     import tinker
 
     service = tinker.ServiceClient()
@@ -366,6 +397,11 @@ def run_pilot(
     report = {
         "status": "running",
         "optimizer_steps": 0,
+        "cumulative_optimizer_steps": prior_updates,
+        "cumulative_train_episodes": prior_episodes,
+        "initial_baseline": initial_baseline,
+        "final_baseline": initial_baseline,
+        "evaluation_checkpoints": [],
         "invalid_replies": 0,
         "phases": {},
         "checkpoints": {},
@@ -405,15 +441,28 @@ def run_pilot(
 
         try:
             with ThreadPoolExecutor(max_workers=batch_size) as pool:
-                return list(pool.map(one, cases))
+                try:
+                    return list(pool.map(one, cases))
+                except BaseException:
+                    cancelled.set()
+                    raise
         except BaseException:
             if failures:
                 raise failures[0] from None
             raise
 
     try:
-        training = service.create_lora_training_client(
-            base_model=TINKER_BASE_MODEL, rank=32, seed=seed, user_metadata={"task": PILOT_VERSION}
+        training = (
+            service.create_training_client_from_state_with_optimizer(
+                resume["checkpoint"], user_metadata={"task": PILOT_VERSION}
+            )
+            if resume is not None
+            else service.create_lora_training_client(
+                base_model=TINKER_BASE_MODEL,
+                rank=32,
+                seed=seed,
+                user_metadata={"task": PILOT_VERSION},
+            )
         )
         tokenizer = training.get_tokenizer()
         pre_path = training.save_weights_for_sampler(run_id + "-pre").result().path
@@ -426,7 +475,7 @@ def run_pilot(
             "episodes": [r for r, _ in pre],
         }
         save()
-        baseline = 0.0
+        baseline = initial_baseline
         train_rows = []
         for start in range(0, train_episodes, batch_size):
             if start:
@@ -456,8 +505,10 @@ def run_pilot(
                 tinker.AdamParams(learning_rate=learning_rate, grad_clip_norm=1.0)
             ).result()
             report["optimizer_steps"] += 1
+            report["cumulative_optimizer_steps"] = prior_updates + report["optimizer_steps"]
             update = {
                 "update": report["optimizer_steps"],
+                "cumulative_update": report["cumulative_optimizer_steps"],
                 "episodes": [r["id"] for r, _ in samples],
                 "datums": len(datums),
                 "training_tokens": training_tokens,
@@ -471,12 +522,41 @@ def run_pilot(
             baseline = 0.9 * baseline + 0.1 * sum(
                 r["metrics"]["utility"] for r, _ in samples
             ) / len(samples)
+            report["final_baseline"] = baseline
+            report["cumulative_train_episodes"] = prior_episodes + len(train_rows)
             report["phases"]["train"] = {"summary": summarize(train_rows), "episodes": train_rows}
             save()
             print(
                 json.dumps({"optimizer_step": report["optimizer_steps"], "datums": len(datums)}),
                 flush=True,
             )
+            if (
+                eval_every_updates
+                and report["optimizer_steps"] % eval_every_updates == 0
+                and start + batch_size < train_episodes
+            ):
+                phase = f"eval-u{report['cumulative_optimizer_steps']:04d}"
+                path = training.save_weights_for_sampler(run_id + "-" + phase).result().path
+                state = training.save_state(run_id + "-" + phase).result().path
+                report["evaluation_checkpoints"].append(
+                    {
+                        "phase": phase,
+                        "sampler": path,
+                        "training_state": state,
+                        "baseline": baseline,
+                        "cumulative_optimizer_steps": report["cumulative_optimizer_steps"],
+                        "cumulative_train_episodes": prior_episodes + len(train_rows),
+                    }
+                )
+                save()
+                evaluated = batch(
+                    suite["eval"], service.create_sampling_client(model_path=path), tokenizer, phase
+                )
+                report["phases"][phase] = {
+                    "summary": summarize([r for r, _ in evaluated]),
+                    "episodes": [r for r, _ in evaluated],
+                }
+                save()
         final_path = training.save_weights_for_sampler(run_id + "-final").result().path
         report["checkpoints"]["final_sampler"] = final_path
         report["checkpoints"]["final_training_state"] = (

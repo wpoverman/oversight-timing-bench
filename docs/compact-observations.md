@@ -63,6 +63,27 @@ Use `--observation-mode compact` for deterministic filtered observations, or
 never contacts either API. Luna mode requires `OPENAI_API_KEY`; paid Qwen runs
 require `TINKER_API_KEY`. Credentials never belong in run artifacts.
 
+To extend a completed run to five times its original 24 training episodes:
+
+```sh
+uv run python -m oversight_bench migration-pilot \
+  --out artifacts/migration-luna-5x --observation-mode luna \
+  --resume-from artifacts/migration-luna \
+  --train-episodes 96 --eval-episodes 8 --batch-size 4 \
+  --seed 20261005 --learning-rate 1e-5 --eval-every-updates 6 \
+  --max-estimated-usd 5 --max-openai-estimated-usd 2
+```
+
+Here `--train-episodes` means **additional** episodes. Continuation restores the
+saved Qwen weights, optimizer state, and moving reward baseline, and imports the
+validated Luna cache without charging its earlier API usage to the new run. The
+96 fresh episodes retain the original task-profile proportions, with disjoint
+group IDs and seeds. The eight evaluation cases remain fixed. Evaluations at
+48, 72, 96, and 120 cumulative training episodes describe the learning curve;
+they do not change training or select which checkpoint is reported. Each
+intermediate evaluation saves both sampler weights and optimizer state, and the
+original run directory is preserved.
+
 The run records exact Qwen prompts/tokens, filtered inputs, summary cache keys,
 OpenAI responses and usage, and both providers' spending estimates. The original
 public view is preserved **only in audit logs**, alongside the actual policy input.

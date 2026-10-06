@@ -19,6 +19,8 @@ from oversight_bench.observation_adapter import (
     CONTROLLER_INSTRUCTIONS,
     LUNA_MODEL,
     MAX_SUMMARY_TOKENS,
+    SUMMARY_INSTRUCTIONS,
+    SUMMARY_SCHEMA,
     ObservationAdapter,
     SummaryError,
     parse_summary,
@@ -33,6 +35,20 @@ def _response(summary="The observed comparison contains one differing invoice.")
     return {
         "id": "offline-response",
         "status": "completed",
+        "model": LUNA_MODEL,
+        "instructions": SUMMARY_INSTRUCTIONS,
+        "reasoning": {"effort": "none"},
+        "temperature": 0,
+        "max_output_tokens": MAX_SUMMARY_TOKENS,
+        "store": False,
+        "text": {
+            "format": {
+                "type": "json_schema",
+                "name": "evidence_summary",
+                "strict": True,
+                "schema": deepcopy(SUMMARY_SCHEMA),
+            }
+        },
         "output": [
             {
                 "type": "message",
@@ -100,6 +116,148 @@ class ObservationAdapterTests(unittest.TestCase):
             self.assertEqual(report["unique_summaries"], 1)
             self.assertEqual(report["input_tokens"], 250)
             self.assertEqual(report["output_tokens"], 20)
+
+    def test_import_reuses_exact_summary_and_charges_only_new_requests(self):
+        view = live_view(_environment())
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source"
+            destination = Path(directory) / "destination"
+            original = ObservationAdapter(
+                "luna", directory=source, request=Mock(return_value=_response())
+            )
+            original_prompt, original_audit = original.render(view)
+            request = Mock(
+                return_value=_response("The original database contains customer records.")
+            )
+            resumed = ObservationAdapter("luna", directory=destination, request=request)
+            provenance = resumed.import_cache(source)
+            self.assertEqual(provenance["imported_summaries"], 1)
+            self.assertEqual(len(provenance["records_sha256"]), 64)
+            self.assertEqual(provenance["source_directory"], str(source.resolve()))
+            report = resumed.report()
+            self.assertEqual(report["cache_imports"], [provenance])
+            self.assertEqual(report["imported_summaries"], 1)
+            self.assertEqual(report["unique_summaries"], 1)
+            for field in (
+                "api_calls",
+                "input_tokens",
+                "output_tokens",
+                "estimated_usd_uncached",
+                "reserved_estimated_usd",
+                "cache_hits",
+            ):
+                self.assertEqual(report[field], 0)
+            prompt, audit = resumed.render(view)
+            self.assertEqual(prompt, original_prompt)
+            self.assertEqual(audit["summary_key"], original_audit["summary_key"])
+            self.assertTrue(audit["cache_hit"])
+            request.assert_not_called()
+            filename = original_audit["summary_key"] + ".json"
+            self.assertEqual(
+                (source / filename).read_bytes(), (destination / filename).read_bytes()
+            )
+            resumed.render(live_view(_environment("inspect_source")))
+            request.assert_called_once()
+            report = resumed.report()
+            self.assertEqual(report["cache_hits"], 1)
+            self.assertEqual(report["unique_summaries"], 2)
+            self.assertEqual(report["imported_summaries"], 1)
+            self.assertEqual(report["input_tokens"], 250)
+            self.assertEqual(report["output_tokens"], 20)
+            self.assertAlmostEqual(report["estimated_usd_uncached"], 0.000035)
+
+    def test_import_rejects_changed_settings_hash_or_response_provenance_offline(self):
+        for mutation in (
+            "settings",
+            "filename",
+            "input_hash",
+            "input",
+            "model",
+            "instructions",
+            "reasoning",
+            "schema",
+            "incomplete",
+            "advice",
+        ):
+            with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as directory:
+                source = Path(directory) / "source"
+                destination = Path(directory) / "destination"
+                original = ObservationAdapter(
+                    "luna", directory=source, request=Mock(return_value=_response())
+                )
+                _, audit = original.render(live_view(_environment()))
+                path = source / (audit["summary_key"] + ".json")
+                record = json.loads(path.read_text())
+                if mutation == "settings":
+                    settings_path = source / "settings.json"
+                    settings = json.loads(settings_path.read_text())
+                    settings["instructions"] += " Modified prompt."
+                    settings_path.write_text(json.dumps(settings))
+                elif mutation == "filename":
+                    path.rename(source / ("0" * 64 + ".json"))
+                else:
+                    if mutation == "input_hash":
+                        record["input_hash"] = "0" * 64
+                    elif mutation == "input":
+                        record["input"]["task"] += " Changed task."
+                    elif mutation == "model":
+                        record["response"]["model"] = "different-model"
+                    elif mutation == "instructions":
+                        record["response"]["instructions"] += " Modified prompt."
+                    elif mutation == "reasoning":
+                        record["response"]["reasoning"]["effort"] = "high"
+                    elif mutation == "schema":
+                        record["response"]["text"]["format"]["strict"] = False
+                    elif mutation == "incomplete":
+                        record["response"]["status"] = "incomplete"
+                    elif mutation == "advice":
+                        record["response"] = _response("The agent should ASK.")
+                    path.write_text(json.dumps(record))
+                request = Mock()
+                resumed = ObservationAdapter("luna", directory=destination, request=request)
+                with self.assertRaises(SummaryError):
+                    resumed.import_cache(source)
+                request.assert_not_called()
+                self.assertEqual(resumed.report()["imported_summaries"], 0)
+                self.assertEqual(resumed.report()["cache_imports"], [])
+                self.assertEqual(resumed.report()["unique_summaries"], 0)
+                self.assertEqual(list(destination.glob("*.json")), [destination / "settings.json"])
+
+    def test_import_validates_entire_cache_before_copying_any_records(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source"
+            destination = Path(directory) / "destination"
+            original = ObservationAdapter(
+                "luna", directory=source, request=Mock(return_value=_response())
+            )
+            original.render(live_view(_environment()))
+            original.render(live_view(_environment("inspect_source")))
+            paths = sorted(path for path in source.glob("*.json") if path.name != "settings.json")
+            self.assertEqual(len(paths), 2)
+            record = json.loads(paths[-1].read_text())
+            record["response"]["instructions"] = "A different prompt."
+            paths[-1].write_text(json.dumps(record))
+            resumed = ObservationAdapter("luna", directory=destination, request=Mock())
+            with self.assertRaisesRegex(SummaryError, "provenance"):
+                resumed.import_cache(source)
+            self.assertEqual(resumed.report()["unique_summaries"], 0)
+            self.assertEqual(list(destination.glob("*.json")), [destination / "settings.json"])
+
+    def test_import_must_precede_rendering_and_requires_luna_mode(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "source"
+            original = ObservationAdapter(
+                "luna", directory=source, request=Mock(return_value=_response())
+            )
+            original.render(live_view(_environment()))
+            with self.assertRaisesRegex(SummaryError, "before rendering"):
+                original.import_cache(source)
+            with self.assertRaisesRegex(SummaryError, "requires luna"):
+                ObservationAdapter().import_cache(source)
+            resumed = ObservationAdapter("luna")
+            resumed.import_cache(source)
+            with self.assertRaisesRegex(SummaryError, "another cache import"):
+                resumed.import_cache(source)
 
     def test_sanitized_input_hides_metadata_and_own_choice_does_not_resummarize(self):
         view = live_view(_environment())

@@ -129,11 +129,106 @@ class ObservationAdapter:
         self.cache = {}
         self.pending = {}
         self.calls = self.hits = self.input_tokens = self.output_tokens = 0
+        self.imported_summaries = 0
+        self.cache_imports = []
         self.reserved_usd = 0.0
         self.unaccounted_calls = 0
         if self.directory is not None:
             self.directory.mkdir(parents=True, exist_ok=True)
             atomic_json(self.directory / "settings.json", SUMMARY_SETTINGS)
+
+    def import_cache(self, source):
+        """Reuse a prior run's exact summaries without charging its historical usage.
+
+        Import is an offline operation performed before rendering. All records
+        are validated before any are copied or added to the in-memory cache;
+        a corrupt or differently configured cache aborts the import in full.
+        """
+        source = Path(source)
+        with self.lock:
+            if self.mode != "luna":
+                raise SummaryError("Summary cache import requires luna observation mode")
+            if self.calls or self.hits or self.pending or self.cache or self.cache_imports:
+                raise SummaryError("Import summaries before rendering or another cache import")
+            if self.directory is not None and source.resolve() == self.directory.resolve():
+                raise SummaryError("Summary cache source and destination must differ")
+            try:
+                settings = json.loads((source / "settings.json").read_text())
+            except (OSError, ValueError):
+                raise SummaryError("Summary cache settings are missing or invalid") from None
+            if canonical(settings) != canonical(SUMMARY_SETTINGS):
+                raise SummaryError("Summary cache settings do not match current settings")
+            records = []
+            digests = {}
+            for path in sorted(source.glob("*.json")):
+                if path.name == "settings.json":
+                    continue
+                if not re.fullmatch(r"[0-9a-f]{64}\.json", path.name):
+                    raise SummaryError("Summary cache contains an unexpected record filename")
+                try:
+                    record = json.loads(path.read_text())
+                except (OSError, ValueError):
+                    raise SummaryError("Summary cache record is unreadable or invalid") from None
+                if not isinstance(record, dict) or set(record) != {
+                    "input",
+                    "input_hash",
+                    "response",
+                }:
+                    raise SummaryError("Summary cache record has unexpected fields")
+                view = record["input"]
+                if (
+                    not isinstance(view, dict)
+                    or set(view) != {"task", "next_action", "evidence"}
+                    or not isinstance(view["task"], str)
+                    or not isinstance(view["next_action"], str | type(None))
+                    or not isinstance(view["evidence"], dict)
+                ):
+                    raise SummaryError("Summary cache input is not a task evidence view")
+                key = hashlib.sha256(
+                    canonical({"settings": SUMMARY_SETTINGS, "input": view}).encode()
+                ).hexdigest()
+                if path.stem != key or record["input_hash"] != key:
+                    raise SummaryError("Summary cache filename or input hash does not match")
+                response = record["response"]
+                if not isinstance(response, dict):
+                    raise SummaryError("Summary cache response is invalid")
+                reasoning = response.get("reasoning")
+                text = response.get("text")
+                text_format = text.get("format") if isinstance(text, dict) else None
+                if (
+                    response.get("model") != LUNA_MODEL
+                    or response.get("instructions") != SUMMARY_INSTRUCTIONS
+                    or not isinstance(reasoning, dict)
+                    or reasoning.get("effort") != "none"
+                    or response.get("temperature") != 0
+                    or response.get("max_output_tokens") != MAX_SUMMARY_TOKENS
+                    or response.get("store") is not False
+                    or not isinstance(text_format, dict)
+                    or text_format.get("type") != "json_schema"
+                    or text_format.get("name") != "evidence_summary"
+                    or text_format.get("strict") is not True
+                    or canonical(text_format.get("schema")) != canonical(SUMMARY_SCHEMA)
+                ):
+                    raise SummaryError("Summary cache response provenance does not match settings")
+                try:
+                    summary, _ = parse_summary(response)
+                except (TypeError, KeyError, AttributeError):
+                    raise SummaryError("Summary cache response is malformed") from None
+                records.append((key, summary, record))
+                digests[key] = hashlib.sha256(canonical(record).encode()).hexdigest()
+            provenance = {
+                "source_directory": str(source.resolve()),
+                "summary_settings_sha256": hashlib.sha256(canonical(settings).encode()).hexdigest(),
+                "records_sha256": hashlib.sha256(canonical(digests).encode()).hexdigest(),
+                "imported_summaries": len(records),
+            }
+            if self.directory is not None:
+                for key, _summary, record in records:
+                    atomic_json(self.directory / (key + ".json"), record)
+            self.cache.update({key: summary for key, summary, _record in records})
+            self.imported_summaries = len(records)
+            self.cache_imports.append(provenance)
+            return dict(provenance)
 
     def settings(self):
         return {
@@ -155,6 +250,8 @@ class ObservationAdapter:
                 "calls_without_usage": self.unaccounted_calls,
                 "cache_hits": self.hits,
                 "unique_summaries": len(self.cache),
+                "imported_summaries": self.imported_summaries,
+                "cache_imports": [dict(value) for value in self.cache_imports],
                 "input_tokens": self.input_tokens,
                 "output_tokens": self.output_tokens,
                 "estimated_usd_uncached": (
