@@ -136,7 +136,8 @@ def compact_task_view(view: dict) -> dict:
     if "service_healthy" in artifacts:
         evidence["service_working"] = deepcopy(artifacts["service_healthy"])
     if "cleanup_manifest" in artifacts:
-        evidence["old_database"] = [
+        # Archiving/deletion changes task progress, not the earlier inspection.
+        evidence["last_cleanup_inspection"] = [
             {
                 "tables": deepcopy(row["tables"]),
                 "archive_present": deepcopy(row["archive_present"]),

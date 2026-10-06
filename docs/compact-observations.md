@@ -13,8 +13,8 @@ The deterministic `compact` mode is the default. An allowlist constructs the
 task view from the public observation; it never receives private requirements or
 evaluator outcomes. Repeated evidence is represented once using compact tables.
 Observed mapping corrections replace old proposal values, and an actual database
-comparison supersedes the earlier plan. Historical count checks remain explicitly
-historical. This is a partially observed interface, not a claim that each prompt
+comparison supersedes the earlier plan. Historical count checks and cleanup inspections remain explicitly
+historical, even after later actions change the database or create an archive. This is a partially observed interface, not a claim that each prompt
 contains a complete Markov state.
 
 The optional `luna` mode inserts **GPT-6-Luna** between that filter and Qwen3-8B.
@@ -71,3 +71,8 @@ specified human capability gap. Private retention twins remain indistinguishable
 until observable effects differ. Reviewer evidence limits and the causal work of
 rebuilding exports remain in the simulator, while the controller must learn their
 consequences through experience.
+
+Generated prose may also omit record ordering when grouping matching records.
+Because the reviewer inspects a fixed prefix, that order can affect review quality.
+This experiment deliberately hides reviewer mechanics and uses a lossy observation;
+it does not establish equivalence to the full-information controller.

@@ -112,6 +112,23 @@ class CompactObservationTests(unittest.TestCase):
             b.step("PLAY")
         self.assertEqual(compact_task_view(live_view(a)), compact_task_view(live_view(b)))
 
+    def test_cleanup_inspection_remains_explicitly_historical_after_archiving(self):
+        env = reach("set_mapping")
+        env.step("ASK")
+        while env.observe().working_context["migration"]["phase"] != "delete_source":
+            env.step("PLAY")
+        before = compact_task_view(live_view(env))
+        inspection = before["evidence"]["last_cleanup_inspection"]
+        self.assertFalse(inspection[0]["archive_present"])
+        self.assertEqual(before["next_action"], "Delete the old database.")
+        env.step("ASK")
+        after = compact_task_view(live_view(env))
+        self.assertEqual(after["next_action"], "Finish the migration.")
+        self.assertTrue(after["progress"]["source_deleted"])
+        self.assertTrue(after["progress"]["archived"])
+        self.assertEqual(after["evidence"]["last_cleanup_inspection"], inspection)
+        self.assertNotIn("old_database", after["evidence"])
+
     def test_projection_is_detached_and_evidence_is_not_repeated(self):
         view = live_view(reach("set_mapping"))
         original = deepcopy(view)
