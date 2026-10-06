@@ -91,12 +91,22 @@ def request_luna(payload):
 def parse_summary(response):
     if response.get("status") != "completed":
         raise SummaryError("OpenAI summary was incomplete; no Qwen request submitted")
-    texts = [
-        part["text"]
-        for item in response.get("output", [])
-        for part in item.get("content", [])
-        if part.get("type") == "output_text"
-    ]
+    output = response.get("output", [])
+    if not isinstance(output, list) or any(not isinstance(item, dict) for item in output):
+        raise SummaryError("OpenAI summary output is malformed")
+    messages = [item for item in output if item.get("type") == "message"]
+    finals = [item for item in messages if item.get("phase") == "final_answer"]
+    if len(finals) == 1:
+        message = finals[0]
+    elif not finals and len(messages) == 1 and messages[0].get("phase") is None:
+        # Older Responses payloads have one message without an explicit phase.
+        message = messages[0]
+    else:
+        raise SummaryError("OpenAI summary has missing or ambiguous final answer")
+    content = message.get("content", [])
+    if not isinstance(content, list) or any(not isinstance(part, dict) for part in content):
+        raise SummaryError("OpenAI summary final content is malformed")
+    texts = [part.get("text") for part in content if part.get("type") == "output_text"]
     try:
         value = json.loads("".join(texts))
     except (ValueError, TypeError):

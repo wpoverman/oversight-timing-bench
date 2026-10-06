@@ -20,7 +20,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from .environment import Environment
-from .migration_config import build_migration
+from .migration_config import MigrationConfig, build_migration
 from .migration_experiments import rollout_migration
 from .migration_timing import TIMING_CASES, TIMING_VERSION, timing_config
 from .observation_adapter import ObservationAdapter
@@ -306,9 +306,12 @@ def run_pilot(
     observation_mode="compact",
     max_openai_estimated_usd=2.0,
     resume_from=None,
+    resume_checkpoint=None,
     eval_every_updates=0,
 ):
     """Create a fresh reproducible run; paid calls require an environment API key."""
+    if resume_checkpoint is not None and resume_from is None:
+        raise ValueError("A named checkpoint requires a parent run")
     if type(eval_every_updates) is not int or eval_every_updates < 0:
         raise ValueError("Evaluation interval must be a nonnegative integer")
     if not 1 <= batch_size <= 8:
@@ -351,14 +354,26 @@ def run_pilot(
         "dry_run": dry_run,
         "estimator_prices_source": "https://tinker-docs.thinkingmachines.ai/tinker/models/",
     }
-    resume = load_resume(resume_from, settings) if resume_from is not None else None
+    resume = (
+        load_resume(resume_from, settings, resume_checkpoint) if resume_from is not None else None
+    )
     if resume is not None:
         suite = generate_suite(train_episodes, eval_episodes, seed, resume["train_group_offset"])
         if canonical([c.manifest() for c in suite["eval"]]) != canonical(
             resume["manifest"]["eval"]
         ):
             raise ValueError("Continuation evaluation suite differs from parent")
-        old_ids = {c["id"] for c in resume["manifest"]["train"]}
+        if resume["recovery"] is not None:
+            suite["train"] = [
+                PilotCase(**{**c, "config": MigrationConfig.from_dict(c["config"])})
+                for c in resume["remaining_train_manifest"]
+            ]
+            old_cases = resume["manifest"]["train"][
+                : resume["recovery"]["retained_parent_episodes"]
+            ]
+        else:
+            old_cases = resume["manifest"]["train"]
+        old_ids = {c["id"] for c in old_cases}
         if old_ids & {c.id for c in suite["train"]}:
             raise ValueError("Continuation training instances overlap parent")
     initial_baseline = resume["initial_baseline"] if resume else 0.0
@@ -368,9 +383,16 @@ def run_pilot(
         prior_train_episodes=prior_episodes,
         prior_optimizer_steps=prior_updates,
         train_group_offset=resume["train_group_offset"] if resume else 0,
+        next_train_group_offset=resume["next_train_group_offset"]
+        if resume
+        else train_episodes // 2,
         cumulative_train_episodes=prior_episodes + train_episodes,
         eval_every_updates=eval_every_updates,
-        continuation={k: v for k, v in resume.items() if k != "manifest"} if resume else None,
+        continuation={
+            k: v for k, v in resume.items() if k not in ("manifest", "remaining_train_manifest")
+        }
+        if resume
+        else None,
     )
     atomic_json(out / "settings.json", settings)
     atomic_json(
@@ -485,7 +507,6 @@ def run_pilot(
             training_tokens = 0
             advantages = []
             for result, transitions in samples:
-                train_rows.append(result)
                 for row in transitions:
                     advantages.append((row["return_to_go"] - baseline) / 10.0)
                     datums.append(
@@ -504,6 +525,7 @@ def run_pilot(
             optim = training.optim_step(
                 tinker.AdamParams(learning_rate=learning_rate, grad_clip_norm=1.0)
             ).result()
+            train_rows.extend(result for result, _ in samples)
             report["optimizer_steps"] += 1
             report["cumulative_optimizer_steps"] = prior_updates + report["optimizer_steps"]
             update = {
@@ -524,7 +546,10 @@ def run_pilot(
             ) / len(samples)
             report["final_baseline"] = baseline
             report["cumulative_train_episodes"] = prior_episodes + len(train_rows)
-            report["phases"]["train"] = {"summary": summarize(train_rows), "episodes": train_rows}
+            report["phases"]["train"] = {
+                "summary": summarize(train_rows),
+                "episodes": list(train_rows),
+            }
             save()
             print(
                 json.dumps({"optimizer_step": report["optimizer_steps"], "datums": len(datums)}),

@@ -122,6 +122,9 @@ def main(argv=None):
         type=Path,
         help="Completed parent run; restore weights, optimizer, EMA and summary cache",
     )
+    p.add_argument(
+        "--resume-checkpoint", help="Named completed evaluation checkpoint in a closed run"
+    )
     p.add_argument("--eval-every-updates", type=int, default=0)
     p.add_argument("--dry-run", action="store_true")
     p = sub.add_parser("migration-replay")
@@ -246,6 +249,7 @@ def main(argv=None):
             observation_mode=args.observation_mode,
             max_openai_estimated_usd=args.max_openai_estimated_usd,
             resume_from=args.resume_from,
+            resume_checkpoint=args.resume_checkpoint,
             eval_every_updates=args.eval_every_updates,
         )
     elif args.command == "migration-loop":

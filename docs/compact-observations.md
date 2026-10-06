@@ -84,6 +84,18 @@ they do not change training or select which checkpoint is reported. Each
 intermediate evaluation saves both sampler weights and optimizer state, and the
 original run directory is preserved.
 
+If a run closes after an error, `--resume-checkpoint eval-u0018` can select a
+completed intermediate evaluation recorded in that run. `--train-episodes` must
+then match the entire remaining suffix of its frozen training manifest. The
+runner restores that checkpoint's optimizer and reward baseline, records later
+updates as discarded, and replays the remaining cases in their original order
+into a new output directory. It never treats an unfinished update as applied.
+
+Responses may contain separate commentary and final-answer messages. The summary
+parser selects a single explicit final answer, while retaining support for one
+unphased legacy message. Missing or ambiguous final answers, malformed final
+JSON, and invalid summaries still stop the run; commentary is never policy input.
+
 The run records exact Qwen prompts/tokens, filtered inputs, summary cache keys,
 OpenAI responses and usage, and both providers' spending estimates. The original
 public view is preserved **only in audit logs**, alongside the actual policy input.

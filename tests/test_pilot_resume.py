@@ -240,6 +240,151 @@ class PilotResumeTests(unittest.TestCase):
                     sdk.ServiceClient.assert_not_called()
                     (parent / name).write_text(originals[name])
 
+    def test_named_checkpoint_recovery_discards_later_updates_and_preserves_remaining_cases(self):
+        sdk, service, training, _tokenizer, _samplers = _offline_pilot_sdk()
+        service.create_training_client_from_state_with_optimizer.return_value = training
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.dict("sys.modules", {"tinker": sdk}),
+            patch.dict(os.environ, {"TINKER_API_KEY": "offline-test-placeholder"}),
+            redirect_stdout(io.StringIO()),
+        ):
+            initial = Path(directory) / "initial"
+            run_pilot(initial, train_episodes=24, eval_episodes=8)
+            calls = 0
+            optimizer_future = training.optim_step.return_value
+
+            def fail_after_two_updates_past_checkpoint(*args, **kwargs):
+                nonlocal calls
+                calls += 1
+                if calls == 15:
+                    raise RuntimeError("Injected failure after two uncheckpointed updates")
+                return optimizer_future
+
+            training.optim_step.side_effect = fail_after_two_updates_past_checkpoint
+            failed = Path(directory) / "failed"
+            with self.assertRaisesRegex(RuntimeError, "Injected failure"):
+                run_pilot(
+                    failed,
+                    train_episodes=96,
+                    eval_episodes=8,
+                    resume_from=initial,
+                    eval_every_updates=12,
+                )
+            failed_report = json.loads((failed / "summary.json").read_text())
+            self.assertEqual(failed_report["status"], "errored")
+            self.assertTrue(failed_report["session_closed"])
+            self.assertEqual(failed_report["cumulative_optimizer_steps"], 20)
+            self.assertEqual(failed_report["cumulative_train_episodes"], 80)
+            checkpoint = failed_report["evaluation_checkpoints"][0]
+            self.assertEqual(checkpoint["phase"], "eval-u0018")
+            self.assertEqual(checkpoint["cumulative_train_episodes"], 72)
+            self.assertNotAlmostEqual(checkpoint["baseline"], failed_report["final_baseline"])
+            failed_manifest = json.loads((failed / "private_manifest.json").read_text())
+            evidence = {
+                path.relative_to(failed): path.read_bytes()
+                for path in failed.rglob("*")
+                if path.is_file()
+            }
+            service.reset_mock()
+            training.reset_mock()
+            training.optim_step.side_effect = None
+            recovered = Path(directory) / "recovered"
+            report = run_pilot(
+                recovered,
+                train_episodes=48,
+                eval_episodes=8,
+                resume_from=failed,
+                resume_checkpoint="eval-u0018",
+                eval_every_updates=6,
+            )
+            restore = service.create_training_client_from_state_with_optimizer
+            restore.assert_called_once()
+            self.assertEqual(restore.call_args.args[0], checkpoint["training_state"])
+            service.create_lora_training_client.assert_not_called()
+            self.assertEqual(report["status"], "success")
+            self.assertTrue(report["session_closed"])
+            self.assertEqual(report["initial_baseline"], checkpoint["baseline"])
+            self.assertEqual(report["updates"][0]["baseline"], checkpoint["baseline"])
+            self.assertEqual(report["updates"][0]["cumulative_update"], 19)
+            self.assertEqual(report["optimizer_steps"], 12)
+            self.assertEqual(report["cumulative_optimizer_steps"], 30)
+            self.assertEqual(report["cumulative_train_episodes"], 120)
+            recovered_manifest = json.loads((recovered / "private_manifest.json").read_text())
+            self.assertEqual(recovered_manifest["train"], failed_manifest["train"][48:])
+            self.assertEqual(recovered_manifest["eval"], failed_manifest["eval"])
+            self.assertEqual(
+                [eid for update in report["updates"] for eid in update["episodes"]],
+                [case["id"] for case in failed_manifest["train"][48:]],
+            )
+            settings = json.loads((recovered / "settings.json").read_text())
+            self.assertEqual(settings["prior_train_episodes"], 72)
+            self.assertEqual(settings["prior_optimizer_steps"], 18)
+            self.assertEqual(settings["train_group_offset"], 12)
+            self.assertEqual(settings["next_train_group_offset"], 60)
+            self.assertEqual(
+                settings["continuation"]["recovery"],
+                {
+                    "phase": "eval-u0018",
+                    "parent_status": "errored",
+                    "retained_parent_episodes": 48,
+                    "retained_parent_updates": 12,
+                    "discarded_parent_episodes": 8,
+                    "discarded_parent_updates": 2,
+                },
+            )
+            for episode in report["phases"]["pre"]["episodes"]:
+                eid = episode["id"]
+                self.assertEqual(
+                    (failed / "eval-u0018" / eid / "scenario.json").read_bytes(),
+                    (recovered / "pre" / eid / "scenario.json").read_bytes(),
+                )
+            for path, content in evidence.items():
+                self.assertEqual((failed / path).read_bytes(), content)
+
+            # After recovery, later fresh training skips the entire original group range.
+            future = Path(directory) / "future"
+            sdk.ServiceClient.reset_mock()
+            run_pilot(
+                future, train_episodes=8, eval_episodes=8, resume_from=recovered, dry_run=True
+            )
+            sdk.ServiceClient.assert_not_called()
+            future_manifest = json.loads((future / "private_manifest.json").read_text())
+            self.assertEqual(
+                {case["group_id"] for case in future_manifest["train"]},
+                {f"train-g{group:04d}" for group in range(60, 64)},
+            )
+
+            for label, changes in (
+                ("wrong-count", {"train_episodes": 40}),
+                ("missing-checkpoint", {"resume_checkpoint": "eval-u0017"}),
+            ):
+                with self.subTest(label=label):
+                    sdk.ServiceClient.reset_mock()
+                    options = dict(
+                        train_episodes=48,
+                        eval_episodes=8,
+                        resume_from=failed,
+                        resume_checkpoint="eval-u0018",
+                    )
+                    options.update(changes)
+                    with self.assertRaises(ValueError):
+                        run_pilot(Path(directory) / label, **options)
+                    sdk.ServiceClient.assert_not_called()
+
+            failed_report["session_closed"] = False
+            (failed / "summary.json").write_text(json.dumps(failed_report))
+            sdk.ServiceClient.reset_mock()
+            with self.assertRaises(ValueError):
+                run_pilot(
+                    Path(directory) / "unclosed",
+                    train_episodes=48,
+                    eval_episodes=8,
+                    resume_from=failed,
+                    resume_checkpoint="eval-u0018",
+                )
+            sdk.ServiceClient.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

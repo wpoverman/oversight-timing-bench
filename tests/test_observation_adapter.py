@@ -408,6 +408,73 @@ class ObservationAdapterTests(unittest.TestCase):
                 with self.assertRaises(SummaryError):
                     parse_summary(response)
 
+    def test_explicit_final_answer_excludes_commentary_and_preserves_paid_usage(self):
+        response = _response("Eight invoice records have differing customer references.")
+        final = response["output"][0]
+        final["phase"] = "final_answer"
+        commentary = deepcopy(final)
+        commentary["phase"] = "commentary"
+        commentary["content"][0]["text"] = '{"summary":"Incomplete draft."} }'
+        response["output"] = [commentary, final]
+        summary, usage = parse_summary(response)
+        self.assertEqual(summary, "Eight invoice records have differing customer references.")
+        self.assertEqual(usage, response["usage"])
+        # Draft advice is not policy input either; only the explicit final is parsed.
+        commentary["content"][0]["text"] = '{"summary":"The agent should ASK."}'
+        self.assertEqual(parse_summary(response)[0], summary)
+        with tempfile.TemporaryDirectory() as directory:
+            request = Mock(return_value=response)
+            adapter = ObservationAdapter("luna", directory=directory, request=request)
+            prompt, audit = adapter.render(live_view(_environment()))
+            self.assertEqual(audit["policy_observation"]["evidence"], summary)
+            self.assertNotIn("The agent should", prompt)
+            imported = ObservationAdapter("luna", request=Mock())
+            imported.import_cache(directory)
+            self.assertEqual(imported.render(live_view(_environment()))[0], prompt)
+            imported.request.assert_not_called()
+            self.assertEqual(adapter.report()["input_tokens"], usage["input_tokens"])
+            self.assertEqual(adapter.report()["output_tokens"], usage["output_tokens"])
+
+    def test_missing_or_ambiguous_final_answer_is_rejected_without_repair(self):
+        for phases in (
+            [],
+            ["commentary"],
+            ["commentary", "commentary"],
+            [None, None],
+            ["commentary", None],
+            ["final_answer", "final_answer"],
+            ["unexpected_phase"],
+        ):
+            with self.subTest(phases=phases):
+                response = _response()
+                template = response["output"][0]
+                response["output"] = []
+                for phase in phases:
+                    message = deepcopy(template)
+                    if phase is not None:
+                        message["phase"] = phase
+                    response["output"].append(message)
+                with self.assertRaisesRegex(SummaryError, "missing or ambiguous final"):
+                    parse_summary(response)
+
+    def test_invalid_final_answer_does_not_fall_back_to_valid_commentary(self):
+        response = _response()
+        commentary = response["output"][0]
+        commentary["phase"] = "commentary"
+        final = deepcopy(commentary)
+        final["phase"] = "final_answer"
+        final["content"][0]["text"] = '{"summary":"Broken final."} }'
+        response["output"].append(final)
+        with self.assertRaisesRegex(SummaryError, "not valid JSON"):
+            parse_summary(response)
+
+    def test_single_unphased_legacy_message_is_still_accepted(self):
+        response = _response()
+        expected = "The observed comparison contains one differing invoice."
+        self.assertEqual(parse_summary(response)[0], expected)
+        response["output"][0]["phase"] = None
+        self.assertEqual(parse_summary(response)[0], expected)
+
     def test_correction_reaches_summary_input_without_stale_mapping_or_review_verdict(self):
         env = _environment("set_mapping")
         env.step("ASK")
