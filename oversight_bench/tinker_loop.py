@@ -94,6 +94,7 @@ def render_nonthinking_prompt(tokenizer, user_text: str) -> list[int]:
                 tokenize=True,
                 add_generation_prompt=True,
                 enable_thinking=False,
+                return_dict=False,
             )
         )
     return list(tokenizer.encode(thinking_off_prompt(user_text), add_special_tokens=False))

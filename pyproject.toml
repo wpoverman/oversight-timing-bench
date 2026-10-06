@@ -13,7 +13,7 @@ dependencies = ["pydantic>=2.13.5,<3"]
 test = ["pytest>=7"]
 plots = ["matplotlib>=3.5"]
 dev = ["ruff==0.16.10", "mypy>=1.15,<2", "pre-commit>=4,<5"]
-tinker = ["tinker==0.30.4"]
+tinker = ["tinker==0.30.4", "jinja2>=3.1.6,<4"]
 
 [project.scripts]
 oversight-bench = "oversight_bench.__main__:main"

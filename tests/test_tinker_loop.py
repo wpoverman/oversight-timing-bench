@@ -103,6 +103,7 @@ class TinkerLoopTests(unittest.TestCase):
             tokenize=True,
             add_generation_prompt=True,
             enable_thinking=False,
+            return_dict=False,
         )
         tokenizer.encode.assert_not_called()
 
