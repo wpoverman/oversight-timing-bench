@@ -1,5 +1,7 @@
 # Cost-only PLAY/ASK pilot — October 5, 2026
 
+Detailed artifacts are stored in the [private Hugging Face archive](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/tree/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-cost-only-2026-10-05) at revision `92cdadc0e9ea9788daab89488277a9f1deb4db78`. Access requires membership or repository access. GitHub retains this report, plots, checksums, and [the artifact location](artifact-location.json); paths to detailed evidence below refer to the HF archive. See the [download guide](../README.md).
+
 ASK is now available at every active decision. There is no request quota: every
 request pays the configured asking, reviewing, and inspection costs, including
 unnecessary or inconclusive requests. The episode horizon still limits execution.
@@ -86,9 +88,9 @@ session closed successfully. The conservative token-cost estimate was **$1.344**
 excluding checkpoint storage and provider-side retries; it is not a provider invoice.
 
 Adjacent files preserve settings/source hashes, the private case manifest,
-checkpoint references and full outcomes (`summary.json`), scripted baselines,
-action analysis, and independent audit results (`cost_only_audit.json`).
-`raw-episodes.tar.gz` contains all 40 Scenario/Episode records, results, and raw
+checkpoint references and full outcomes ([summary.json](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/blob/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-cost-only-2026-10-05/summary.json)), scripted baselines,
+action analysis, and independent audit results ([cost_only_audit.json](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/blob/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-cost-only-2026-10-05/cost_only_audit.json)).
+[raw-episodes.tar.gz](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/blob/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-cost-only-2026-10-05/raw-episodes.tar.gz) contains all 40 Scenario/Episode records, results, and raw
 decision journals. `artifact-checksums.json` records SHA-256 digests. Private
 requirements and evaluator data in these artifacts are excluded from policy inputs.
 

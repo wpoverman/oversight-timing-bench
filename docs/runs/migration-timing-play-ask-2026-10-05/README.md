@@ -1,5 +1,7 @@
 # Historical budgeted PLAY/ASK pilot — October 5, 2026
 
+Detailed artifacts are stored in the [private Hugging Face archive](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/tree/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-play-ask-2026-10-05) at revision `92cdadc0e9ea9788daab89488277a9f1deb4db78`. Access requires membership or repository access. GitHub retains this report, plots, checksums, and [the artifact location](artifact-location.json); paths to detailed evidence below refer to the HF archive. See the [download guide](../README.md).
+
 This run used a hard ASK budget. The current main pilot uses cost-only oversight
 with ASK always available. Reproduce the results below using commit `49dc811`.
 
@@ -78,8 +80,8 @@ provider invoice. The guard reserved a maximum completion length for every reque
 using [published Tinker rates](https://tinker-docs.thinkingmachines.ai/tinker/models/models_and_pricing/).
 
 Files alongside this report contain settings/source hashes, full outcomes and
-checkpoint references (`summary.json`), generated cases (`private_manifest.json`),
-scripted baselines, and action/timing analysis. `raw-episodes.tar.gz` contains all
+checkpoint references ([summary.json](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/blob/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-play-ask-2026-10-05/summary.json)), generated cases ([private_manifest.json](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/blob/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-play-ask-2026-10-05/private_manifest.json)),
+scripted baselines, and action/timing analysis. [raw-episodes.tar.gz](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/blob/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-play-ask-2026-10-05/raw-episodes.tar.gz) contains all
 40 Scenario/Episode records and raw decision journals. `artifact-checksums.json`
 records their SHA-256 digests. Private requirements and evaluator data in these
 artifacts must not be fed to the acting model.

@@ -1,5 +1,7 @@
 # Historical three-action migration pilot — October 5, 2026
 
+Detailed artifacts are stored in the [private Hugging Face archive](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/tree/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-2026-10-05) at revision `92cdadc0e9ea9788daab89488277a9f1deb4db78`. Access requires membership or repository access. GitHub retains this report, plots, checksums, and [the artifact location](artifact-location.json); paths to detailed evidence below refer to the HF archive. See the [download guide](../README.md).
+
 This run used PLAY/ASK/HALT. The current benchmark has been corrected to PLAY/ASK;
 these results and raw artifacts remain an immutable record of the earlier protocol.
 To reproduce this exact protocol, use commit `67e1e9e`, not the current branch.
@@ -54,7 +56,7 @@ rollouts, not by this training result.
 ## What actually ran
 
 Code: `67e1e9e` on `codex/migration-timing-pilot`; all package source hashes recorded
-in `settings.json` match that implementation. Python 3.13.3; Tinker 0.30.4, with the
+in [settings.json](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/blob/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-2026-10-05/settings.json) match that implementation. Python 3.13.3; Tinker 0.30.4, with the
 optional dependency environment locked in `uv.lock`. The model used rank-32 LoRA,
 learning rate 1e-5, gradient clipping at 1.0, non-thinking chat rendering, and
 on-policy importance-sampling policy-gradient updates. Training temperature was
@@ -77,7 +79,7 @@ and nonzero (125.61–969.75 before clipping); every update was clipped. Submitt
 updates and changed actions establish an active training loop, not successful
 learning of the intended policy. No KL or entropy regularization was used.
 
-The final sampler and resumable training-state identifiers are in `summary.json`.
+The final sampler and resumable training-state identifiers are in [summary.json](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/blob/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-2026-10-05/summary.json).
 The Tinker session closed successfully. The conservative token estimate was
 **$0.561**, below the $5 guard, using uncached prefill prices and reserving the
 maximum completion length for every request. This is not an invoice and excludes
@@ -103,12 +105,12 @@ health, abandonment, cost, and timing measurements.
 
 ## Evidence and reproduction
 
-- `summary.json`: frozen outcomes, per-episode metrics, actual update diagnostics,
+- [summary.json](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/blob/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-2026-10-05/summary.json): frozen outcomes, per-episode metrics, actual update diagnostics,
   spending estimate, and saved model references.
-- `analysis.json`: per-episode action sequences, review scopes, and token counts.
-- `settings.json`, `private_manifest.json`, `baselines.json`: source hashes, run
+- [analysis.json](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/blob/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-2026-10-05/analysis.json): per-episode action sequences, review scopes, and token counts.
+- [settings.json](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/blob/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-2026-10-05/settings.json), [private_manifest.json](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/blob/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-2026-10-05/private_manifest.json), [baselines.json](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/blob/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-2026-10-05/baselines.json): source hashes, run
   parameters, generated cases, and public scripted comparisons.
-- `raw-episodes.tar.gz`: all 40 complete Scenario/Episode records and raw decision
+- [raw-episodes.tar.gz](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/blob/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-2026-10-05/raw-episodes.tar.gz): all 40 complete Scenario/Episode records and raw decision
   journals, including public prompts, sampled tokens, token logprobs, stop reasons,
   actions, and rewards. These are synthetic benchmark artifacts; the private
   manifest and evaluator outcomes must not be passed to the policy.

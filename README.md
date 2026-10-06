@@ -1,5 +1,7 @@
 # Oversight timing: executable reference environment, v0
 
+Training run evidence is stored in a private Hugging Face repository; see the [experiment reports and download guide](docs/runs/README.md).
+
 This is a **synthetic, local reference environment** for *Benchmarking When to Apply Oversight for Agentic AI*. It executes sales, calendar, and bounded-review database migration tasks in memory. The environment, baseline evaluations, and tests require no external accounts, paid APIs, LLMs, or network access. The optional Tinker training commands use a paid API.
 
 The team contract uses Pydantic scenario/episode records with family-specific state and structured private requirements. See [the supervision contract](docs/supervision-contract.md) for storage, reviewer access, and deterministic evaluation, and [CONTRIBUTING.md](CONTRIBUTING.md) for Python 3.13+, Ruff, typing, and pre-commit setup. The [migration timing pilot](docs/migration-timing.md) adds optional downstream rebuild work and a bounded RL training/evaluation command.

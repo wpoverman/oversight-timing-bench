@@ -1,5 +1,7 @@
 # 200 episodes: earlier gains retained, no further improvement
 
+Detailed artifacts are stored in the [private Hugging Face archive](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/tree/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-luna-200-2026-10-06) at revision `92cdadc0e9ea9788daab89488277a9f1deb4db78`. Access requires membership or repository access. GitHub retains this report, plots, checksums, and [the artifact location](artifact-location.json); paths to detailed evidence below refer to the HF archive. See the [download guide](../README.md).
+
 Continued Qwen3-8B from the saved 120-episode model and optimizer to **200 total training episodes and 50 retained updates**. This adds 80 fresh cases in 20 batches, keeping the fixed GPT-6-Luna summarizer, compact policy observations, rewards, learning rate, and ASK/PLAY sampling unchanged. No exploration intervention was added.
 
 ![Held-out learning curve](learning-curve.png)
@@ -28,4 +30,4 @@ The simulator, projection, summarizer prompt, and training sources match the pre
 
 All prior artifacts remain in the [120-episode report](https://github.com/wpoverman/oversight-timing-bench/blob/codex/migration-timing-pilot/docs/runs/migration-timing-luna-5x-2026-10-06/README.md). This run made no changes to the training implementation. The earlier parser-error recovery remains part of the lineage: the endpoint retains 50 updates over 200 unique episodes; actual execution across the full history includes two rolled-back updates over eight episodes, in addition to unapplied rollouts from that failed attempt.
 
-`run/` contains settings, checkpoint references, results and independent audits. `raw-episodes-and-summaries.tar.gz` preserves raw trajectories and model-summary records. The checkpoint can be resumed with its full optimizer state. `artifact-checksums.json` verifies the packaged evidence.
+[run/](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/tree/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-luna-200-2026-10-06/run) contains settings, checkpoint references, results and independent audits. [raw-episodes-and-summaries.tar.gz](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/blob/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-luna-200-2026-10-06/raw-episodes-and-summaries.tar.gz) preserves raw trajectories and model-summary records. The checkpoint can be resumed with its full optimizer state. `artifact-checksums.json` verifies the packaged evidence.

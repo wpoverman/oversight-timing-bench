@@ -7,3 +7,16 @@ __pycache__/
 .mypy_cache/
 build/
 dist/
+
+# Local training outputs and downloaded HF evidence
+artifacts/training-runs/
+artifacts/hf-runs/
+
+# Detailed experiment evidence lives on HF; keep small pointers/checksums in Git.
+docs/runs/**/*.gz
+docs/runs/**/*.jsonl
+docs/runs/**/*.parquet
+docs/runs/**/*.json
+!docs/runs/**/artifact-checksums.json
+!docs/runs/**/artifact-location.json
+!docs/runs/hf-migration.json

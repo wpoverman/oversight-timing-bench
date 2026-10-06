@@ -1,5 +1,7 @@
 # Compact observations with GPT-6-Luna — October 6, 2026
 
+Detailed artifacts are stored in the [private Hugging Face archive](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/tree/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-luna-2026-10-06) at revision `92cdadc0e9ea9788daab89488277a9f1deb4db78`. Access requires membership or repository access. GitHub retains this report, plots, checksums, and [the artifact location](artifact-location.json); paths to detailed evidence below refer to the HF archive. See the [download guide](../README.md).
+
 The fixed GPT-6-Luna intermediary substantially reduced Qwen's token use, including
 its own API expense. However, this small RL run **regressed in held-out safe
 completion**. Cheaper and clearer observations are useful infrastructure; they do
@@ -129,7 +131,7 @@ disabled, temperature zero, structured output, and `store=false`. Full settings
 and source hashes are saved alongside this report. Validation: **150 tests**, Ruff
 lint/format, configured mypy checks, and CI on Python 3.13/3.14 pass.
 
-`raw-episodes-and-summaries.tar.gz` contains all 40 scenario/episode/result records,
+[raw-episodes-and-summaries.tar.gz](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/blob/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-luna-2026-10-06/raw-episodes-and-summaries.tar.gz) contains all 40 scenario/episode/result records,
 decision journals, and all 217 raw summary responses and their filtered inputs.
 Adjacent JSON files contain results, baselines, costs, semantic review notes, and
 independent audits. SHA-256 digests are in `artifact-checksums.json`. Full public

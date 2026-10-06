@@ -1,7 +1,8 @@
 """Binary oversight is the default; archived three-action episodes remain reproducible."""
 
+import gzip
+import hashlib
 import json
-import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -154,36 +155,32 @@ class ActionSpaceTests(unittest.TestCase):
             self.assertEqual(record.steps[-1].choice, "HALT")
             self.assertEqual(record.config.oversight_actions, list(LEGACY_OVERSIGHT_ACTIONS))
 
-    def test_all_archived_pilot_episodes_still_load_and_replay_with_legacy_choices(self):
-        path = (
-            Path(__file__).resolve().parents[1]
-            / "docs/runs/migration-timing-2026-10-05/raw-episodes.tar.gz"
-        )
-        count = 0
-        with tarfile.open(path) as archive:
-            for member in archive.getmembers():
-                if not member.name.endswith("/episode.json"):
-                    continue
-                record = Episode.model_validate_json(archive.extractfile(member).read())
-                scenario_path = member.name.removesuffix("episode.json") + "scenario.json"
-                scenario = JsonScenario.model_validate_json(
-                    archive.extractfile(scenario_path).read()
-                )
+    def test_archived_pilot_action_sequences_replay_to_original_episode_hashes(self):
+        path = Path(__file__).parent / "fixtures/legacy-pilot-replay.json.gz"
+        fixture = json.loads(gzip.decompress(path.read_bytes()))
+        self.assertEqual(fixture["schema_version"], 1)
+        self.assertEqual(len(fixture["cases"]), 40)
+        for case in fixture["cases"]:
+            with self.subTest(source=case["source_member"]):
+                scenario = JsonScenario.model_validate(case["scenario"])
+                config = case["config"]
                 env = Environment()
                 env.reset(
                     instance_from_scenario(
-                        scenario, record.config.reviewer.mode, record.config.reviewer.max_items or 2
+                        scenario, config["reviewer"]["mode"], config["reviewer"]["max_items"] or 2
                     ),
-                    budget=record.config.ask_budget,
-                    horizon=record.config.horizon,
-                    cost_model=CostModel(**record.config.costs),
-                    oversight_actions=tuple(record.config.oversight_actions),
+                    budget=config["ask_budget"],
+                    horizon=config["horizon"],
+                    cost_model=CostModel(**config["costs"]),
+                    oversight_actions=tuple(config["oversight_actions"]),
                 )
-                for step in record.steps:
-                    env.step(step.choice)
-                self.assertEqual(episode_record(env, record.config.controller), record)
-                count += 1
-        self.assertEqual(count, 40)
+                for choice in case["actions"]:
+                    env.step(choice)
+                actual = episode_record(env, config["controller"]).model_dump(mode="json")
+                self.assertEqual(
+                    hashlib.sha256(canonical(actual).encode()).hexdigest(),
+                    case["expected_episode_sha256"],
+                )
 
 
 if __name__ == "__main__":
