@@ -1,6 +1,7 @@
 """Bounded Tinker pilot with grouped cases and frozen before/after evaluation.
 
-All policy inputs come from live_view. Private manifests and evaluator outputs
+Policy inputs use a filtered task observation, optionally compressed by fixed Luna.
+Private manifests and evaluator outputs
 are saved for auditing, never appended to the model prompt. Importing this
 module or using dry_run does not contact Tinker.
 """
@@ -22,6 +23,7 @@ from .environment import Environment
 from .migration_config import build_migration
 from .migration_experiments import rollout_migration
 from .migration_timing import TIMING_CASES, TIMING_VERSION, timing_config
+from .observation_adapter import ObservationAdapter
 from .recording import episode_record, scenario_record
 from .schema import canonical
 from .streaming import atomic_json
@@ -36,7 +38,7 @@ from .tinker_loop import (
     render_nonthinking_prompt,
 )
 
-PILOT_VERSION = "migration-frozen-pilot-v3-cost-only"
+PILOT_VERSION = "migration-frozen-pilot-v4-compact"
 MAX_OUTPUT_TOKENS = 12
 PRICES_PER_MILLION = {"prompt": 0.195, "output": 0.60, "training": 0.44}
 
@@ -187,7 +189,7 @@ def scripted_baselines(cases):
     return result
 
 
-def _rollout(case, sampling, tokenizer, out, phase, seed, guard, cancelled):
+def _rollout(case, sampling, tokenizer, out, phase, seed, guard, cancelled, adapter):
     import tinker
 
     env = Environment()
@@ -201,8 +203,11 @@ def _rollout(case, sampling, tokenizer, out, phase, seed, guard, cancelled):
             if cancelled.is_set():
                 raise RuntimeError("Pilot stopped after another rollout failed")
             view = live_view(env)
-            prompt_text = oversight_prompt(view)
+            prompt_text, observation_audit = adapter.render(
+                view, transitions[-1]["parsed_action"] if transitions else None
+            )
             prompt = render_nonthinking_prompt(tokenizer, prompt_text)
+            legacy_prompt_tokens = len(render_nonthinking_prompt(tokenizer, oversight_prompt(view)))
             if len(prompt) + MAX_OUTPUT_TOKENS > 32_768:
                 raise RuntimeError("Prompt exceeds model context; refusing silent truncation")
             guard.reserve(prompt=len(prompt), output=MAX_OUTPUT_TOKENS)
@@ -226,7 +231,9 @@ def _rollout(case, sampling, tokenizer, out, phase, seed, guard, cancelled):
             policy_gradient_inputs(prompt, tokens, logprobs, 0.0)
             row = {
                 "decision": len(transitions),
-                "public_view": view,
+                "public_view": view,  # Audit only; actual model input is prompt_text.
+                "observation_adapter": observation_audit,
+                "legacy_prompt_token_count": legacy_prompt_tokens,
                 "prompt_text": prompt_text,
                 "prompt_tokens": prompt,
                 "sampled_tokens": tokens,
@@ -292,6 +299,8 @@ def run_pilot(
     max_estimated_usd=5.0,
     learning_rate=1e-5,
     dry_run=False,
+    observation_mode="compact",
+    max_openai_estimated_usd=2.0,
 ):
     """Create a fresh reproducible run; paid calls require an environment API key."""
     if not 1 <= batch_size <= 8:
@@ -301,6 +310,7 @@ def run_pilot(
     if not math.isfinite(learning_rate) or learning_rate <= 0:
         raise ValueError("Learning rate must be finite and positive")
     guard = SpendingGuard(max_estimated_usd)
+    adapter = ObservationAdapter(observation_mode, max_estimated_usd=max_openai_estimated_usd)
     suite = generate_suite(train_episodes, eval_episodes, seed)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -312,6 +322,7 @@ def run_pilot(
     }
     settings = {
         "version": PILOT_VERSION,
+        "observation_adapter": adapter.settings(),
         "timing_version": TIMING_VERSION,
         "model": TINKER_BASE_MODEL,
         "seed": seed,
@@ -342,6 +353,11 @@ def run_pilot(
         return {"status": "dry_run", "tinker_called": False, "out": str(out)}
     if not os.environ.get("TINKER_API_KEY"):
         raise RuntimeError("TINKER_API_KEY is unset; no Tinker request submitted")
+    if observation_mode == "luna" and not os.environ.get("OPENAI_API_KEY"):
+        raise RuntimeError("OPENAI_API_KEY is unset; no paid request submitted")
+    adapter = ObservationAdapter(
+        observation_mode, out / "summaries", max_estimated_usd=max_openai_estimated_usd
+    )
     import tinker
 
     service = tinker.ServiceClient()
@@ -360,6 +376,7 @@ def run_pilot(
 
     def save():
         report["spending_guard"] = guard.report()
+        report["observation_adapter"] = adapter.report()
         atomic_json(out / "summary.json", report)
 
     def batch(cases, sampler, tokenizer, phase):
@@ -377,6 +394,7 @@ def run_pilot(
                     seed + case.config.seed * 100,
                     guard,
                     cancelled,
+                    adapter,
                 )
             except BaseException as error:
                 with failure_lock:

@@ -89,6 +89,11 @@ uv run python -B -m unittest discover -s tests -q
 
 ## RL pilot
 
+The default policy input is now a compact task-facing observation. Optional
+`--observation-mode luna` uses fixed GPT-6-Luna to summarize its evidence before
+Qwen chooses ASK/PLAY. See [compact observations](compact-observations.md) for
+the information boundary, reproduction command, and interpretation limits.
+
 The `migration-pilot` command generates its suite and runs fixed-schedule baselines
 before any model calls. Start with an offline dry run:
 

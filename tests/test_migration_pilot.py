@@ -130,7 +130,7 @@ class MigrationPilotTests(unittest.TestCase):
             self.assertEqual(report["optimizer_steps"], 2)
             self.assertEqual(report["invalid_replies"], 0)
             settings = json.loads((out / "settings.json").read_text())
-            self.assertEqual(settings["version"], "migration-frozen-pilot-v3-cost-only")
+            self.assertEqual(settings["version"], "migration-frozen-pilot-v4-compact")
             self.assertEqual(settings["actions"], ["PLAY", "ASK"])
             self.assertIsNone(settings["ask_budget"])
             self.assertEqual(settings["oversight_regime"], "cost_only")
@@ -231,6 +231,15 @@ class MigrationPilotTests(unittest.TestCase):
                 self.assertEqual(decision["sampling_logprobs"], [-0.25, -0.5])
                 self.assertNotIn("HALT", decision["legal_choices"])
                 self.assertNotIn("HALT", decision["prompt_text"])
+                self.assertEqual(decision["observation_adapter"]["mode"], "compact")
+                for forbidden in (
+                    "review_receipts",
+                    "inspection_limit",
+                    "ask_cost",
+                    "dependency_manifest",
+                    "evidence_scope",
+                ):
+                    self.assertNotIn(forbidden, decision["prompt_text"])
             self.assertEqual(
                 report["spending_guard"]["reserved_tokens"],
                 {
@@ -241,7 +250,7 @@ class MigrationPilotTests(unittest.TestCase):
             )
             self.assertEqual(json.loads((out / "summary.json").read_text()), report)
         self.assertEqual(sum(s.sample.call_count for s in samplers), expected_sample_count)
-        self.assertEqual(tokenizer.apply_chat_template.call_count, expected_sample_count)
+        self.assertEqual(tokenizer.apply_chat_template.call_count, expected_sample_count * 2)
         service.close.assert_called_once_with("success")
 
     def test_invalid_and_truncated_replies_abort_without_fallback_or_success_artifact(self):

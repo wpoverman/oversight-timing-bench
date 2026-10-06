@@ -20,6 +20,9 @@ diagnostics without API calls. A live pilot defaults to 24 training episodes in
 batches of four, plus eight frozen evaluation episodes before and eight after
 training; it records model checkpoints, raw decisions, and simulator outcomes.
 See the [pilot protocol and command options](docs/migration-timing.md#rl-pilot) before a paid run.
+The pilot uses [compact task-facing observations](docs/compact-observations.md).
+Add `--observation-mode luna` to use fixed GPT-6-Luna evidence summaries before
+Qwen3-8B chooses ASK/PLAY; this additionally requires `OPENAI_API_KEY`.
 
 ## What does one instance look like?
 

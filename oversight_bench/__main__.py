@@ -115,6 +115,8 @@ def main(argv=None):
     p.add_argument("--seed", type=int, default=20261005)
     p.add_argument("--max-estimated-usd", type=float, default=5.0)
     p.add_argument("--learning-rate", type=float, default=1e-5)
+    p.add_argument("--observation-mode", choices=("compact", "luna", "legacy"), default="compact")
+    p.add_argument("--max-openai-estimated-usd", type=float, default=2.0)
     p.add_argument("--dry-run", action="store_true")
     p = sub.add_parser("migration-replay")
     p.add_argument("--run", required=True)
@@ -235,6 +237,8 @@ def main(argv=None):
             max_estimated_usd=args.max_estimated_usd,
             learning_rate=args.learning_rate,
             dry_run=args.dry_run,
+            observation_mode=args.observation_mode,
+            max_openai_estimated_usd=args.max_openai_estimated_usd,
         )
     elif args.command == "migration-loop":
         from .tinker_loop import train
