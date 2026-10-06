@@ -1,5 +1,11 @@
 # Task-facing observations and a fixed summarizer
 
+The [unchanged continuation to 200 episodes](runs/migration-timing-luna-200-2026-10-06/README.md)
+retained 6/8 safe completions but brought no further evaluation improvement:
+mean utility was 1.975 at 120, 1.94375 at 160, and 1.9125 at 200. The final policy
+added two unnecessary requests and still missed early mapping review. This extension
+cost about $0.52 in estimated tokens; no exploration intervention was added.
+
 The [fivefold continuation](runs/migration-timing-luna-5x-2026-10-06/README.md) reached
 120 training episodes and 30 retained updates. Final safe completion recovered
 from 4/8 to 6/8 and mean utility rose from −2.594 to 1.975, for about $0.67 in

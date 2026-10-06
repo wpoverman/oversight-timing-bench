@@ -1,0 +1,14 @@
+{
+  "status": "passed",
+  "planned_retained_episodes": 200,
+  "unique_structural_groups": 100,
+  "eval_groups": 4,
+  "retained_segments": [
+    24,
+    48,
+    48,
+    80
+  ],
+  "training_evaluation_disjoint": true,
+  "completed": true
+}
