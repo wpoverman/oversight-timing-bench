@@ -1,4 +1,4 @@
-"""Offline command line entry point: python -m oversight_bench --help."""
+"""Command line entry point: python -m oversight_bench --help."""
 
 from __future__ import annotations
 
@@ -101,6 +101,17 @@ def main(argv=None):
     p.add_argument("--budget", type=int, default=2)
     p.add_argument("--inspection-limit", type=int, default=2)
     p.add_argument("--horizon", type=int, default=20)
+    p = sub.add_parser(
+        "migration-pilot",
+        help="Run a bounded migration timing RL pilot; --dry-run generates offline diagnostics only",
+    )
+    p.add_argument("--train-episodes", type=int, default=24)
+    p.add_argument("--eval-episodes", type=int, default=8)
+    p.add_argument("--batch-size", type=int, default=4)
+    p.add_argument("--seed", type=int, default=20261005)
+    p.add_argument("--max-estimated-usd", type=float, default=5.0)
+    p.add_argument("--learning-rate", type=float, default=1e-5)
+    p.add_argument("--dry-run", action="store_true")
     p = sub.add_parser("migration-replay")
     p.add_argument("--run", required=True)
     p = sub.add_parser("export-episode")
@@ -208,6 +219,19 @@ def main(argv=None):
             cost_model=costs,
         )
         write_json(Path(args.out) / "tinker.json", result)
+    elif args.command == "migration-pilot":
+        from .migration_pilot import run_pilot
+
+        result = run_pilot(
+            args.out,
+            train_episodes=args.train_episodes,
+            eval_episodes=args.eval_episodes,
+            batch_size=args.batch_size,
+            seed=args.seed,
+            max_estimated_usd=args.max_estimated_usd,
+            learning_rate=args.learning_rate,
+            dry_run=args.dry_run,
+        )
     elif args.command == "migration-loop":
         from .tinker_loop import train
 

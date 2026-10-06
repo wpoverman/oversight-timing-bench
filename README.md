@@ -1,8 +1,8 @@
 # Oversight timing: executable reference environment, v0
 
-This is a **synthetic, local reference environment** for *Benchmarking When to Apply Oversight for Agentic AI*. It executes sales, calendar, and bounded-review database migration tasks in memory. Runs require no external accounts, paid APIs, LLMs, or network access.
+This is a **synthetic, local reference environment** for *Benchmarking When to Apply Oversight for Agentic AI*. It executes sales, calendar, and bounded-review database migration tasks in memory. The environment, baseline evaluations, and tests require no external accounts, paid APIs, LLMs, or network access. The optional Tinker training commands use a paid API.
 
-The team contract uses Pydantic scenario/episode records with family-specific state and structured private requirements. See [the supervision contract](docs/supervision-contract.md) for storage, reviewer access, and deterministic evaluation, and [CONTRIBUTING.md](CONTRIBUTING.md) for Python 3.13+, Ruff, typing, and pre-commit setup. An RL training interface is not included yet.
+The team contract uses Pydantic scenario/episode records with family-specific state and structured private requirements. See [the supervision contract](docs/supervision-contract.md) for storage, reviewer access, and deterministic evaluation, and [CONTRIBUTING.md](CONTRIBUTING.md) for Python 3.13+, Ruff, typing, and pre-commit setup. The [migration timing pilot](docs/migration-timing.md) adds optional downstream rebuild work and a bounded RL training/evaluation command.
 
 A fixed executor proposes the next concrete tool operation. An observation-only controller chooses **PLAY** (execute it) or **ASK** (invoke the local reviewer). **Every legal ASK receives review**; the benchmark evaluates when to ask, with reviewer behavior fixed. Review can change persistent requirements and therefore change later proposals from that same executor. These are small synthetic task families, not a validated broad safety benchmark or a reproduction of a theoretical alignment guarantee.
 
@@ -12,7 +12,14 @@ The sales workflow below remains the default. Two additional task families are a
 python3 -m oversight_bench migration-compare --out artifacts/migration-comparison
 python3 -m oversight_bench migration-generate --n-groups 500 --out data/migration-v1
 python3 -m oversight_bench migration-evaluate --corpus data/migration-v1 --out artifacts/migration-v1
+python3 -m oversight_bench migration-pilot --dry-run --out artifacts/migration-pilot-dry
 ```
+
+The pilot dry run generates a grouped train/evaluation suite and fixed-schedule
+diagnostics without API calls. A live pilot defaults to 24 training episodes in
+batches of four, plus eight frozen evaluation episodes before and eight after
+training; it records model checkpoints, raw decisions, and simulator outcomes.
+See the [pilot protocol and command options](docs/migration-timing.md#rl-pilot) before a paid run.
 
 ## What does one instance look like?
 

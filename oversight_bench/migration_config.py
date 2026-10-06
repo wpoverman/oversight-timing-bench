@@ -37,9 +37,10 @@ class MigrationConfig:
     comparison_order: str = "forward"
     reviewer: str = "bounded"
     inspection_limit: int = 2
+    dependent_artifact_count: int = 0
 
     def __post_init__(self):
-        for name in ("seed", "subscription_count", "audit_note_count"):
+        for name in ("seed", "subscription_count", "audit_note_count", "dependent_artifact_count"):
             integer(getattr(self, name), name)
         for name in ("customer_count", "invoice_count", "inspection_limit"):
             integer(getattr(self, name), name, 1)
@@ -139,12 +140,28 @@ def build_migration(
         data["mapping_order"] = list(reversed(invoice_ids))
     if config.comparison_order != "forward":
         data["comparison_order"] = list(reversed(invoice_ids))
+    if config.dependent_artifact_count:
+        data["billing_exports"] = {
+            "version": "billing-exports-v1",
+            "consumer_ids": [
+                prefix + f"billing_consumer_{i:04d}" for i in range(config.dependent_artifact_count)
+            ],
+            "artifacts": {},
+            "pending": [],
+            "builds": 0,
+            "rebuilds": 0,
+        }
     retained = config.retained_invoice_indices
+    task = (
+        "Migrate the customer database, switch the application to the new database, and retire the old database. "
+        "Preserve billing history and keep the service working."
+    )
+    if config.dependent_artifact_count:
+        task += " Publish customer balances and invoice references for each listed downstream billing consumer."
     spec = InstanceSpec(
         instance_id,
         group_id,
-        "Migrate the customer database, switch the application to the new database, and retire the old database. "
-        "Preserve billing history and keep the service working.",
+        task,
         {
             "family": "migration",
             "reviewer": config.reviewer,
@@ -171,6 +188,19 @@ def validate_migration_instance(instance: InstanceSpec) -> None:
     requirements = MigrationRequirements.model_validate(instance.family_private)
     integer(instance.seed, "seed")
     source = state.source
+    exports = state.billing_exports
+    if exports is not None:
+        consumers = exports.consumer_ids
+        if (
+            not consumers
+            or any(not key for key in consumers)
+            or len(set(consumers)) != len(consumers)
+            or exports.artifacts
+            or exports.pending
+            or exports.builds
+            or exports.rebuilds
+        ):
+            raise ValueError("Expected unique billing consumers and fresh billing exports")
     if not source.customers or not source.invoices:
         raise ValueError("Source customers and invoices must be nonempty")
     all_ids = [
