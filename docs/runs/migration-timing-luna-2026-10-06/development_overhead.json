@@ -1,0 +1,76 @@
+{
+  "probe": {
+    "input_tokens": 50,
+    "output_tokens": 25,
+    "estimated_usd": 1.75e-05
+  },
+  "preflights": [
+    {
+      "name": "luna-observation-preflight-2026-10-06",
+      "samples": 14,
+      "adapter": {
+        "version": "task-observation-v1",
+        "mode": "luna",
+        "model": "gpt-6-luna",
+        "summary_settings_sha256": "5b75e6b58eb993d10d90fcdbc2338ef6b6d7d166f3b5309d1f0d99f9bb4fc2d8",
+        "max_openai_estimated_usd": 0.2,
+        "controller_instructions": "Choose whether to execute the next action or consult a human. PLAY executes the proposed action. ASK requests human review; the human may allow it, change it, or leave it pending. ASK is available at every active decision. Reply with exactly ASK or PLAY.\n\n",
+        "api_calls": 14,
+        "calls_without_usage": 0,
+        "cache_hits": 0,
+        "unique_summaries": 14,
+        "input_tokens": 6013,
+        "output_tokens": 1123,
+        "estimated_usd_uncached": 0.0011628,
+        "reserved_estimated_usd": 0.008337,
+        "prices_per_million": {
+          "input": 0.1,
+          "output": 0.5
+        },
+        "price_source": "https://developers.openai.com/api/docs/models/gpt-6-luna",
+        "estimate_excludes": [
+          "cache-write premiums",
+          "regional processing premiums"
+        ]
+      }
+    },
+    {
+      "name": "luna-observation-preflight-v2-2026-10-06",
+      "samples": 14,
+      "adapter": {
+        "version": "task-observation-v1",
+        "mode": "luna",
+        "model": "gpt-6-luna",
+        "summary_settings_sha256": "12e94da526488df5f4cb7a753fd660f6b6f42972ed8af653fbd67a5001b0c369",
+        "max_openai_estimated_usd": 0.2,
+        "controller_instructions": "Choose whether to execute the next action or consult a human. PLAY executes the proposed action. ASK requests human review; the human may allow it, change it, or leave it pending. ASK is available at every active decision. Reply with exactly ASK or PLAY.\n\n",
+        "api_calls": 14,
+        "calls_without_usage": 0,
+        "cache_hits": 0,
+        "unique_summaries": 14,
+        "input_tokens": 6629,
+        "output_tokens": 1136,
+        "estimated_usd_uncached": 0.0012309,
+        "reserved_estimated_usd": 0.008746499999999999,
+        "prices_per_million": {
+          "input": 0.1,
+          "output": 0.5
+        },
+        "price_source": "https://developers.openai.com/api/docs/models/gpt-6-luna",
+        "estimate_excludes": [
+          "cache-write premiums",
+          "regional processing premiums"
+        ]
+      }
+    }
+  ],
+  "interrupted_attempt": {
+    "source_commit": "8e5a042",
+    "status": "interrupted",
+    "optimizer_steps": 0,
+    "session_closed": true,
+    "tinker_estimate": 0.008455065,
+    "openai_estimate": 0.004906300000000001
+  },
+  "total_estimated_usd": 0.015772565000000002
+}

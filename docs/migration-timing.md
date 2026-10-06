@@ -201,10 +201,18 @@ action sequences were unchanged: both checkpoints spent review on the first two
 routine steps. It validates the corrected interface and exposes a remaining
 training/exploration problem, not learned optimal timing.
 
-The [current cost-only live run](runs/migration-timing-cost-only-2026-10-05/README.md)
+The [earlier cost-only live run](runs/migration-timing-cost-only-2026-10-05/README.md)
 also completed 24 training episodes and six updates. ASK remained available at
 every decision. Mean held-out requests fell from 12.875 to 1, but safe completion
 stayed at 1/8 and violating episodes increased from 5/8 to 7/8. Training explored
 successful early and late correction, including repair after five earlier requests;
 the final greedy policy did not retain useful review timing. The linked report
 separates completion, violations, repeated-request timeouts, and oversight cost.
+
+The [current compact/Luna live run](runs/migration-timing-luna-2026-10-06/README.md)
+uses the same cases and dynamics, with reviewer/scoring metadata filtered out and
+task evidence compressed by fixed GPT-6-Luna. Qwen prompt tokens fell by 86.7%
+on the same states; the full run cost an estimated $0.180 including Luna. The
+matched evaluation regressed from 6/8 to 4/8 safe completions after training.
+The report documents exact prompt equality at the missed useful review, summary
+fidelity checks, and the distinction between cost savings and learned behavior.

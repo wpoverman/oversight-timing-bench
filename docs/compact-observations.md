@@ -1,5 +1,11 @@
 # Task-facing observations and a fixed summarizer
 
+The [completed Luna pilot](runs/migration-timing-luna-2026-10-06/README.md)
+reduced Qwen prompt tokens by 86.7% against the old rendering and 48.3% against
+deterministic compaction on the same states. Combined estimated token cost was
+$0.180. Held-out safe completion fell from 6/8 to 4/8 after six RL updates, so
+the result demonstrates cheaper inputs, not successful learning of oversight timing.
+
 The controller should learn when human involvement helps from the task it is
 doing, not from simulator bookkeeping or an explicit description of the scoring
 function. The migration pilot now shows a task, a naturally described proposed
