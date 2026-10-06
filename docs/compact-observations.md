@@ -1,5 +1,11 @@
 # Task-facing observations and a fixed summarizer
 
+The [fivefold continuation](runs/migration-timing-luna-5x-2026-10-06/README.md) reached
+120 training episodes and 30 retained updates. Final safe completion recovered
+from 4/8 to 6/8 and mean utility rose from −2.594 to 1.975, for about $0.67 in
+additional estimated token costs including recovery. The useful review returned
+at cutover; the controller still did not learn the earlier, cheaper intervention.
+
 The [completed Luna pilot](runs/migration-timing-luna-2026-10-06/README.md)
 reduced Qwen prompt tokens by 86.7% against the old rendering and 48.3% against
 deterministic compaction on the same states. Combined estimated token cost was

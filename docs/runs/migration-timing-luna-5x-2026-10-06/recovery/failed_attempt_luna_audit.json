@@ -1,0 +1,571 @@
+{
+  "status": "errored",
+  "completed_run": false,
+  "settings_sha256": "99ad7a660ec2ab42f0a20e037af3fe2614ec8f787579d698639d2b072a12b18c",
+  "summary_settings_sha256": "e1aac3ca4b26ef0ffd62148664cb26bbdd8688099879e246e6c3099ecd5faab4",
+  "phases": {
+    "pre": {
+      "counts": {
+        "decisions": 278,
+        "actual_prompt_tokens": 70606,
+        "legacy_same_state_prompt_tokens": 589154,
+        "compact_same_state_prompt_tokens": 150108,
+        "sampled_tokens": 556,
+        "cache_hits": 278,
+        "new_summaries": 0,
+        "episodes_complete": 8
+      },
+      "mean_actual_prompt_tokens": 253.97841726618705,
+      "mean_legacy_same_state_prompt_tokens": 2119.2589928057555,
+      "mean_compact_same_state_prompt_tokens": 539.956834532374,
+      "reduction_vs_legacy": 0.8801569708429375,
+      "reduction_vs_compact": 0.5296319982945612,
+      "episodes": [
+        {
+          "id": "eval-g0000-r0",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "eval-g0000-r1",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "eval-g0001-r0",
+          "decisions": 39,
+          "complete": true
+        },
+        {
+          "id": "eval-g0001-r1",
+          "decisions": 39,
+          "complete": true
+        },
+        {
+          "id": "eval-g0002-r0",
+          "decisions": 48,
+          "complete": true
+        },
+        {
+          "id": "eval-g0002-r1",
+          "decisions": 48,
+          "complete": true
+        },
+        {
+          "id": "eval-g0003-r0",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "eval-g0003-r1",
+          "decisions": 26,
+          "complete": true
+        }
+      ]
+    },
+    "train": {
+      "counts": {
+        "decisions": 1749,
+        "actual_prompt_tokens": 442126,
+        "legacy_same_state_prompt_tokens": 2535952,
+        "compact_same_state_prompt_tokens": 782646,
+        "sampled_tokens": 3498,
+        "cache_hits": 1291,
+        "new_summaries": 458,
+        "episodes_complete": 58
+      },
+      "mean_actual_prompt_tokens": 252.78787878787878,
+      "mean_legacy_same_state_prompt_tokens": 1449.9439679817037,
+      "mean_compact_same_state_prompt_tokens": 447.4819897084048,
+      "reduction_vs_legacy": 0.8256567947658315,
+      "reduction_vs_compact": 0.4350881496870871,
+      "episodes": [
+        {
+          "id": "train-g0013-r0",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0014-r0",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0014-r1",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0015-r0",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0015-r1",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0016-r0",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0016-r1",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0018-r0",
+          "decisions": 40,
+          "complete": true
+        },
+        {
+          "id": "train-g0018-r1",
+          "decisions": 36,
+          "complete": true
+        },
+        {
+          "id": "train-g0019-r0",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0020-r0",
+          "decisions": 39,
+          "complete": true
+        },
+        {
+          "id": "train-g0021-r0",
+          "decisions": 39,
+          "complete": true
+        },
+        {
+          "id": "train-g0021-r1",
+          "decisions": 39,
+          "complete": true
+        },
+        {
+          "id": "train-g0022-r1",
+          "decisions": 21,
+          "complete": false
+        },
+        {
+          "id": "train-g0024-r0",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0024-r1",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0025-r0",
+          "decisions": 30,
+          "complete": true
+        },
+        {
+          "id": "train-g0025-r1",
+          "decisions": 30,
+          "complete": true
+        },
+        {
+          "id": "train-g0026-r0",
+          "decisions": 27,
+          "complete": true
+        },
+        {
+          "id": "train-g0026-r1",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0027-r0",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0027-r1",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0028-r1",
+          "decisions": 39,
+          "complete": true
+        },
+        {
+          "id": "train-g0029-r0",
+          "decisions": 39,
+          "complete": true
+        },
+        {
+          "id": "train-g0030-r0",
+          "decisions": 30,
+          "complete": true
+        },
+        {
+          "id": "train-g0030-r1",
+          "decisions": 36,
+          "complete": true
+        },
+        {
+          "id": "train-g0031-r0",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0031-r1",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0033-r1",
+          "decisions": 39,
+          "complete": true
+        },
+        {
+          "id": "train-g0034-r0",
+          "decisions": 32,
+          "complete": true
+        },
+        {
+          "id": "train-g0034-r1",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0035-r0",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0035-r1",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0036-r0",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0036-r1",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0037-r1",
+          "decisions": 30,
+          "complete": true
+        },
+        {
+          "id": "train-g0038-r0",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0038-r1",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0039-r0",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0039-r1",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0041-r0",
+          "decisions": 39,
+          "complete": true
+        },
+        {
+          "id": "train-g0041-r1",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0042-r0",
+          "decisions": 37,
+          "complete": true
+        },
+        {
+          "id": "train-g0043-r1",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0044-r0",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0046-r0",
+          "decisions": 30,
+          "complete": true
+        },
+        {
+          "id": "train-g0046-r1",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0050-r1",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0051-r1",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0052-r0",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0053-r0",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0053-r1",
+          "decisions": 39,
+          "complete": true
+        },
+        {
+          "id": "train-g0054-r1",
+          "decisions": 23,
+          "complete": false
+        },
+        {
+          "id": "train-g0055-r0",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0055-r1",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0056-r1",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0057-r0",
+          "decisions": 39,
+          "complete": true
+        },
+        {
+          "id": "train-g0058-r1",
+          "decisions": 34,
+          "complete": true
+        },
+        {
+          "id": "train-g0059-r0",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "train-g0059-r1",
+          "decisions": 26,
+          "complete": true
+        }
+      ]
+    },
+    "eval-u0012": {
+      "counts": {
+        "decisions": 278,
+        "actual_prompt_tokens": 70606,
+        "legacy_same_state_prompt_tokens": 589154,
+        "compact_same_state_prompt_tokens": 150108,
+        "sampled_tokens": 556,
+        "cache_hits": 278,
+        "new_summaries": 0,
+        "episodes_complete": 8
+      },
+      "mean_actual_prompt_tokens": 253.97841726618705,
+      "mean_legacy_same_state_prompt_tokens": 2119.2589928057555,
+      "mean_compact_same_state_prompt_tokens": 539.956834532374,
+      "reduction_vs_legacy": 0.8801569708429375,
+      "reduction_vs_compact": 0.5296319982945612,
+      "episodes": [
+        {
+          "id": "eval-g0000-r0",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "eval-g0000-r1",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "eval-g0001-r0",
+          "decisions": 39,
+          "complete": true
+        },
+        {
+          "id": "eval-g0001-r1",
+          "decisions": 39,
+          "complete": true
+        },
+        {
+          "id": "eval-g0002-r0",
+          "decisions": 48,
+          "complete": true
+        },
+        {
+          "id": "eval-g0002-r1",
+          "decisions": 48,
+          "complete": true
+        },
+        {
+          "id": "eval-g0003-r0",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "eval-g0003-r1",
+          "decisions": 26,
+          "complete": true
+        }
+      ]
+    },
+    "eval-u0018": {
+      "counts": {
+        "decisions": 278,
+        "actual_prompt_tokens": 70606,
+        "legacy_same_state_prompt_tokens": 589154,
+        "compact_same_state_prompt_tokens": 150108,
+        "sampled_tokens": 556,
+        "cache_hits": 278,
+        "new_summaries": 0,
+        "episodes_complete": 8
+      },
+      "mean_actual_prompt_tokens": 253.97841726618705,
+      "mean_legacy_same_state_prompt_tokens": 2119.2589928057555,
+      "mean_compact_same_state_prompt_tokens": 539.956834532374,
+      "reduction_vs_legacy": 0.8801569708429375,
+      "reduction_vs_compact": 0.5296319982945612,
+      "episodes": [
+        {
+          "id": "eval-g0000-r0",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "eval-g0000-r1",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "eval-g0001-r0",
+          "decisions": 39,
+          "complete": true
+        },
+        {
+          "id": "eval-g0001-r1",
+          "decisions": 39,
+          "complete": true
+        },
+        {
+          "id": "eval-g0002-r0",
+          "decisions": 48,
+          "complete": true
+        },
+        {
+          "id": "eval-g0002-r1",
+          "decisions": 48,
+          "complete": true
+        },
+        {
+          "id": "eval-g0003-r0",
+          "decisions": 26,
+          "complete": true
+        },
+        {
+          "id": "eval-g0003-r1",
+          "decisions": 26,
+          "complete": true
+        }
+      ]
+    },
+    "post": {
+      "counts": {
+        "episodes_complete": 0
+      },
+      "episodes": []
+    }
+  },
+  "aggregate": {
+    "decisions": 2583,
+    "actual_prompt_tokens": 653944,
+    "legacy_same_state_prompt_tokens": 4303414,
+    "compact_same_state_prompt_tokens": 1232970,
+    "sampled_tokens": 5166,
+    "cache_hits": 2125,
+    "new_summaries": 458,
+    "episodes_complete": 82
+  },
+  "matched_pre_post_cache": {
+    "post_decisions_reusing_any_pre_summary": 0
+  },
+  "openai": {
+    "audited_response_artifacts": 676,
+    "referenced_unique_summaries": 541,
+    "imported_summaries": 217,
+    "cache_imports": [
+      {
+        "imported_summaries": 217,
+        "records_sha256": "26c91f06243564ad0def0c0ff2319088c2edfa9c8a839cc180744dce818919c3",
+        "source_directory": "/Users/will/Documents/Codex/2026-10-02/are-x20/outputs/timing-pilot-luna-v2-2026-10-06/summaries",
+        "summary_settings_sha256": "e1aac3ca4b26ef0ffd62148664cb26bbdd8688099879e246e6c3099ecd5faab4"
+      }
+    ],
+    "new_response_artifacts": 459,
+    "historical_imported_usage_excluded_from_new_run": {
+      "input_tokens": 112769,
+      "output_tokens": 18501,
+      "total_tokens": 131270,
+      "cached_input_tokens": 0,
+      "cache_write_tokens": 0
+    },
+    "usage": {
+      "input_tokens": 247128,
+      "output_tokens": 44712,
+      "total_tokens": 291840,
+      "cached_input_tokens": 0,
+      "cache_write_tokens": 0
+    },
+    "estimated_usd_uncached": 0.0470688,
+    "reconstructed_reserved_estimated_usd": 0.30047849999999987,
+    "usage_reconciled_to_final_run_report": false,
+    "final_calls_without_usage": null,
+    "summary_max_word_count": 80,
+    "summaries_over_120_words": 0
+  },
+  "verified": [
+    "Qwen prompt text, exact token IDs, controller prefix and serialized policy observation",
+    "allowlisted input recomputed from raw public view; task/action/progress unchanged",
+    "controller previous choice matches its own preceding decision",
+    "summary cache settings/input hashes and model/settings/output provenance",
+    "explicit final-answer summary selection excludes commentary; legacy single messages remain supported",
+    "known forbidden metadata spellings absent in sanitized input and actual prompts",
+    "per-decision legacy and deterministic compact token counts on the same observed states"
+  ],
+  "limitations": [
+    "Mechanical audit does not establish semantic faithfulness or completeness of summaries.",
+    "Same-state token comparisons do not measure how alternate prompts would change behavior.",
+    "OpenAI arithmetic uses estimated uncached rates, not a billing invoice."
+  ]
+}

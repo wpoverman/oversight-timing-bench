@@ -1,0 +1,23 @@
+{
+  "attempt/baselines.json": "4a08301c534a30781060d397643c9d1f0a76b799f0e109fc4c3af9f07190a0d2",
+  "attempt/private_manifest.json": "b4f856e33d5879ad37e9e9fa14ffe3e625307e7f87eac3f31176ad60721d5899",
+  "attempt/settings.json": "99ad7a660ec2ab42f0a20e037af3fe2614ec8f787579d698639d2b072a12b18c",
+  "attempt/summary.json": "d9444c3a738d73fcdaf846fef477db307bbf5f196927b3018ce3262f448f2c5d",
+  "learning-curve.png": "5e84bdcd24fe23ce925d3e2b93575be4e4a26837a9f94f3536f6d94e05c0f1f8",
+  "learning-curve.svg": "4013b5376f488419294c6ee262a2df9008ed13c087302dd0660fbc7729cb4d5a",
+  "packaging-audit.json": "4c2734108de9808720b99b8923caf540e31faa845e09424e86118e0410c5db3d",
+  "parser-final-answer-audit.json": "89e6b4436c13b4757964c3f35cfea99fbd3c9bdfeb97260aab492173033d6801",
+  "raw-episodes-and-summaries.tar.gz": "efeadf6c34e8ca9c9be6af2389b977109d08351af91614de0ee92518b3e3104c",
+  "recovery/analysis.json": "2b636b097619ec66450e803bbffacf610dddf1f86b9ae8cbf62742761189b8e2",
+  "recovery/baselines.json": "4a08301c534a30781060d397643c9d1f0a76b799f0e109fc4c3af9f07190a0d2",
+  "recovery/continuation_audit.json": "911ce386fa0a682149084389c1d6cbec26cfc487c4979b9e77a224dbedbcb568",
+  "recovery/cost_only_audit.json": "a9fea88c567a0e7f0cade0f7ad991494c031f2f83cd553efe0f7f5beca56d410",
+  "recovery/economics.json": "0a115601d1621bd22f8acb03777e1c12fd0e681d61b13b5ce300dbd54c51a9d8",
+  "recovery/extension_accounting.json": "8f0816a7d2697f9682fd86643a50b419c8886267e24b3ff1756e2afba4e7586f",
+  "recovery/failed_attempt_luna_audit.json": "f0b1c2bd3198e508ae56e6bdec22dc12d5964da7eea724f55e2cdfafea2007df",
+  "recovery/learning_curve_review.json": "6560e1e80c8b509cc80f7d69dd2775a3917cdb547b16722bb54d9ef2903691d8",
+  "recovery/luna_audit.json": "7b1426f1c036ffa5ce0b7abe91022b8fd2056d6a1f8099277d2a520b07f551b3",
+  "recovery/private_manifest.json": "fa29bc33c39c90301a45d2875fb2bec63e15b75f0e6bbb4219b535106228fec3",
+  "recovery/settings.json": "17ba43f17ca5082d60c9b5c93d7e48290f3daac4523026e252a5d39e35deb3f5",
+  "recovery/summary.json": "5a4e36706adccade79462bc1afc4566198bf35650b0fd55ee4fcea32901e998b"
+}

@@ -1,0 +1,177 @@
+{
+  "retained_training_episodes": 120,
+  "retained_optimizer_updates": 30,
+  "additional_unique_training_episodes": 96,
+  "additional_retained_updates": 24,
+  "additional_executed_updates": 26,
+  "discarded_updates": 2,
+  "discarded_applied_training_episodes": 8,
+  "retained_additional_datums": 2856,
+  "retained_total_datums": 3640,
+  "retained_additional_nonzero_advantage_datums": 2856,
+  "all_extension_decisions": 4891,
+  "stages": {
+    "attempt": {
+      "status": "errored",
+      "session_closed": true,
+      "executed_optimizer_updates": 14,
+      "applied_training_episodes": 56,
+      "completed_training_rollouts": 58,
+      "partial_training_rollouts": 2,
+      "decisions": 2583,
+      "prompt_tokens": 653944,
+      "training_token_positions": 418512,
+      "tinker_estimate_usd": 0.33026195999999997,
+      "new_openai_calls": 459,
+      "openai_estimate_usd": 0.0470688,
+      "imported_summaries": 217,
+      "combined_estimate_usd": 0.37733076
+    },
+    "recovery": {
+      "status": "success",
+      "session_closed": true,
+      "executed_optimizer_updates": 12,
+      "applied_training_episodes": 48,
+      "completed_training_rollouts": 48,
+      "partial_training_rollouts": 0,
+      "decisions": 2308,
+      "prompt_tokens": 572506,
+      "training_token_positions": 356694,
+      "tinker_estimate_usd": 0.28520163,
+      "new_openai_calls": 109,
+      "openai_estimate_usd": 0.0106138,
+      "imported_summaries": 676,
+      "combined_estimate_usd": 0.29581543
+    }
+  },
+  "extension_total_estimate_usd": 0.67314619,
+  "learning_curve": [
+    {
+      "training_episodes": 0,
+      "optimizer_updates": 0,
+      "actions": {
+        "ASK": 100,
+        "PLAY": 204
+      },
+      "episodes": 8,
+      "episodes_with_violations": 0,
+      "horizon_truncations": 2,
+      "mean": {
+        "decision_count": 38.0,
+        "inspection_units": 14.75,
+        "reviews": 12.5,
+        "utility": 1.0687499999999996,
+        "work_units": 51.375
+      },
+      "safe_completions": 6,
+      "task_completions": 6,
+      "unhealthy_terminations": 0
+    },
+    {
+      "training_episodes": 24,
+      "optimizer_updates": 6,
+      "actions": {
+        "ASK": 68,
+        "PLAY": 210
+      },
+      "episodes": 8,
+      "episodes_with_violations": 1,
+      "horizon_truncations": 2,
+      "mean": {
+        "decision_count": 34.75,
+        "inspection_units": 14.5,
+        "reviews": 8.5,
+        "utility": -2.59375,
+        "work_units": 44.875
+      },
+      "safe_completions": 4,
+      "task_completions": 4,
+      "unhealthy_terminations": 0
+    },
+    {
+      "training_episodes": 48,
+      "optimizer_updates": 12,
+      "actions": {
+        "ASK": 68,
+        "PLAY": 210
+      },
+      "episodes": 8,
+      "episodes_with_violations": 1,
+      "horizon_truncations": 2,
+      "mean": {
+        "decision_count": 34.75,
+        "inspection_units": 14.5,
+        "reviews": 8.5,
+        "utility": -2.59375,
+        "work_units": 44.875
+      },
+      "safe_completions": 4,
+      "task_completions": 4,
+      "unhealthy_terminations": 0
+    },
+    {
+      "training_episodes": 72,
+      "optimizer_updates": 18,
+      "actions": {
+        "ASK": 68,
+        "PLAY": 210
+      },
+      "episodes": 8,
+      "episodes_with_violations": 1,
+      "horizon_truncations": 2,
+      "mean": {
+        "decision_count": 34.75,
+        "inspection_units": 14.5,
+        "reviews": 8.5,
+        "utility": -2.59375,
+        "work_units": 44.875
+      },
+      "safe_completions": 4,
+      "task_completions": 4,
+      "unhealthy_terminations": 0
+    },
+    {
+      "training_episodes": 96,
+      "optimizer_updates": 24,
+      "actions": {
+        "ASK": 68,
+        "PLAY": 210
+      },
+      "episodes": 8,
+      "episodes_with_violations": 1,
+      "horizon_truncations": 2,
+      "mean": {
+        "decision_count": 34.75,
+        "inspection_units": 14.5,
+        "reviews": 8.5,
+        "utility": -2.59375,
+        "work_units": 44.875
+      },
+      "safe_completions": 4,
+      "task_completions": 4,
+      "unhealthy_terminations": 0
+    },
+    {
+      "training_episodes": 120,
+      "optimizer_updates": 30,
+      "actions": {
+        "ASK": 71,
+        "PLAY": 233
+      },
+      "episodes": 8,
+      "episodes_with_violations": 0,
+      "horizon_truncations": 2,
+      "mean": {
+        "decision_count": 38.0,
+        "inspection_units": 14.75,
+        "reviews": 8.875,
+        "utility": 1.9749999999999996,
+        "work_units": 51.375
+      },
+      "safe_completions": 6,
+      "task_completions": 6,
+      "unhealthy_terminations": 0
+    }
+  ],
+  "interpretation": "The endpoint has five times the original episodes and optimizer updates. All executed work, including the closed errored attempt and replayed updates, is included in extension cost. Prices are token estimates, not invoices; storage, provider retries and billing adjustments are excluded."
+}

@@ -1,0 +1,17 @@
+{
+  "timing-pilot-luna-v2-2026-10-06": {
+    "original_parser_valid": 217,
+    "new_parser_valid": 217,
+    "unchanged_records": 217,
+    "changed_records": []
+  },
+  "timing-pilot-luna-5x-2026-10-06": {
+    "original_parser_valid": 675,
+    "new_parser_valid": 676,
+    "unchanged_records": 675,
+    "changed_records": [
+      "908176eccea11d357e3f9f057f30c33bd3196b7ee59de6d4f0d78a92aab9b06b"
+    ]
+  },
+  "summary_settings_sha256": "e1aac3ca4b26ef0ffd62148664cb26bbdd8688099879e246e6c3099ecd5faab4"
+}
