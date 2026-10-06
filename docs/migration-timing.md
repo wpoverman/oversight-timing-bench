@@ -157,3 +157,8 @@ simulator episodes so evaluation can distinguish policy choices from parser fail
 and inspect where reviews were spent. Training examples use only public controller
 observations; fixture names, private requirements, audits, and evaluator results are
 excluded from model prompts.
+
+The [October 5 live pilot](runs/migration-timing-2026-10-05/README.md) completed all six updates.
+It reduced recorded violations through more halting, but achieved no safe held-out
+completions and did not learn to reserve review for cutover or cleanup. The report
+includes raw decision logs, saved checkpoint references, and the remaining terminal-health scoring issue.
