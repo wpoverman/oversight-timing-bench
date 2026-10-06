@@ -93,6 +93,14 @@ def main(argv=None):
     p.add_argument("--budget", type=int, default=2)
     p.add_argument("--inspection-limit", type=int, default=2)
     p.add_argument("--horizon", type=int, default=20)
+    p = sub.add_parser(
+        "migration-tinker",
+        help="Spend credit on a 5-episode Qwen3-8B policy-gradient run, then close the session",
+    )
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--budget", type=int, default=2)
+    p.add_argument("--inspection-limit", type=int, default=2)
+    p.add_argument("--horizon", type=int, default=20)
     p = sub.add_parser("migration-replay")
     p.add_argument("--run", required=True)
     p = sub.add_parser("export-episode")
@@ -115,6 +123,7 @@ def main(argv=None):
             "migration-compare",
             "migration-evaluate",
             "migration-loop",
+            "migration-tinker",
         ):
             p.add_argument("--costs", help="JSON file overriding CostModel defaults")
     args = parser.parse_args(argv)
@@ -188,6 +197,17 @@ def main(argv=None):
         write_json(Path(args.out) / "scenario.schema.json", JsonScenario.model_json_schema())
         write_json(Path(args.out) / "episode.schema.json", Episode.model_json_schema())
         result = {"schemas": ["scenario.schema.json", "episode.schema.json"]}
+    elif args.command == "migration-tinker":
+        from .tinker_loop import fine_tune_tinker
+
+        result = fine_tune_tinker(
+            seed=args.seed,
+            budget=args.budget,
+            horizon=args.horizon,
+            inspection_limit=args.inspection_limit,
+            cost_model=costs,
+        )
+        write_json(Path(args.out) / "tinker.json", result)
     elif args.command == "migration-loop":
         from .tinker_loop import train
 

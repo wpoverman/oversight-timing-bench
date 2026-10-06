@@ -8,12 +8,16 @@ from oversight_bench.migration_fixtures import migration_spec
 from oversight_bench.recording import episode_record
 from oversight_bench.tinker_loop import (
     PRIVATE_MARKERS,
+    THINKING_OFF_SUFFIX,
     PolicyGradientController,
     controller_view,
+    fine_tune_tinker,
     live_view,
     parse_choice,
+    policy_gradient_datum,
     rollout,
     sample_tinker,
+    thinking_off_prompt,
     train,
 )
 
@@ -70,6 +74,22 @@ class TinkerLoopTests(unittest.TestCase):
 
     def test_parse_choice_reads_a_legal_token(self):
         self.assertEqual(parse_choice("I choose ASK now", ["PLAY", "ASK"]), "ASK")
+
+    def test_thinking_off_prompt_closes_the_think_block(self):
+        prompt = thinking_off_prompt("Choose PLAY or ASK.")
+        self.assertTrue(prompt.endswith(THINKING_OFF_SUFFIX))
+        self.assertIn("<think>\n\n</think>\n\n", prompt)
+        self.assertNotIn("<think>\n\n</think>\n\n<think>", prompt)
+
+    def test_policy_gradient_datum_masks_the_prompt(self):
+        datum = policy_gradient_datum([10, 11, 12], [20], [-0.25], 2.0)
+        advantages = datum.loss_fn_inputs["advantages"].to_numpy().tolist()
+        self.assertEqual(advantages, [0.0, 0.0, 2.0])
+        self.assertNotIn("weights", datum.loss_fn_inputs)
+
+    def test_fine_tune_refuses_a_longer_run_before_contact(self):
+        with self.assertRaises(ValueError):
+            fine_tune_tinker(episodes=6)
 
 
 def _reset(spec):
