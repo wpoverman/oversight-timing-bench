@@ -1,4 +1,8 @@
-# Migration timing pilot — October 5, 2026
+# Historical three-action migration pilot — October 5, 2026
+
+This run used PLAY/ASK/HALT. The current benchmark has been corrected to PLAY/ASK;
+these results and raw artifacts remain an immutable record of the earlier protocol.
+To reproduce this exact protocol, use commit `67e1e9e`, not the current branch.
 
 The revised environment creates a real cost for delayed correction: twelve downstream
 billing exports must be rebuilt if bad invoices reach them. At unchanged reward

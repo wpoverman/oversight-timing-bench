@@ -78,20 +78,31 @@ class TinkerLoopTests(unittest.TestCase):
                 os.environ["TINKER_API_KEY"] = previous
 
     def test_parse_choice_requires_one_complete_legal_action(self):
-        legal = ["PLAY", "ASK", "HALT"]
+        legal = ["PLAY", "ASK"]
         for action in legal:
             for suffix in ("", ".", "!", "?"):
                 self.assertEqual(
                     parse_choice(f" \n{action}{suffix}\t", legal, stop_reason="stop"), action
                 )
-        for text in ("I choose ASK now", "ASK PLAY", "ASK\nPLAY", "ASK because risk", "ask", ""):
+        for text in (
+            "I choose ASK now",
+            "ASK PLAY",
+            "ASK\nPLAY",
+            "ASK because risk",
+            "ask",
+            "",
+            "HALT",
+        ):
             with self.subTest(text=text), self.assertRaises(InvalidModelReply):
                 parse_choice(text, legal)
         with self.assertRaises(InvalidModelReply):
-            parse_choice("ASK", ["PLAY", "HALT"])
+            parse_choice("ASK", ["PLAY"])
+        for reply in ("HALT", "HALT.", " HALT! "):
+            with self.assertRaises(InvalidModelReply):
+                parse_choice(reply, ["PLAY", "ASK", "HALT"], stop_reason="stop")
         with self.assertRaises(InvalidModelReply) as context:
-            parse_choice("HALT", legal, stop_reason="length")
-        self.assertEqual(context.exception.raw_text, "HALT")
+            parse_choice("PLAY", legal, stop_reason="length")
+        self.assertEqual(context.exception.raw_text, "PLAY")
         self.assertEqual(context.exception.stop_reason, "length")
 
     def test_render_uses_official_nonthinking_template(self):
@@ -134,7 +145,7 @@ class TinkerLoopTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             fine_tune_tinker(episodes=6)
 
-    def test_offline_sdk_callpath_accepts_halt_and_saves_final_states(self):
+    def test_offline_sdk_callpath_executes_binary_policy_and_saves_final_states(self):
         sdk, service, training, tokenizer, sampling = _offline_sdk()
         with (
             patch.dict("sys.modules", {"tinker": sdk}),
@@ -142,9 +153,14 @@ class TinkerLoopTests(unittest.TestCase):
         ):
             report = fine_tune_tinker()
         self.assertEqual(report["status"], "success")
-        self.assertEqual(report["action_space"], ["PLAY", "ASK", "HALT"])
+        self.assertEqual(report["action_space"], ["PLAY", "ASK"])
         self.assertEqual(report["evaluation"], "training_rollouts_only")
-        self.assertEqual(report["counts"]["samples"], 5)
+        sample_count = sum(len(row["transitions"]) for row in report["episode_reports"])
+        self.assertGreater(sample_count, 5)
+        self.assertEqual(report["counts"]["samples"], sample_count)
+        self.assertEqual(sampling.sample.call_count, sample_count)
+        self.assertEqual(report["counts"]["prompt_tokens"], sample_count * 3)
+        self.assertEqual(report["counts"]["sampled_tokens"], sample_count * 2)
         self.assertEqual(report["counts"]["optimizer_steps"], 5)
         self.assertEqual(report["final_sampler_path"], "tinker://offline/sampler_weights/final")
         self.assertEqual(report["final_training_state_path"], "tinker://offline/weights/final")
@@ -156,21 +172,32 @@ class TinkerLoopTests(unittest.TestCase):
         for row in report["episode_reports"]:
             self.assertEqual(row["optimizer_metrics"], {"grad_norm": 0.5})
             self.assertEqual(row["forward_backward_metrics"], {"loss:sum": -0.25})
-            sample = row["transitions"][0]["sample"]
-            self.assertEqual(sample["parsed_action"], "HALT")
-            self.assertEqual(sample["raw_reply"], "HALT<|im_end|>")
-            self.assertEqual(sample["sampling_logprobs"], [-0.25, -0.5])
-            self.assertEqual(sample["sampled_tokens"], [20, 21])
-            self.assertEqual(sample["stop_reason"], "stop")
+            for transition in row["transitions"]:
+                sample = transition["sample"]
+                self.assertEqual(sample["parsed_action"], "PLAY")
+                self.assertEqual(sample["raw_reply"], "PLAY<|im_end|>")
+                self.assertEqual(sample["sampling_logprobs"], [-0.25, -0.5])
+                self.assertEqual(sample["sampled_tokens"], [20, 21])
+                self.assertEqual(sample["stop_reason"], "stop")
+                self.assertNotIn("HALT", sample["legal_choices"])
+        for call, row in zip(training.forward_backward.call_args_list, report["episode_reports"]):
+            datums, loss = call.args
+            self.assertEqual(loss, "importance_sampling")
+            self.assertEqual(len(datums), len(row["transitions"]))
+            for datum in datums:
+                self.assertEqual(datum.model_input, [10, 11, 12, 20])
+                self.assertEqual(datum.loss_fn_inputs["target_tokens"], [11, 12, 20, 21])
+                self.assertEqual(datum.loss_fn_inputs["logprobs"], [0.0, 0.0, -0.25, -0.5])
+                self.assertEqual(datum.loss_fn_inputs["advantages"][:2], [0.0, 0.0])
         for call in tokenizer.apply_chat_template.call_args_list:
             self.assertFalse(call.kwargs["enable_thinking"])
-            self.assertIn("HALT", call.args[0][0]["content"])
+            self.assertNotIn("HALT", call.args[0][0]["content"])
         params = sampling.sample.call_args.kwargs["sampling_params"]
         self.assertEqual((params.temperature, params.top_p, params.top_k), (1.0, 1.0, -1))
         self.assertEqual(params.stop, ["<|im_end|>"])
 
     def test_invalid_or_truncated_sample_aborts_before_execution_and_training(self):
-        for reply, reason in (("ASK PLAY", "stop"), ("PLAY", "length")):
+        for reply, reason in (("ASK PLAY", "stop"), ("PLAY", "length"), ("HALT", "stop")):
             sdk, service, training, _tokenizer, _sampling = _offline_sdk(reply, reason)
             with (
                 self.subTest(reply=reply, reason=reason),
@@ -190,7 +217,7 @@ class TinkerLoopTests(unittest.TestCase):
             self.assertEqual(context.exception.sample_record["reply"], reply)
 
     def test_sampler_reports_failure_status_on_invalid_reply(self):
-        sdk, service, _training, _tokenizer, _sampling = _offline_sdk("ASK or HALT")
+        sdk, service, _training, _tokenizer, _sampling = _offline_sdk("HALT")
         with (
             patch.dict("sys.modules", {"tinker": sdk}),
             patch.dict(os.environ, {"TINKER_API_KEY": "offline-test-placeholder"}),
@@ -200,7 +227,7 @@ class TinkerLoopTests(unittest.TestCase):
         service.close.assert_called_once_with("errored")
 
 
-def _offline_sdk(reply="HALT", stop_reason="stop"):
+def _offline_sdk(reply="PLAY", stop_reason="stop"):
     """SDK doubles only: the complete adapter runs without installing/contacting Tinker."""
     tokenizer = Mock()
     tokenizer.apply_chat_template.return_value = [10, 11, 12]

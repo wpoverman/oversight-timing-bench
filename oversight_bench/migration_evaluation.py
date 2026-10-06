@@ -185,7 +185,11 @@ def evaluate_corpus(
                         if save:
                             initial = Environment()
                             initial.reset(
-                                spec, budget=budget, horizon=horizon, cost_model=cost_model
+                                spec,
+                                budget=budget,
+                                horizon=horizon,
+                                cost_model=cost_model,
+                                oversight_actions=env.snapshot().oversight_actions,
                             )
                             atomic_json(
                                 Path(out) / "private_traces" / (episode_id + ".json"),
@@ -243,7 +247,8 @@ def replay_saved_traces(out):
                 result = env.step(recorded["oversight_action"])
                 if result.trace != recorded:
                     raise ValueError("Replay transition mismatch: " + row["episode_id"])
-            if copy_json(env.checkpoint()) != artifact["final_checkpoint"] or any(
+            expected = Environment.from_checkpoint(artifact["final_checkpoint"]).checkpoint()
+            if copy_json(env.checkpoint()) != copy_json(expected) or any(
                 row[key] != value for key, value in env.metrics().items()
             ):
                 raise ValueError("Replay final state/metrics mismatch: " + row["episode_id"])

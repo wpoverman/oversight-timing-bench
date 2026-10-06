@@ -74,6 +74,7 @@ class MigrationPilotTests(unittest.TestCase):
                     while environments[0].observe().action_mask:
                         views = [live_view(env) for env in environments]
                         self.assertEqual(*views)
+                        self.assertNotIn("HALT", views[0]["observation"]["legal_choices"])
                         prompt = oversight_prompt(views[0])
                         for forbidden in (
                             twins[0].condition,
@@ -128,11 +129,21 @@ class MigrationPilotTests(unittest.TestCase):
             self.assertTrue(report["session_closed"])
             self.assertEqual(report["optimizer_steps"], 2)
             self.assertEqual(report["invalid_replies"], 0)
+            settings = json.loads((out / "settings.json").read_text())
+            self.assertEqual(settings["version"], "migration-frozen-pilot-v2-play-ask")
+            self.assertEqual(settings["actions"], ["PLAY", "ASK"])
+            self.assertNotIn(
+                "halt_on_insufficient", json.loads((out / "baselines.json").read_text())
+            )
             for phase in ("train", "pre", "post"):
                 summary = report["phases"][phase]["summary"]
                 self.assertEqual(summary["episodes"], 8)
-                self.assertEqual(summary["actions"], {"PLAY": 0, "ASK": 0, "HALT": 8})
-                self.assertEqual(summary["safe_abandonments"], 8)
+                episodes = report["phases"][phase]["episodes"]
+                expected_decisions = sum(row["sample_count"] for row in episodes)
+                self.assertGreater(expected_decisions, 8)
+                self.assertEqual(summary["actions"], {"PLAY": expected_decisions, "ASK": 0})
+                for row in episodes:
+                    self.assertEqual(row["sample_count"], row["metrics"]["decision_count"])
             pre = report["phases"]["pre"]["episodes"]
             post = report["phases"]["post"]["episodes"]
             self.assertEqual([r["id"] for r in pre], [r["id"] for r in post])
@@ -155,13 +166,46 @@ class MigrationPilotTests(unittest.TestCase):
                 ],
                 [report["checkpoints"][key] for key in ("pre_sampler", "final_sampler")],
             )
-            for update in report["updates"]:
-                self.assertEqual(update["datums"], 4)
+            train_rows = {row["id"]: row for row in report["phases"]["train"]["episodes"]}
+            for update, forward_call in zip(
+                report["updates"], training.forward_backward.call_args_list
+            ):
+                expected_datums = sum(train_rows[key]["sample_count"] for key in update["episodes"])
+                self.assertEqual(update["datums"], expected_datums)
+                self.assertEqual(update["training_tokens"], expected_datums * 4)
                 self.assertEqual(len(update["episodes"]), 4)
                 self.assertEqual(update["forward_backward_metrics"], {"loss:sum": 0.0})
                 self.assertEqual(update["optimizer_metrics"], {"grad_norm": 0.0})
-                self.assertEqual(update["nonzero_advantage_datums"], 0)
-                self.assertEqual(update["mean_advantage"], 0.0)
+                expected_advantages = []
+                for episode_id in update["episodes"]:
+                    episode_decisions = [
+                        json.loads(line)
+                        for line in (out / "train" / episode_id / "decisions.jsonl")
+                        .read_text()
+                        .splitlines()
+                    ]
+                    running = 0.0
+                    episode_advantages = []
+                    for decision in reversed(episode_decisions):
+                        running += decision["reward"]
+                        episode_advantages.append((running - update["baseline"]) / 10.0)
+                    expected_advantages.extend(reversed(episode_advantages))
+                datums, loss = forward_call.args
+                self.assertEqual(loss, "importance_sampling")
+                self.assertEqual(len(datums), expected_datums)
+                for datum, advantage in zip(datums, expected_advantages):
+                    self.assertEqual(datum.model_input, [10, 11, 12, 20])
+                    self.assertEqual(datum.loss_fn_inputs["target_tokens"], [11, 12, 20, 21])
+                    self.assertEqual(datum.loss_fn_inputs["logprobs"], [0.0, 0.0, -0.25, -0.5])
+                    self.assertEqual(
+                        datum.loss_fn_inputs["advantages"], [0.0, 0.0, advantage, advantage]
+                    )
+                self.assertEqual(
+                    update["nonzero_advantage_datums"], sum(a != 0 for a in expected_advantages)
+                )
+                self.assertAlmostEqual(
+                    update["mean_advantage"], sum(expected_advantages) / len(expected_advantages)
+                )
             for row in pre:
                 self.assertEqual(
                     json.loads((out / "pre" / row["id"] / "scenario.json").read_text()),
@@ -172,23 +216,34 @@ class MigrationPilotTests(unittest.TestCase):
                 for path in out.rglob("decisions.jsonl")
                 for line in path.read_text().splitlines()
             ]
-            self.assertEqual(len(decisions), 24)
+            expected_sample_count = sum(
+                row["sample_count"]
+                for phase in report["phases"].values()
+                for row in phase["episodes"]
+            )
+            self.assertEqual(len(decisions), expected_sample_count)
             for decision in decisions:
-                self.assertEqual(decision["raw_reply"], "HALT<|im_end|>")
-                self.assertEqual(decision["parsed_action"], "HALT")
+                self.assertEqual(decision["raw_reply"], "PLAY<|im_end|>")
+                self.assertEqual(decision["parsed_action"], "PLAY")
                 self.assertEqual(decision["stop_reason"], "stop")
                 self.assertEqual(decision["sampling_logprobs"], [-0.25, -0.5])
+                self.assertNotIn("HALT", decision["legal_choices"])
+                self.assertNotIn("HALT", decision["prompt_text"])
             self.assertEqual(
                 report["spending_guard"]["reserved_tokens"],
-                {"prompt": 24 * 3, "output": 24 * MAX_OUTPUT_TOKENS, "training": 8 * 4},
+                {
+                    "prompt": expected_sample_count * 3,
+                    "output": expected_sample_count * MAX_OUTPUT_TOKENS,
+                    "training": sum(u["training_tokens"] for u in report["updates"]),
+                },
             )
             self.assertEqual(json.loads((out / "summary.json").read_text()), report)
-        self.assertEqual(sum(s.sample.call_count for s in samplers), 24)
-        self.assertEqual(tokenizer.apply_chat_template.call_count, 24)
+        self.assertEqual(sum(s.sample.call_count for s in samplers), expected_sample_count)
+        self.assertEqual(tokenizer.apply_chat_template.call_count, expected_sample_count)
         service.close.assert_called_once_with("success")
 
     def test_invalid_and_truncated_replies_abort_without_fallback_or_success_artifact(self):
-        for reply, reason in (("ASK or PLAY", "stop"), ("PLAY", "length")):
+        for reply, reason in (("ASK or PLAY", "stop"), ("PLAY", "length"), ("HALT", "stop")):
             sdk, service, training, _tokenizer, _samplers = _offline_pilot_sdk(reply, reason)
             with (
                 self.subTest(reply=reply, reason=reason),
@@ -271,7 +326,7 @@ class MigrationPilotTests(unittest.TestCase):
             self.assertEqual(report["session_close_failure_type"], "RuntimeError")
 
 
-def _offline_pilot_sdk(reply="HALT", stop_reason="stop"):
+def _offline_pilot_sdk(reply="PLAY", stop_reason="stop"):
     tokenizer = Mock()
     tokenizer.apply_chat_template.return_value = [10, 11, 12]
     tokenizer.decode.side_effect = lambda tokens, skip_special_tokens: (

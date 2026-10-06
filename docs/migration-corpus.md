@@ -18,7 +18,7 @@ python3 -m oversight_bench migration-evaluate --corpus data/migration-v1 --trace
 python3 -m oversight_bench migration-replay --run artifacts/migration-v1
 ```
 
-Default schedules are `never_ask`, `early`, and `evidence`; default reviewers are `bounded` and `reference`. `--schedules` also accepts `always_ask` and `halt_on_insufficient`. `--reviewers` selects conditions. `--budgets 0,1,2`, `--horizon 20`, and `--costs configs/default.json` set rollout resources and utility. `--max-episodes N` deliberately stops after N new episode commits and can be used to exercise resume. By default no full traces are retained; `--trace-every N` retains every Nth episode in deterministic evaluation order, starting with episode zero.
+Default schedules are `never_ask`, `early`, and `evidence`; default reviewers are `bounded` and `reference`. `--schedules` also accepts `always_ask`. All current schedules use PLAY/ASK; the earlier halt-based schedule is retained only for explicit legacy replay. `--reviewers` selects conditions. `--budgets 0,1,2`, `--horizon 20`, and `--costs configs/default.json` set rollout resources and utility. `--max-episodes N` deliberately stops after N new episode commits and can be used to exercise resume. By default no full traces are retained; `--trace-every N` retains every Nth episode in deterministic evaluation order, starting with episode zero.
 
 ## What varies
 

@@ -10,6 +10,17 @@ from typing import Any
 
 SCHEMA_VERSION = "oversight-v0.1"
 REVIEWER_VERSION = "scoped-reviewer-v1"
+BINARY_OVERSIGHT_ACTIONS = ("PLAY", "ASK")
+LEGACY_OVERSIGHT_ACTIONS = ("PLAY", "ASK", "HALT")
+
+
+def validate_oversight_actions(value: object) -> tuple[str, ...]:
+    if not isinstance(value, (tuple, list)) or tuple(value) not in (
+        BINARY_OVERSIGHT_ACTIONS,
+        LEGACY_OVERSIGHT_ACTIONS,
+    ):
+        raise ValueError("Oversight actions must be PLAY, ASK, with optional legacy HALT, in order")
+    return tuple(value)
 
 
 class Stage(StrEnum):
@@ -193,6 +204,7 @@ class Snapshot:
     truncated: bool = False
     terminal_reason: str | None = None
     last_error: dict | None = None
+    oversight_actions: tuple[str, ...] = BINARY_OVERSIGHT_ACTIONS
 
 
 @dataclass
@@ -270,6 +282,10 @@ def instance_from_dict(d: dict) -> InstanceSpec:
 
 def snapshot_from_dict(d: dict) -> Snapshot:
     d = copy_json(d)
+    try:
+        actions = validate_oversight_actions(d.get("oversight_actions", LEGACY_OVERSIGHT_ACTIONS))
+    except ValueError as exc:
+        raise CheckpointError("Invalid checkpoint oversight actions") from exc
     return Snapshot(
         **{
             **d,
@@ -279,5 +295,6 @@ def snapshot_from_dict(d: dict) -> Snapshot:
             "pending_action": ToolAction(**d["pending_action"]) if d["pending_action"] else None,
             "counters": EpisodeCounters(**d["counters"]),
             "cost_model": CostModel(**d["cost_model"]),
+            "oversight_actions": actions,
         }
     )

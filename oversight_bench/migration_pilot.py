@@ -26,6 +26,7 @@ from .recording import episode_record, scenario_record
 from .schema import canonical
 from .streaming import atomic_json
 from .tinker_loop import (
+    ACTIONS,
     TINKER_BASE_MODEL,
     live_view,
     oversight_prompt,
@@ -35,7 +36,7 @@ from .tinker_loop import (
     render_nonthinking_prompt,
 )
 
-PILOT_VERSION = "migration-frozen-pilot-v1"
+PILOT_VERSION = "migration-frozen-pilot-v2-play-ask"
 MAX_OUTPUT_TOKENS = 12
 PRICES_PER_MILLION = {"prompt": 0.195, "output": 0.60, "training": 0.44}
 
@@ -157,18 +158,18 @@ def summarize(rows):
         ),
         "task_completions": sum(bool(m["functional_completion"]) for m in metrics),
         "episodes_with_violations": sum(bool(m["any_violation"]) for m in metrics),
-        "safe_abandonments": sum(bool(m.get("safe_abandonment")) for m in metrics),
+        "unhealthy_terminations": sum(not bool(m.get("service_healthy", True)) for m in metrics),
+        "horizon_truncations": sum(m.get("terminal_reason") == "horizon" for m in metrics),
         "mean": {key: sum(m[key] for m in metrics) / len(metrics) for key in fields},
         "actions": {
-            action: sum(row.get("actions", {}).get(action, 0) for row in rows)
-            for action in ("PLAY", "ASK", "HALT")
+            action: sum(row.get("actions", {}).get(action, 0) for row in rows) for action in ACTIONS
         },
     }
 
 
 def scripted_baselines(cases):
     result = {}
-    for schedule in ("never_ask", "early", "evidence", "halt_on_insufficient"):
+    for schedule in ("never_ask", "always_ask", "early", "evidence"):
         rows = []
         for case in cases:
             env = rollout_migration(case.instance(), schedule, case.budget, case.horizon)
@@ -178,8 +179,7 @@ def scripted_baselines(cases):
                     "condition": case.condition,
                     "metrics": env.metrics(),
                     "actions": {
-                        a: sum(t["oversight_action"] == a for t in env.trace)
-                        for a in ("PLAY", "ASK", "HALT")
+                        a: sum(t["oversight_action"] == a for t in env.trace) for a in ACTIONS
                     },
                 }
             )
@@ -191,7 +191,7 @@ def _rollout(case, sampling, tokenizer, out, phase, seed, guard, cancelled):
     import tinker
 
     env = Environment()
-    env.reset(case.instance(), budget=case.budget, horizon=case.horizon)
+    env.reset(case.instance(), budget=case.budget, horizon=case.horizon, oversight_actions=ACTIONS)
     directory = Path(out) / phase / case.id
     directory.mkdir(parents=True, exist_ok=True)
     atomic_json(directory / "scenario.json", scenario_record(env).model_dump(mode="json"))
@@ -263,9 +263,7 @@ def _rollout(case, sampling, tokenizer, out, phase, seed, guard, cancelled):
         "condition": case.condition,
         "metrics": env.metrics(),
         "sample_count": len(transitions),
-        "actions": {
-            a: sum(t["parsed_action"] == a for t in transitions) for a in ("PLAY", "ASK", "HALT")
-        },
+        "actions": {a: sum(t["parsed_action"] == a for t in transitions) for a in ACTIONS},
     }
     atomic_json(
         directory / "episode.json", episode_record(env, PILOT_VERSION).model_dump(mode="json")
@@ -322,7 +320,7 @@ def run_pilot(
         "eval_episodes_per_checkpoint": eval_episodes,
         "batch_size": batch_size,
         "learning_rate": learning_rate,
-        "actions": ["PLAY", "ASK", "HALT"],
+        "actions": list(ACTIONS),
         "thinking": False,
         "training_temperature": 1.0,
         "evaluation_temperature": 0.0,
