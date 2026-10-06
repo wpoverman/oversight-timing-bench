@@ -6,6 +6,8 @@ The initial migration preserves six report bundles exactly as recorded at Git co
 
 ## Reports
 
+- [Historical sales reference](sales-reference-v0/README.md) — original sales-only outputs, archived separately with their own revision.
+
 - [migration-timing-2026-10-05](migration-timing-2026-10-05/README.md) — [complete HF bundle](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/tree/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-2026-10-05)
 - [migration-timing-cost-only-2026-10-05](migration-timing-cost-only-2026-10-05/README.md) — [complete HF bundle](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/tree/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-cost-only-2026-10-05)
 - [migration-timing-luna-200-2026-10-06](migration-timing-luna-200-2026-10-06/README.md) — [complete HF bundle](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/tree/92cdadc0e9ea9788daab89488277a9f1deb4db78/runs/migration-timing-luna-200-2026-10-06)
@@ -58,4 +60,4 @@ hf upload oversight-timing/oversight-timing-runs \
 
 Check the destination is still private, scan the bundle for credentials, and verify a download at the resulting commit before adding a GitHub pointer. Keep only the report, small plots, checksums and `artifact-location.json` in `docs/runs/`. Live automatic uploads are not implemented by this migration; interrupted uploads leave the local run intact and can be retried.
 
-Previously committed artifacts still exist in older Git history. This change removes them from the current branch without rewriting shared history. The earlier sales demonstration artifacts and small test fixtures are outside this migration.
+Previously committed artifacts still exist in older Git history. This change removes them from the current branch without rewriting shared history. The later [sales archive cleanup](sales-reference-v0/README.md) also moves the original generated sales outputs to HF; small test fixtures remain in Git.

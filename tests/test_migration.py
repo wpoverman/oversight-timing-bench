@@ -243,7 +243,7 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(canonical(env.snapshot()), canonical(resumed.snapshot()))
 
     def test_legacy_sales_checkpoint_still_loads(self):
-        path = Path(__file__).resolve().parents[1] / "artifacts/demo_late/checkpoint.json"
+        path = Path(__file__).parent / "fixtures/sales-legacy-checkpoint.json"
         env = Environment.from_checkpoint(json.loads(path.read_text(encoding="utf-8")))
         self.assertEqual(env.observe().stage, "INSPECT")
         self.assertNotIn("HALT", env.observe().action_mask)

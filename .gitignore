@@ -8,9 +8,8 @@ __pycache__/
 build/
 dist/
 
-# Local training outputs and downloaded HF evidence
-artifacts/training-runs/
-artifacts/hf-runs/
+# Generated outputs and downloaded evidence; small test fixtures belong in tests/fixtures.
+artifacts/
 
 # Detailed experiment evidence lives on HF; keep small pointers/checksums in Git.
 docs/runs/**/*.gz

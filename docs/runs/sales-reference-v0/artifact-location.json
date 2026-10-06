@@ -1,0 +1,10 @@
+{
+  "repo_id": "oversight-timing/oversight-timing-runs",
+  "repo_type": "dataset",
+  "revision": "c292cb0d7a0cf52751c5baf9d02ed48436773a26",
+  "path": "runs/sales-reference-v0",
+  "url": "https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/tree/c292cb0d7a0cf52751c5baf9d02ed48436773a26/runs/sales-reference-v0",
+  "source_git_commit": "21571cd797718a13dd395537cda6f3d4f2fb2791",
+  "archive_sha256": "796911ed8cd666e9f3508b61f2b78db255fef11c5abc523405902bc8ea264a1b",
+  "verified_download": true
+}
