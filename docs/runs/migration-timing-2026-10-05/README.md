@@ -3,6 +3,8 @@
 This run used PLAY/ASK/HALT. The current benchmark has been corrected to PLAY/ASK;
 these results and raw artifacts remain an immutable record of the earlier protocol.
 To reproduce this exact protocol, use commit `67e1e9e`, not the current branch.
+The [corrected PLAY/ASK experiment](../migration-timing-play-ask-2026-10-05/README.md)
+is recorded separately.
 
 The revised environment creates a real cost for delayed correction: twelve downstream
 billing exports must be rebuilt if bad invoices reach them. At unchanged reward

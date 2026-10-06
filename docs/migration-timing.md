@@ -183,3 +183,9 @@ is no extra arbitrary penalty for choosing the wrong oversight label. The cost
 of asking must be justified by the outcome it changes or downstream work it saves.
 Requests also use one review opportunity and one decision; after budget exhaustion
 only PLAY is legal. The horizon still bounds execution and records unfinished work.
+
+The [corrected PLAY/ASK live run](runs/migration-timing-play-ask-2026-10-05/README.md)
+completed 24 training episodes and six updates. Its eight frozen evaluation
+action sequences were unchanged: both checkpoints spent review on the first two
+routine steps. It validates the corrected interface and exposes a remaining
+training/exploration problem, not learned optimal timing.
