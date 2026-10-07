@@ -1,0 +1,223 @@
+{
+ "source": "PRM800K phase1_test.jsonl (github.com/openai/prm800k, MIT license)",
+ "source_sha256": "f4b3bc5b095e45c816453dc4d748b755c680d61d55f9895d929a335b487c727d",
+ "problems": [
+  {
+   "id": "A",
+   "problem": "Three pencils and a jumbo eraser cost $\\$1.24$. Five pencils and a jumbo eraser cost $\\$1.82$. No prices include tax. In cents, what is the cost of a pencil?",
+   "answer": "29",
+   "timestamp": "2022-07-30T23:23:32.118856",
+   "steps": [
+    {
+     "text": "Let's call the price of a pencil p and the price of a jumbo eraser e. Then we can write two equations.",
+     "skill": "bookkeeping",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "We have $3p+e=1.24$ and $5p+e=1.82$.",
+     "skill": "translate",
+     "load_bearing": true,
+     "wrong": [
+      "The first equation is 3p + e = 124, and the second equation is 5p + e = 182.",
+      "The first equation is 3p+e=124, and the second is 5p+e=182.",
+      "The first equation is 3p + e = 124.",
+      "The first equation is $3p+e=124$. The second equation is $5p+e=182$.",
+      "The first equation is $3p+e=124$."
+     ]
+    },
+    {
+     "text": "To solve this system, let's subtract the first equation from the second equation. This will eliminate e.",
+     "skill": "eliminate",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "$5p+e-3p-e=1.82-1.24$.",
+     "skill": "eliminate",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "This simplifies to $2p=0.58$. So $p=0.29$.",
+     "skill": "arithmetic",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "That means a pencil costs 29 cents.\n\n# Answer\n\n29",
+     "skill": "bookkeeping",
+     "load_bearing": false,
+     "wrong": []
+    }
+   ]
+  },
+  {
+   "id": "B",
+   "problem": "If $a+b=8$, $b+c=-3$, and $a+c= -5$, what is the value of the product $abc$?",
+   "answer": "-120",
+   "timestamp": "2022-08-07T20:05:04.968987",
+   "steps": [
+    {
+     "text": "Let's solve for $b$ in the equation $b+c=-3$.",
+     "skill": "substitute",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "If we subtract $c$ from both sides of the equation, we get $b=-3-c$.",
+     "skill": "arithmetic",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Now, let's substitute this expression for $b$ into the equation $a+b=8$.",
+     "skill": "substitute",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "Then we have $a-3-c=8$.",
+     "skill": "substitute",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "So $a-c=11$. Now, let's add this equation to the equation $a+c=-5$.",
+     "skill": "eliminate",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "Adding these two equations, we get $2a=6$, which means $a=3$.",
+     "skill": "eliminate",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "Since we know $a=3$, we can substitute this into our equation $a-c=11$ to get $3-c=11$.",
+     "skill": "substitute",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "That means $c=-8$.",
+     "skill": "arithmetic",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "And since we know $a=3$ and $c=-8$, we can find $b$ by substituting into the equation $a+b=8$.",
+     "skill": "substitute",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "We get $3+b=8$, so $b=5$.",
+     "skill": "arithmetic",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Now that we know $a=3$, $b=5$, and $c=-8$, we can find the product $abc$.",
+     "skill": "bookkeeping",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "$abc=3*5*-8=-120$.\n\n# Answer\n\n-120",
+     "skill": "arithmetic",
+     "load_bearing": false,
+     "wrong": []
+    }
+   ]
+  },
+  {
+   "id": "C",
+   "problem": "Ten treeks weigh as much as three squigs and one goolee. Two treeks and one goolee are equal in weight to one squig. The combined weight of how many treeks equals the weight of one squig?",
+   "answer": "3",
+   "timestamp": "2022-08-01T17:19:46.102544",
+   "steps": [
+    {
+     "text": "So first let's set up some variables. Let's let $t$ be the weight of one treek, $s$ be the weight of one squig, and $g$ be the weight of one goolee.",
+     "skill": "bookkeeping",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Now we need to write some equations using the given information.",
+     "skill": "bookkeeping",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "The first sentence says that $10t$ is equal to $3s$ plus $g$.",
+     "skill": "translate",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "Or $10t=3s+g$",
+     "skill": "translate",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "Ok and the second sentence says that $2t$ plus $g$ is equal to $s$.",
+     "skill": "translate",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "Ok so we have the system of equations $10t=3s+g$ and $2t+g=s$",
+     "skill": "bookkeeping",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "No, let's rather add the equations and subtract $g=g$.",
+     "skill": "eliminate",
+     "load_bearing": true,
+     "wrong": [
+      "So we get $8t-2s=0$ or $s=4t$",
+      "So $10t-2t=3s+g-s$ which simplifies to $8t=2s$.",
+      "That gives us $10t - 2t = 3s + g - s$.",
+      "This gives us $8t=2s$",
+      "That gives us $8t-2s=0$ which means $4t=s$",
+      "That gives us $10t-2t=3s+g-s$ or $8t=2s$",
+      "So we do $10t-(2t+g)=3s+g-s$."
+     ]
+    },
+    {
+     "text": "That's a good idea. So the sum of the equations is $10t+2t+g=3s+g+s$, which simplifies to $12t=4s$.",
+     "skill": "eliminate",
+     "load_bearing": true,
+     "wrong": [
+      "Right. So $10t+2t=3s+g+s$ so $12t=4s$ so $3t=s$",
+      "Ok. $10t+2t+g+g=3s+s$ so $12t=4s$"
+     ]
+    },
+    {
+     "text": "That means that $3t=s$.",
+     "skill": "arithmetic",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Yes and that's our answer because we were asked to find how many treeks are equal to one squig.",
+     "skill": "bookkeeping",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Right, three treeks are equal to one squig.\n\n# Answer\n\n3",
+     "skill": "bookkeeping",
+     "load_bearing": false,
+     "wrong": [
+      "But we should also find the value of $g$."
+     ]
+    }
+   ]
+  }
+ ]
+}
