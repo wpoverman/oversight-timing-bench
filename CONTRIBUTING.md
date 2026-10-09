@@ -19,3 +19,5 @@ Validate scenario data before rollout and test input mistakes without a model AP
 Run the existing acceptance suite and a relevant local smoke command; neither requires model API calls.
 
 Keep task rules executable, records small, and code documentation focused on semantics. See [the supervision contract](docs/supervision-contract.md) before adding a family.
+
+Keep generated datasets, rollouts, training outputs and downloads under the ignored `artifacts/` directory. Preserve only small, purposeful regression fixtures in `tests/fixtures/`. Publish audited experiment bundles to the private HF repository and add revision-pinned links to reports; see [artifact storage](docs/runs/README.md).

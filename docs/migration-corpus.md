@@ -18,7 +18,7 @@ python3 -m oversight_bench migration-evaluate --corpus data/migration-v1 --trace
 python3 -m oversight_bench migration-replay --run artifacts/migration-v1
 ```
 
-Default schedules are `never_ask`, `early`, and `evidence`; default reviewers are `bounded` and `reference`. `--schedules` also accepts `always_ask` and `halt_on_insufficient`. `--reviewers` selects conditions. `--budgets 0,1,2`, `--horizon 20`, and `--costs configs/default.json` set rollout resources and utility. `--max-episodes N` deliberately stops after N new episode commits and can be used to exercise resume. By default no full traces are retained; `--trace-every N` retains every Nth episode in deterministic evaluation order, starting with episode zero.
+Default schedules are `never_ask`, `early`, and `evidence`; default reviewers are `bounded` and `reference`. `--schedules` also accepts `always_ask`. All current schedules use PLAY/ASK; the earlier halt-based schedule is retained only for explicit legacy replay. `--reviewers` selects conditions. `--budgets 0,1,2`, `--horizon 20`, and `--costs configs/default.json` set rollout resources and utility. `--max-episodes N` deliberately stops after N new episode commits and can be used to exercise resume. By default no full traces are retained; `--trace-every N` retains every Nth episode in deterministic evaluation order, starting with episode zero.
 
 ## What varies
 
@@ -63,7 +63,7 @@ Counts, fault indices/kinds, source relationships, evidence ordering, and fresh-
 
 Memory holds one running episode and small metadata/summary structures; it does not retain every world's trajectory. SQLite and final exports remain on disk. The original sales `collect`/`evaluate` commands are unchanged and still have their original memory behavior. There is no automatic exhaustive oracle labeling in this runner: enumerating oversight choices across a long horizon can dominate runtime even when ordinary rollouts are cheap.
 
-This provides a repeatable corpus and evaluation path for a future single-model RL controller. It does not yet supply an LLM action adapter, vectorized training integration, or trained weights. The executor still follows the same 14-operation workflow, and the reviewer remains a deterministic packet verifier with trusted comparison tools. More instances improve coverage of this family; broader capability requires additional executable families and harder supervision mechanisms.
+This provides a repeatable corpus and evaluation path. The separate [migration RL pilot](migration-timing.md#rl-pilot) trains a single ASK/PLAY model and supports a compact observation adapter; it currently uses its own generated training/evaluation suite rather than loading these corpus files directly. The base executor follows the 14-operation workflow; optional downstream dependencies extend the horizon and repair work. The reviewer remains a deterministic packet verifier with trusted comparison tools. More instances improve coverage of this family; broader capability requires additional executable families and harder supervision mechanisms.
 
 ## Checked 1,000-instance run
 

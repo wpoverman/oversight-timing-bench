@@ -7,3 +7,14 @@ __pycache__/
 .mypy_cache/
 build/
 dist/
+
+# Generated outputs and downloaded evidence; small test fixtures belong in tests/fixtures.
+artifacts/
+
+# Detailed experiment evidence lives on HF; keep small pointers/checksums in Git.
+docs/runs/**/*.gz
+docs/runs/**/*.jsonl
+docs/runs/**/*.parquet
+docs/runs/**/*.json
+!docs/runs/**/artifact-checksums.json
+!docs/runs/**/artifact-location.json

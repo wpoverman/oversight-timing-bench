@@ -13,6 +13,10 @@ type Choice = Literal["PLAY", "ASK", "HALT"]
 type JsonObject = dict[str, JsonValue]
 
 
+def _legacy_oversight_actions() -> list[Choice]:
+    return ["PLAY", "ASK", "HALT"]
+
+
 class Record(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False, strict=True)
 
@@ -56,9 +60,18 @@ class EpisodeConfig(Record):
     controller: str
     executor: str
     reviewer: Reviewer
-    ask_budget: Count
+    ask_budget: Count | None
     horizon: PositiveCount
     costs: dict[str, Cost]
+    # Missing metadata belongs to archived runs, whose migration action space
+    # included HALT. New recorders always write the explicit episode setting.
+    oversight_actions: list[Choice] = Field(default_factory=_legacy_oversight_actions)
+
+    @model_validator(mode="after")
+    def action_space(self) -> EpisodeConfig:
+        if self.oversight_actions not in (["PLAY", "ASK"], ["PLAY", "ASK", "HALT"]):
+            raise ValueError("Expected PLAY, ASK, with optional legacy HALT, in order")
+        return self
 
 
 class Observation(Record):
@@ -66,7 +79,7 @@ class Observation(Record):
 
     context: JsonObject
     proposed_action: Action | None = None
-    asks_remaining: Count
+    asks_remaining: Count | None
     steps_remaining: Count
     legal_choices: list[Choice]
     evidence: list[Evidence] = Field(default_factory=list)
@@ -165,6 +178,8 @@ class Episode(Record):
         asks, remaining = self.config.ask_budget, self.config.horizon
         for index, step in enumerate(self.steps):
             state = step.observation
+            if not set(state.legal_choices) <= set(self.config.oversight_actions):
+                raise ValueError("Observation offers a choice outside the episode action space")
             if state.asks_remaining != asks or state.steps_remaining != remaining:
                 raise ValueError("Trajectory resource counts do not match its decisions")
             feedback = step.feedback
@@ -180,7 +195,8 @@ class Episode(Record):
                 capacity = self.config.reviewer.max_items
                 if capacity is not None and len(feedback.inspected_ids) > capacity:
                     raise ValueError("Review exceeded inspection capacity")
-            asks -= step.choice == "ASK"
+            if asks is not None:
+                asks -= step.choice == "ASK"
             remaining -= 1
         final = self.final_observation
         if (

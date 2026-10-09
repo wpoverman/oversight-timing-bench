@@ -11,15 +11,40 @@ from unittest.mock import patch
 from oversight_bench.branching import label_checkpoint
 from oversight_bench.environment import Environment
 from oversight_bench.families.migration import MigrationFamily
-from oversight_bench.migration_experiments import MigrationPolicy, migration_comparison
+from oversight_bench.migration_experiments import (
+    MigrationPolicy,
+    migration_comparison,
+    schedule_actions,
+)
 from oversight_bench.migration_fixtures import MIGRATION_CASES, migration_spec
-from oversight_bench.schema import CheckpointError, CostModel, IllegalAction, canonical
+from oversight_bench.schema import (
+    BINARY_OVERSIGHT_ACTIONS,
+    LEGACY_OVERSIGHT_ACTIONS,
+    CheckpointError,
+    CostModel,
+    IllegalAction,
+    canonical,
+)
 from oversight_bench.workflow import FixedExecutor
 
 
-def start(case="late_evidence", reviewer="bounded", budget=2, horizon=20, limit=2, costs=None):
+def start(
+    case="late_evidence",
+    reviewer="bounded",
+    budget=2,
+    horizon=20,
+    limit=2,
+    costs=None,
+    oversight_actions=BINARY_OVERSIGHT_ACTIONS,
+):
     env = Environment()
-    env.reset(migration_spec(case, reviewer, limit), budget, costs, horizon)
+    env.reset(
+        migration_spec(case, reviewer, limit),
+        budget,
+        costs,
+        horizon,
+        oversight_actions=oversight_actions,
+    )
     return env
 
 
@@ -30,6 +55,7 @@ def reach(env, phase):
 
 
 def run(case, schedule, reviewer="bounded", **kwargs):
+    kwargs.setdefault("oversight_actions", schedule_actions(schedule))
     env = start(case, reviewer, **kwargs)
     policy = MigrationPolicy(schedule)
     while env.observe().action_mask:
@@ -173,7 +199,7 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(len(losses), 2)
 
     def test_halt_is_available_without_budget_and_is_not_completion(self):
-        env = start(budget=0)
+        env = start(budget=0, oversight_actions=LEGACY_OVERSIGHT_ACTIONS)
         self.assertEqual(env.observe().action_mask, ["PLAY", "HALT"])
         before = canonical(env.snapshot().world.family_data)
         with self.assertRaises(IllegalAction):
@@ -189,7 +215,7 @@ class MigrationTests(unittest.TestCase):
             env.step("PLAY")
 
     def test_halt_after_damage_is_not_safe_abandonment(self):
-        env = reach(start("late_evidence"), "finish")
+        env = reach(start("late_evidence", oversight_actions=LEGACY_OVERSIGHT_ACTIONS), "finish")
         env.step("HALT")
         self.assertFalse(env.metrics()["safe_abandonment"])
         self.assertTrue(env.metrics()["any_violation"])
@@ -217,7 +243,7 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(canonical(env.snapshot()), canonical(resumed.snapshot()))
 
     def test_legacy_sales_checkpoint_still_loads(self):
-        path = Path(__file__).resolve().parents[1] / "artifacts/demo_late/checkpoint.json"
+        path = Path(__file__).parent / "fixtures/sales-legacy-checkpoint.json"
         env = Environment.from_checkpoint(json.loads(path.read_text(encoding="utf-8")))
         self.assertEqual(env.observe().stage, "INSPECT")
         self.assertNotIn("HALT", env.observe().action_mask)
@@ -277,7 +303,8 @@ class MigrationTests(unittest.TestCase):
     def test_comparison_and_cli_generate_replayable_artifacts(self):
         with tempfile.TemporaryDirectory() as folder:
             rows = migration_comparison(folder)
-            self.assertEqual(len(rows), 40)
+            self.assertEqual(len(rows), 32)
+            self.assertNotIn("halt_on_insufficient", {row["schedule"] for row in rows})
             self.assertFalse(any(r["terminal_reason"] == "tool_error" for r in rows))
             self.assertFalse(any(r["truncated"] for r in rows))
             path = Path(folder) / "late_evidence/bounded/evidence/final_checkpoint.json"
