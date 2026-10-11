@@ -69,6 +69,8 @@ three regimes yield 120 recorded/replayed trajectories per horizon; the 30- and
 do not make these 240 independent tasks. The two horizon conditions are reported
 separately. No Tinker or OpenAI calls are needed.
 
+The [private HF evidence bundle](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/tree/0b39cd11501715920f2676048eda589506f8d763/runs/acting-information-2026-10-11) preserves both comparisons, source hashes, all 240 replay-verified trajectories, and per-file checksums. All five uploaded files and 1,206 archive members were download-verified; the compressed archive is about 5.25 MB. Implementation source is commit `db81ed5`.
+
 ## Run and inspect
 
 Use a new output directory for each run; existing evidence is never overwritten:
