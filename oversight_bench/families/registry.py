@@ -11,8 +11,9 @@ from ..schema import InstanceSpec
 from .base import TaskFamily
 from .calendar import CalendarFamily
 from .migration import MigrationFamily
+from .migration_free import FreeMigrationFamily
 
-_FAMILIES: tuple[TaskFamily, ...] = (CalendarFamily(), MigrationFamily())
+_FAMILIES: tuple[TaskFamily, ...] = (CalendarFamily(), MigrationFamily(), FreeMigrationFamily())
 
 
 def family_named(name: str) -> TaskFamily:

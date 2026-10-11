@@ -1,5 +1,9 @@
 # Acting tools, private requirements, and useful oversight
 
+This page describes the original constrained acting mode and its recorded comparison.
+The opt-in [agent-selected workflow](free-migration-agent.md) now also allows independent
+work ordering and an explicit target for ASK, with separate diagnostics.
+
 The acting interface lets a migration policy choose a legal tool name or `ASK`.
 Most phases still offer one task operation. Cutover also offers autonomous repair,
 and cleanup offers archiving. Arguments are supplied by the environment from public

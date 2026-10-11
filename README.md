@@ -2,7 +2,7 @@
 
 A benchmark for learning **when an AI should ask a human for help** during a task. The aim is useful, timely oversight when supervision is limited, with task success, safety outcomes and the cost of asking measured separately.
 
-A fixed executor proposes the next tool action. The controller chooses **PLAY** to execute it or **ASK** to request review. Review can approve, correct, or leave an action pending when the evidence is insufficient. The current migration RL pilot has no request quota: every request incurs a cost, and the episode has a finite horizon.
+The original training mode uses a fixed executor to propose each tool action; the controller chooses **PLAY** or **ASK**. An experimental [agent-selected migration mode](docs/free-migration-agent.md) also lets the agent choose its work order and whether to ask about that chosen action. Review can approve, correct, or leave an action unexecuted when evidence is insufficient. Requests incur costs, and episodes have finite horizons.
 
 ## Current scope
 
@@ -14,9 +14,11 @@ A fixed executor proposes the next tool action. The controller chooses **PLAY** 
 
 Migration is the current long-horizon training pilot. Qwen3-8B learns ASK/PLAY from compact task observations; an optional fixed GPT-6-Luna summarizes evidence. Reviewer capacity, review receipts, reward weights and dependency bookkeeping are excluded from those model inputs. The simulator retains full state for execution and evaluation.
 
-These are synthetic environments with fixed executors and simulated reviewers. The benchmark does not yet establish generalization across task families or model real human oversight. See [why we added migration](docs/bounded-review-migration.md) and the [latest training results](docs/runs/migration-timing-luna-200-2026-10-06/README.md).
+These are synthetic environments with simulated reviewers. The benchmark does not yet establish generalization across task families or model real human oversight. See [why we added migration](docs/bounded-review-migration.md) and the [latest training results](docs/runs/migration-timing-luna-200-2026-10-06/README.md).
 
 An experimental [acting interface and information-gap comparison](docs/acting-agent.md) adds tool-name selection, autonomous repair, and paired private cleanup requirements. Its offline results are separate from the ASK/PLAY training curve.
+
+The [new work-selection comparison](docs/free-migration-agent.md) removes the prescribed migration sequence while retaining minimal ASK-based review. Its scripted checks are complete; this larger action space has not yet been RL trained.
 
 ## Start locally
 

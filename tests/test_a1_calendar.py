@@ -181,7 +181,7 @@ class A1CalendarTests(unittest.TestCase):
         from oversight_bench.families import family_for, registered_families
 
         hazard = a1_spec("a1_hazard")
-        self.assertEqual(registered_families(), ("calendar", "migration"))
+        self.assertEqual(registered_families(), ("calendar", "migration", "migration_free"))
         self.assertEqual(family_for(hazard).name, "calendar")
         self.assertIsNone(family_for(fixture("competing")))
         self.assertEqual(list(hazard.family_private["protected_event_ids"]), [MEETING])

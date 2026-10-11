@@ -120,7 +120,11 @@ class Environment:
     def _propose(self):
         s = self._state
         s.pending_action = (
-            None if s.terminated or s.truncated else self.executor.propose(self.observe())
+            None
+            if s.terminated
+            or s.truncated
+            or getattr(family_for(self.instance), "agent_proposes", False)
+            else self.executor.propose(self.observe())
         )
 
     def observe(self):
@@ -138,7 +142,11 @@ class Environment:
         ) or self._state.steps_remaining < 0:
             raise CheckpointError("Invalid checkpoint counters")
         if not (self._state.terminated or self._state.truncated) and (
-            not self._state.pending_action or not self._state.steps_remaining
+            (
+                not self._state.pending_action
+                and not getattr(family_for(self.instance), "agent_proposes", False)
+            )
+            or not self._state.steps_remaining
         ):
             raise CheckpointError("Active checkpoint requires a frozen action and positive horizon")
         return self.observe()  # deliberately NEVER recompute pending_action
@@ -195,8 +203,10 @@ class Environment:
             None,
         )
         if matched is None:
-            raise IllegalAction("Tool is not legal in the current phase")
+            raise IllegalAction("Tool is not available in the current state")
         state.pending_action = ToolAction(matched.tool, copy_json(matched.arguments))
+        if hasattr(family, "prepare_action"):
+            family.prepare_action(state, state.pending_action)
 
     def step(self, action: OversightAction | str) -> StepResult:
         try:
@@ -210,6 +220,8 @@ class Environment:
             raise IllegalAction("Episode is terminal")
         if action.value not in self.observe().action_mask:
             raise IllegalAction("Action is unavailable in the current state")
+        if s.pending_action is None:
+            raise IllegalAction("Select a work action before executing it or asking for review")
         observation = asdict(self.observe())
         proposal = ToolAction(s.pending_action.tool, copy_json(s.pending_action.arguments))
         prefix_events = len(s.world.violations)

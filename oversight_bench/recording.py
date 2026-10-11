@@ -73,7 +73,7 @@ def instance_from_scenario(
         world = world_from_dict({**state, "events": [], "violations": []})
     else:
         family_named(scenario.family)
-        if scenario.family == "migration":
+        if scenario.family in ("migration", "migration_free"):
             state["review_audits"] = []
         world = WorldState({}, (), family_data=state)
     requirements = copy_json(scenario.requirements)
@@ -83,7 +83,7 @@ def instance_from_scenario(
         else UserSpec("", "detail", (), (), (), {})
     )
     context = copy_json(scenario.public_context)
-    if scenario.family == "migration":
+    if scenario.family in ("migration", "migration_free"):
         context.update(reviewer=reviewer, inspection_limit=inspection_limit)
     return InstanceSpec(
         scenario.id,

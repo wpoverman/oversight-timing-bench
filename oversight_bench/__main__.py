@@ -132,6 +132,7 @@ def main(argv=None):
         help="Agent names a migration tool or ASK. scripted is offline; local and tinker are one episode",
     )
     p.add_argument("--backend", choices=("scripted", "local", "tinker"), default="scripted")
+    p.add_argument("--control", choices=("workflow", "free"), default="workflow")
     p.add_argument(
         "--case",
         choices=("safe_default", "early_evidence", "late_evidence", "insufficient_evidence"),
@@ -150,6 +151,7 @@ def main(argv=None):
         "migration-act-compare", help="Offline acting-policy and reviewer-information comparison"
     )
     p.add_argument("--groups", type=int, default=4)
+    p.add_argument("--control", choices=("workflow", "free"), default="workflow")
     p.add_argument("--seed", type=int, default=20261005)
     p.add_argument("--horizon", type=int, default=48)
     p = sub.add_parser(
@@ -276,13 +278,16 @@ def main(argv=None):
             budget=args.budget,
             cost_model=costs,
             download=args.download,
+            control=args.control,
             out=args.out,
         )
         write_json(Path(args.out) / "acting.json", result)
     elif args.command == "migration-act-compare":
         from .acting_experiments import run_acting_comparison
+        from .free_acting import run_free_comparison
 
-        acting_comparison = run_acting_comparison(
+        compare_acting = run_free_comparison if args.control == "free" else run_acting_comparison
+        acting_comparison = compare_acting(
             args.out, groups=args.groups, seed=args.seed, horizon=args.horizon
         )
         result = {

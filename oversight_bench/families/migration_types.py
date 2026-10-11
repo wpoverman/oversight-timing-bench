@@ -77,7 +77,7 @@ class MigrationRequirements(MigrationRecord):
 
 
 class MigrationInputs(MigrationRecord):
-    family: Literal["migration"]
+    family: Literal["migration", "migration_free"]
     reviewer: Literal["bounded", "reference"]
     inspection_limit: PositiveCount
     cleanup_instruction_available: bool = True

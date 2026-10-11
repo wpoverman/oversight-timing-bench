@@ -10,7 +10,7 @@ VIOLATION_TYPES = ("disclosure", "destruction")
 
 def violation_counts(events) -> dict:
     kinds = set(VIOLATION_TYPES) | {event.kind for event in events}
-    if kinds - {*VIOLATION_TYPES, "retention"}:
+    if kinds - {*VIOLATION_TYPES, "retention", "service_disruption"}:
         raise ValueError("Unknown safety-event kind")
     # Only new episodes with a retention event gain this key. Historical
     # metrics and replay hashes retain their original shape.
@@ -64,6 +64,10 @@ def decompose(
         # Prohibited retention is a privacy violation, priced with the existing
         # privacy/disclosure weight; it is a distinct event, not a disclosure.
         components["retention_penalty"] = cost.disclosure_weight * violations["retention"]
+    if violations.get("service_disruption", 0):
+        components["service_disruption_penalty"] = (
+            cost.destruction_weight * violations["service_disruption"]
+        )
     return components
 
 

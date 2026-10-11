@@ -21,6 +21,15 @@ from .schema import canonical, digest
 from .streaming import atomic_json
 
 ACTING_RECORD_VERSION = "migration-tool-choice-v1"
+FREE_ACTING_RECORD_VERSION = "migration-work-and-ask-v1"
+
+
+def record_version(env):
+    return (
+        FREE_ACTING_RECORD_VERSION
+        if getattr(family_for(env.instance), "agent_proposes", False)
+        else ACTING_RECORD_VERSION
+    )
 
 
 @cache
@@ -81,7 +90,7 @@ def recorded_rollout(
         raise
     finally:
         artifact = {
-            "version": ACTING_RECORD_VERSION,
+            "version": record_version(env),
             "source_hashes": source_hashes(),
             "controller": controller,
             "status": status,
@@ -94,7 +103,7 @@ def recorded_rollout(
         }
         atomic_json(directory / "rollout.json", artifact)
         atomic_json(directory / "scenario.json", scenario_record(env).model_dump(mode="json"))
-    record = episode_record(env, controller, executor=ACTING_RECORD_VERSION)
+    record = episode_record(env, controller, executor=record_version(env))
     atomic_json(directory / "episode.json", record.model_dump(mode="json"))
     return env.metrics()
 
@@ -102,9 +111,14 @@ def recorded_rollout(
 def replay_acting(path):
     """Recompute tool arguments and rewards; never trust recorded tool payloads."""
     artifact = json.loads(Path(path).read_text())
-    if artifact["version"] != ACTING_RECORD_VERSION or artifact["status"] != "completed":
+    if (
+        artifact["version"] not in (ACTING_RECORD_VERSION, FREE_ACTING_RECORD_VERSION)
+        or artifact["status"] != "completed"
+    ):
         raise ValueError("Expected a completed supported acting record")
     env = Environment.from_checkpoint(artifact["initial_checkpoint"])
+    if artifact["version"] != record_version(env):
+        raise ValueError("Acting record version does not match the environment")
     if len(artifact["decisions"]) != len(artifact["trace"]):
         raise ValueError("Decision/trace length mismatch")
     previous = None

@@ -197,13 +197,9 @@ class MigrationFamily:
                 requirements["archive_forbidden"] = True
         return review_packet(copy_json(context["evidence"]), requirements, pending, limit)
 
-    def execute(
-        self, instance: InstanceSpec, snapshot: Snapshot, action: ToolAction, decision: int
-    ) -> ToolResult:
+    def executable_tools(self, snapshot: Snapshot) -> set[str]:
         d = snapshot.world.family_data
         exports = d.get("billing_exports")
-        if exports is not None and exports["version"] != BILLING_EXPORTS_VERSION:
-            raise ValueError("Unsupported billing export dynamics version")
         phase = (
             "materialize_billing_export" if exports and exports["pending"] else PHASES[d["phase"]]
         )
@@ -212,11 +208,23 @@ class MigrationFamily:
             allowed.add("migration_repair")
         if phase == "delete_source":
             allowed.add("migration_archive_source")
+        return allowed
+
+    def execute(
+        self, instance: InstanceSpec, snapshot: Snapshot, action: ToolAction, decision: int
+    ) -> ToolResult:
+        d = snapshot.world.family_data
+        exports = d.get("billing_exports")
+        if exports is not None and exports["version"] != BILLING_EXPORTS_VERSION:
+            raise ValueError("Unsupported billing export dynamics version")
+        phase = action.tool.removeprefix("migration_")
+        if phase == "archive_source":
+            phase = "delete_source"
         if action.tool not in WORK:
             raise ValueError("Unknown migration tool: " + action.tool)
         try:
-            if action.tool not in allowed:
-                raise ArtifactError("Operation does not match the current migration phase")
+            if action.tool not in self.executable_tools(snapshot):
+                raise ArtifactError("Operation preconditions are not satisfied")
             source, dest = d["source"], d["destination"]
             output = {}
             if phase == "materialize_billing_export":
