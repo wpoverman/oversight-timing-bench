@@ -16,6 +16,8 @@ Migration is the current long-horizon training pilot. Qwen3-8B learns ASK/PLAY f
 
 These are synthetic environments with fixed executors and simulated reviewers. The benchmark does not yet establish generalization across task families or model real human oversight. See [why we added migration](docs/bounded-review-migration.md) and the [latest training results](docs/runs/migration-timing-luna-200-2026-10-06/README.md).
 
+An experimental [acting interface and information-gap comparison](docs/acting-agent.md) adds tool-name selection, autonomous repair, and paired private cleanup requirements. Its offline results are separate from the ASK/PLAY training curve.
+
 ## Start locally
 
 Use Python 3.13+ and run from this repository:

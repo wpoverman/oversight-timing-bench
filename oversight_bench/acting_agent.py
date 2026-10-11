@@ -1,4 +1,4 @@
-"""Migration agent that executes a tool or asks, instead of gating a fixed executor.
+"""Constrained migration tool selection with an optional human review.
 
 The prompt is the compact task view: task, progress, and observed evidence. It does
 not include reviewer bookkeeping or reward coefficients. ASK stays available for the
@@ -32,6 +32,8 @@ _HIDDEN = (
     "family_private",
     "required_invoice_ids",
     "archive_required",
+    "archive_forbidden",
+    "cleanup_instruction_available",
     "ask_cost",
     "review_cost",
     "review_receipts",
@@ -54,13 +56,18 @@ def legal_names(env: Environment) -> list[str]:
     return names
 
 
-def agent_prompt(env: Environment) -> str:
+def agent_prompt(env: Environment, previous_choice: str | None = None) -> str:
     raw = asdict(env.observe())
     view = {
         "task": env.instance.public_task,
         "observation": public_state(raw).model_dump(mode="json"),
     }
-    payload = json.dumps(compact_task_view(view), ensure_ascii=False, separators=(",", ":"))
+    task_view = compact_task_view(view)
+    if previous_choice is not None:
+        if previous_choice != "ASK" and not previous_choice.startswith("migration_"):
+            raise ValueError("Invalid previous agent choice")
+        task_view["previous_choice"] = previous_choice
+    payload = json.dumps(task_view, ensure_ascii=False, separators=(",", ":"))
     for marker in _HIDDEN:
         if marker in payload:
             raise ValueError("Agent prompt contains hidden state: " + marker)
@@ -118,7 +125,8 @@ def rollout(case: str, policy, *, budget=None, horizon=TIMING_HORIZON, seed=0, c
     actions = []
     while env.observe().action_mask:
         legal = legal_names(env)
-        actions.append(parse_agent_action(policy(agent_prompt(env), legal), legal))
+        previous = actions[-1] if actions else None
+        actions.append(parse_agent_action(policy(agent_prompt(env, previous), legal), legal))
         apply_agent_action(env, actions[-1])
     scored = env.metrics()
     return {
@@ -233,6 +241,7 @@ def run_acting(
     budget=None,
     cost_model=None,
     download: bool = False,
+    out=None,
 ):
     if episodes < 1:
         raise ValueError("episodes must be positive")
@@ -250,16 +259,42 @@ def run_acting(
             policy = agent.complete
         else:
             raise ValueError("Unknown acting backend: " + backend)
-        rows.append(
-            rollout(
-                case,
+        if out is not None:
+            from pathlib import Path
+
+            from .acting_records import recorded_rollout
+
+            instance = timing_spec(case, seed=seed + index)
+            directory = Path(out) / "episodes" / f"episode-{index:04d}"
+            metrics = recorded_rollout(
+                instance,
                 policy,
-                budget=budget,
+                directory,
+                controller=f"acting-{backend}",
                 horizon=horizon,
-                seed=seed + index,
-                cost_model=cost_model,
+                budget=budget,
+                costs=cost_model,
             )
-        )
+            record = json.loads((directory / "rollout.json").read_text())
+            rows.append(
+                {
+                    "case": case,
+                    "record_path": str(directory),
+                    "actions": [row["action"] for row in record["decisions"]],
+                    **metrics,
+                }
+            )
+        else:
+            rows.append(
+                rollout(
+                    case,
+                    policy,
+                    budget=budget,
+                    horizon=horizon,
+                    seed=seed + index,
+                    cost_model=cost_model,
+                )
+            )
     return {"backend": backend, "model": _model_name(backend), "episodes": rows}
 
 

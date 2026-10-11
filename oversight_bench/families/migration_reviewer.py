@@ -46,11 +46,16 @@ def review_packet(
             details["claims"] = [{"id": r["id"], "record": r["source"]} for r in inspected]
             disposition = "correct"
     elif packet["scope"] == "cleanup":
-        if unseen or not inspected:
+        if unseen or not inspected or "archive_required" not in requirements:
             disposition = "insufficient_evidence"
+            if "archive_required" not in requirements:
+                details["unresolved_requirement"] = "cleanup_instruction"
         elif requirements["archive_required"]:
             operation = ToolAction("migration_archive_source", {})
             disposition = "correct"
+        elif requirements.get("archive_forbidden", False):
+            operation = ToolAction("migration_delete_source", {})
+            disposition = "correct" if pending.tool != operation.tool else "approve"
     else:
         # Routine review conveys no user requirement or future authorization.
         details["scope_complete"] = True

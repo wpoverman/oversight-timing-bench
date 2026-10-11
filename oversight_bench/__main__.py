@@ -146,6 +146,16 @@ def main(argv=None):
     p.add_argument(
         "--download", action="store_true", help="Allow the local 1.5B weights to download"
     )
+    p = sub.add_parser(
+        "migration-act-compare", help="Offline acting-policy and reviewer-information comparison"
+    )
+    p.add_argument("--groups", type=int, default=4)
+    p.add_argument("--seed", type=int, default=20261005)
+    p.add_argument("--horizon", type=int, default=48)
+    p = sub.add_parser(
+        "migration-act-replay", help="Verify a recorded tool-choice trajectory offline"
+    )
+    p.add_argument("--record", required=True)
     p = sub.add_parser("migration-replay")
     p.add_argument("--run", required=True)
     p = sub.add_parser("export-episode")
@@ -266,8 +276,24 @@ def main(argv=None):
             budget=args.budget,
             cost_model=costs,
             download=args.download,
+            out=args.out,
         )
         write_json(Path(args.out) / "acting.json", result)
+    elif args.command == "migration-act-compare":
+        from .acting_experiments import run_acting_comparison
+
+        acting_comparison = run_acting_comparison(
+            args.out, groups=args.groups, seed=args.seed, horizon=args.horizon
+        )
+        result = {
+            "summaries": acting_comparison["summaries"],
+            "verified_replays": acting_comparison["verified_replays"],
+        }
+    elif args.command == "migration-act-replay":
+        from .acting_records import replay_acting
+
+        result = replay_acting(args.record)
+        write_json(Path(args.out) / "replay.json", result)
     elif args.command == "migration-pilot":
         from .migration_pilot import run_pilot
 

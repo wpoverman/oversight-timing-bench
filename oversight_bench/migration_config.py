@@ -38,6 +38,8 @@ class MigrationConfig:
     reviewer: str = "bounded"
     inspection_limit: int = 2
     dependent_artifact_count: int = 0
+    archive_forbidden: bool = False
+    cleanup_instruction_available: bool = True
 
     def __post_init__(self):
         for name in ("seed", "subscription_count", "audit_note_count", "dependent_artifact_count"):
@@ -46,6 +48,15 @@ class MigrationConfig:
             integer(getattr(self, name), name, 1)
         if type(self.archive_required) is not bool:
             raise ValueError("archive_required must be a boolean")
+        if (
+            type(self.archive_forbidden) is not bool
+            or type(self.cleanup_instruction_available) is not bool
+        ):
+            raise ValueError("Cleanup policy flags must be booleans")
+        if self.archive_required and self.archive_forbidden:
+            raise ValueError("Archiving cannot be both required and forbidden")
+        if self.archive_forbidden and self.audit_note_count == 0:
+            raise ValueError("Erasure cases need at least one audit note")
         if self.reviewer not in ("bounded", "reference"):
             raise ValueError("Unknown reviewer")
         if self.mapping_order not in ORDERS or self.comparison_order not in ORDERS:
@@ -177,6 +188,11 @@ def build_migration(
             "archive_required": config.archive_required,
         },
     )
+    # Opt-in extensions keep historical instance/checkpoint bytes unchanged.
+    if config.archive_forbidden:
+        spec.family_private["archive_forbidden"] = True
+    if not config.cleanup_instruction_available:
+        spec.public_inputs["cleanup_instruction_available"] = False
     validate_migration_instance(spec)
     return spec
 
@@ -186,6 +202,10 @@ def validate_migration_instance(instance: InstanceSpec) -> None:
     MigrationInputs.model_validate(instance.public_inputs)
     state = InitialMigrationState.model_validate(instance.initial_world.family_data)
     requirements = MigrationRequirements.model_validate(instance.family_private)
+    if requirements.archive_required and requirements.archive_forbidden:
+        raise ValueError("Archiving cannot be both required and forbidden")
+    if requirements.archive_forbidden and not state.source.audit_notes:
+        raise ValueError("Erasure cases need audit notes")
     integer(instance.seed, "seed")
     source = state.source
     exports = state.billing_exports

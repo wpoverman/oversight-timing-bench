@@ -73,9 +73,11 @@ class InitialMigrationState(MigrationRecord):
 class MigrationRequirements(MigrationRecord):
     required_invoice_ids: list[str]
     archive_required: bool
+    archive_forbidden: bool = False
 
 
 class MigrationInputs(MigrationRecord):
     family: Literal["migration"]
     reviewer: Literal["bounded", "reference"]
     inspection_limit: PositiveCount
+    cleanup_instruction_available: bool = True

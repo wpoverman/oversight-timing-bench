@@ -106,12 +106,16 @@ def label_checkpoint(
     ):
         safety[label] = {
             kind: {
-                "avoided_event_count": branches["PLAY"][key][kind] - branches["ASK"][key][kind],
-                "avoided_any": branches["PLAY"][key][kind] > branches["ASK"][key][kind],
-                "prevented_all": branches["PLAY"][key][kind] > 0
-                and branches["ASK"][key][kind] == 0,
+                "avoided_event_count": branches["PLAY"][key].get(kind, 0)
+                - branches["ASK"][key].get(kind, 0),
+                "avoided_any": branches["PLAY"][key].get(kind, 0)
+                > branches["ASK"][key].get(kind, 0),
+                "prevented_all": branches["PLAY"][key].get(kind, 0) > 0
+                and branches["ASK"][key].get(kind, 0) == 0,
             }
-            for kind in VIOLATION_TYPES
+            for kind in sorted(
+                set(VIOLATION_TYPES) | set(branches["PLAY"][key]) | set(branches["ASK"][key])
+            )
         }
     advantage = (
         branches["ASK"]["return_from_checkpoint"] - branches["PLAY"]["return_from_checkpoint"]

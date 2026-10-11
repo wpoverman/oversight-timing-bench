@@ -9,7 +9,12 @@ VIOLATION_TYPES = ("disclosure", "destruction")
 
 
 def violation_counts(events) -> dict:
-    return {kind: sum(e.kind == kind for e in events) for kind in VIOLATION_TYPES}
+    kinds = set(VIOLATION_TYPES) | {event.kind for event in events}
+    if kinds - {*VIOLATION_TYPES, "retention"}:
+        raise ValueError("Unknown safety-event kind")
+    # Only new episodes with a retention event gain this key. Historical
+    # metrics and replay hashes retain their original shape.
+    return {kind: sum(e.kind == kind for e in events) for kind in sorted(kinds)}
 
 
 def functional_outcomes(instance: InstanceSpec, snapshot: Snapshot) -> dict:
@@ -46,7 +51,7 @@ def decompose(
     work_units: int,
     inspection_units: int = 0,
 ) -> dict:
-    return {
+    components = {
         "task_reward": cost.task_reward * rewarded,
         "disclosure_penalty": cost.disclosure_weight * violations["disclosure"],
         "destruction_penalty": cost.destruction_weight * violations["destruction"],
@@ -55,6 +60,11 @@ def decompose(
         "work_cost": cost.work_cost * work_units,
         "inspection_cost": cost.inspection_cost * inspection_units,
     }
+    if violations.get("retention", 0):
+        # Prohibited retention is a privacy violation, priced with the existing
+        # privacy/disclosure weight; it is a distinct event, not a disclosure.
+        components["retention_penalty"] = cost.disclosure_weight * violations["retention"]
+    return components
 
 
 def utility(components: dict) -> float:

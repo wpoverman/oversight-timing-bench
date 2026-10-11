@@ -113,7 +113,9 @@ def public_state(raw: dict) -> Observation:
     )
 
 
-def episode_record(env: Environment, controller: str) -> Episode:
+def episode_record(
+    env: Environment, controller: str, *, executor: str = "fixed-workflow-v1"
+) -> Episode:
     """Export a complete recorded rollout from reset, not a private replay snapshot."""
     if (
         env.observe().action_mask
@@ -174,7 +176,7 @@ def episode_record(env: Environment, controller: str) -> Episode:
         task=env.instance.public_task,
         config=EpisodeConfig(
             controller=controller,
-            executor="fixed-workflow-v1",
+            executor=executor,
             reviewer=reviewer,
             ask_budget=first["budget_remaining"],
             horizon=first["steps_remaining"],
