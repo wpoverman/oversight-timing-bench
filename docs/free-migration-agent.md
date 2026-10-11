@@ -85,6 +85,13 @@ Five policies across two reviewer conditions produce 80 recorded, exactly replay
 trajectories. These are eight synthetic cases reused across controls, not 80
 independent tasks. No model inference or RL training is involved.
 
+The [private HF evidence bundle](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/tree/89d4570991989f0a2346a32adb849d6296b7e1a6/runs/free-actions-2026-10-11)
+contains these 80 trajectories, exact prompts, tool choices, checkpoints, typed
+episodes and source hashes. All five uploaded files and 403 archive members were
+download-verified; the compressed archive is 1.48 MB. Implementation source is
+commit `459e45e`. Validation passed 189 unit tests, Ruff, and the configured Mypy
+checks; 120 saved trajectories from the previous acting mode also replayed exactly.
+
 ## Use the new mode
 
 ```bash
