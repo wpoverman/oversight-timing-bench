@@ -11,6 +11,10 @@ utility improved, but the model never asked and completed none of the held-out t
 
 ## Demonstrations followed by RL
 
+The [completed warm-up + RL run](runs/free-bootstrap-2026-10-11/README.md) reached
+0/16 → 15/16 → 16/16 safe completions across the three evaluation stages. The final
+policy asked in all eight private-instruction cases and one public-instruction case.
+
 The next diagnostic uses `python -m oversight_bench.free_bootstrap`. It starts a
 fresh Qwen3-8B rank-32 adapter, evaluates it, trains on 16 successful scripted
 demonstrations for three epochs, evaluates again, runs 32 RL episodes, and then
@@ -57,7 +61,7 @@ Report base → SFT and SFT → RL changes separately. The demonstration teacher
 script, and the reviewer is simulated; this is a bootstrap diagnostic within one
 task family, not evidence of transfer or learning from real people.
 
-## Pilot protocol
+## RL-only pilot protocol
 
 The default run creates a fresh rank-32 LoRA adapter, collects 24 training episodes
 in batches of four, and performs six optimizer updates. Eight fixed evaluation
@@ -95,7 +99,7 @@ checked on October 11, 2026. This is a client-side estimate, not a provider bill
 limit; checkpoint storage and provider-side retries are excluded. Sessions close
 on success or error. No OpenAI credential is needed.
 
-## Run
+## Run the RL-only pilot
 
 ```bash
 uv run python -m oversight_bench migration-free-pilot --dry-run \

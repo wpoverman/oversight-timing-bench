@@ -1,6 +1,8 @@
 # Results and run artifacts
 
-The latest experiment is the [first agent-selected work/ASK RL pilot](free-rl-2026-10-11/README.md): 24 training episodes on Tinker improved utility but produced no consultation and no successful completions. It uses the new work-selection environment, so its scores are not directly comparable to the older binary controller.
+The latest experiment is [demonstrations followed by work/ASK RL](free-bootstrap-2026-10-11/README.md): the same 16 held-out cases improved from 0 safe completions before training, to 15 after demonstrations, to 16 after 32 RL episodes. The final model consulted in all eight private-instruction cases and one public case. Most of the gain came from demonstrations; RL corrected the remaining unsafe guess and introduced one unnecessary ask.
+
+The preceding [RL-only work/ASK pilot](free-rl-2026-10-11/README.md) improved utility after 24 training episodes but produced no consultation or successful completions. The newer run changes both the input and case mixture, so these separate runs are not a matched SFT ablation. Both use the work-selection environment and are not directly comparable to the older binary controller.
 
 The [200-episode report and learning curve](migration-timing-luna-200-2026-10-06/README.md) covers the compact-input, cost-only ASK/PLAY controller with a fixed workflow. Safe completion remains 6/8 on that evaluation set; the best measured utility was at 120 episodes, with no further improvement by 200.
 
