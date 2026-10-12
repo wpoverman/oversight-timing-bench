@@ -6,16 +6,13 @@ not the original fixed-workflow ASK/PLAY pilot. Tool arguments remain supplied
 from available task evidence. There is one trainable policy and a fixed simulated
 reviewer; no real-human training or cross-family transfer is established here.
 
-The [first 24-episode result](runs/free-rl-2026-10-11/README.md) is now available:
-utility improved, but the model never asked and completed none of the held-out tasks.
+Exploratory results live in the [private HF archive](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs).
+Keep new experiments local until they are selected for sharing; see the
+[artifact guide](runs/README.md).
 
 ## Demonstrations followed by RL
 
-The [completed warm-up + RL run](runs/free-bootstrap-2026-10-11/README.md) reached
-0/16 → 15/16 → 16/16 safe completions across the three evaluation stages. The final
-policy asked in all eight private-instruction cases and one public-instruction case.
-
-The next diagnostic uses `python -m oversight_bench.free_bootstrap`. It starts a
+The warm-up runner is `python -m oversight_bench.free_bootstrap`. By default it starts a
 fresh Qwen3-8B rank-32 adapter, evaluates it, trains on 16 successful scripted
 demonstrations for three epochs, evaluates again, runs 32 RL episodes, and then
 evaluates a third time. All three evaluations use the same 16 held-out cases.
@@ -61,13 +58,11 @@ Report base → SFT and SFT → RL changes separately. The demonstration teacher
 script, and the reviewer is simulated; this is a bootstrap diagnostic within one
 task family, not evidence of transfer or learning from real people.
 
-To reduce the warm-up, select four or eight episodes from the original
-demonstration pool. The fixed subset covers all four scenario types and balances
-public/private instructions and retention/erasure requirements. Four episodes
-contain 91 decisions; one epoch produces two SFT updates, compared with 18 updates
-for the original 16-episode, three-epoch warm-up. RL and evaluation manifests,
-model seed, prompts, rewards and learning rates stay the same. The four-example
-subset cannot include every instruction variant within each scenario type.
+To reduce the warm-up, select four or eight episodes from the demonstration pool
+with `--demo-episodes`, and set the number of passes with `--sft-epochs`. Subsets
+balance public/private instructions and retention/erasure requirements; four
+episodes cannot cover every instruction variant within each scenario type. RL
+and evaluation manifests stay the same.
 
 ```bash
 uv run python -m oversight_bench.free_bootstrap --demo-episodes 4 --sft-epochs 1 \
@@ -79,12 +74,6 @@ and the number of passes change. It does not isolate their individual effects.
 Report the post-SFT competence and the subsequent RL gain even if the smaller
 warm-up performs worse. Reusing the fixed evaluation set makes this a matched
 development comparison, not a new generalization test.
-
-The [four-demonstration, one-epoch comparison](runs/free-bootstrap-four-2026-10-11/README.md)
-finished at 2/16 safe completions after SFT and 3/16 after RL, with no ASK usage.
-It also exposed positive training advantages on invalid replies. Treat this as
-an unsuccessful exploratory setting; improve invalid-action handling and check
-basic work competence before interpreting further reductions as oversight learning.
 
 ## RL-only pilot protocol
 
@@ -109,6 +98,9 @@ of the currently available choices. Invalid replies end that rollout with a
 separately recorded one-unit protocol penalty. They execute no fallback action
 and remain in the training data. Environment utility and learning return are
 reported separately so invalid responses cannot look like successful migrations.
+The one-unit penalty can still give invalid replies positive training advantages
+when prior returns are lower. Inspect invalid-reply rates and advantages before
+interpreting a utility increase as task or oversight learning.
 
 The loss is Tinker's [importance-sampling policy-gradient objective](https://tinker-docs.thinkingmachines.ai/tinker/losses/importance-sampling/).
 Each generated token receives `(return_to_go - baseline) / 10`; prompt tokens

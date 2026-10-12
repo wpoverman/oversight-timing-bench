@@ -1,14 +1,11 @@
 # Results and run artifacts
 
-The latest experiment [reduced the warm-up to four demonstrations shown once](free-bootstrap-four-2026-10-11/README.md). Safe completion reached 2/16 after SFT and 3/16 after 32 RL episodes, with no consultation. This weaker starting point also exposed positive training advantages on invalid replies, so the utility gain should not be read as successful oversight learning.
-
-The preceding [16-demonstration, three-epoch warm-up followed by work/ASK RL](free-bootstrap-2026-10-11/README.md) improved the same evaluation cases from 0 safe completions before training, to 15 after demonstrations, to 16 after 32 RL episodes. The final model consulted in all eight private-instruction cases and one public case. Most of the gain came from demonstrations; RL corrected the remaining unsafe guess and introduced one unnecessary ask.
-
-The preceding [RL-only work/ASK pilot](free-rl-2026-10-11/README.md) improved utility after 24 training episodes but produced no consultation or successful completions. The newer run changes both the input and case mixture, so these separate runs are not a matched SFT ablation. Both use the work-selection environment and are not directly comparable to the older binary controller.
-
-The [200-episode report and learning curve](migration-timing-luna-200-2026-10-06/README.md) covers the compact-input, cost-only ASK/PLAY controller with a fixed workflow. Safe completion remains 6/8 on that evaluation set; the best measured utility was at 120 episodes, with no further improvement by 200.
-
-Full traces, summary caches, detailed metrics and [earlier experiments](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/tree/c5a9174faa548004452a39f44697b382735b9cc6/runs) live in the **private HF archive**. Git keeps the current report and the code needed to run and test the benchmark. Older report pages and migration records are preserved in a [documentation snapshot](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/tree/c5a9174faa548004452a39f44697b382735b9cc6/history/repository-reports-6edf044) and Git history.
+Exploratory run reports, traces, summary caches and detailed metrics live in the
+**[private HF archive](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs)**.
+Git keeps reusable benchmark code, focused documentation and selected reports.
+The retained [200-episode report and learning curve](migration-timing-luna-200-2026-10-06/README.md)
+covers the earlier fixed-workflow ASK/PLAY controller. Work-selection experiments
+are archived on HF; they are not directly comparable to that controller.
 
 ## Download and verify
 
@@ -45,7 +42,13 @@ This migration stores **Tinker checkpoint references**, not exported model weigh
 
 ## Future runs
 
-Write raw outputs outside tracked source files, preferably under `artifacts/training-runs/<run-id>/`. Retain settings, source commit/hashes, scenario manifests, summary provenance, and the original run status. Finish and audit the local bundle before publishing it. Upload to a **new** `runs/<unique-run-id>/` folder, preserve failed attempts as separate records, and avoid overwriting an earlier run.
+Keep exploratory code changes and results local until explicitly selected for
+sharing. Running an experiment does not imply committing or pushing it. Write
+outputs under `artifacts/training-runs/<run-id>/`, which is ignored by Git. Retain
+settings, source commit/hashes, scenario manifests, summary provenance, and the
+original run status. Finish and audit the local bundle before archiving it on HF.
+Upload to a **new** `runs/<unique-run-id>/` folder, preserve failed attempts as
+separate records, and avoid overwriting an earlier run.
 
 ```bash
 hf upload oversight-timing/oversight-timing-runs \
@@ -53,4 +56,8 @@ hf upload oversight-timing/oversight-timing-runs \
   --repo-type dataset
 ```
 
-Check the destination is still private, scan the bundle for credentials, and verify a download at the resulting commit before adding a GitHub pointer. Keep the current report, small plots, checksums and `artifact-location.json` in `docs/runs/`; move superseded reports to HF and update references. Live automatic uploads are not implemented by this migration; interrupted uploads leave the local run intact and can be retried.
+Check the destination is still private, scan the bundle for credentials, and verify
+a download at the resulting commit. Keep exploratory reports and artifact pointers
+with their HF bundle; add a report to Git only when it is explicitly selected for
+sharing. Live automatic uploads are not implemented; interrupted uploads leave the
+local run intact and can be retried.

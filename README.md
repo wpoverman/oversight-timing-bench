@@ -14,7 +14,7 @@ The original training mode uses a fixed executor to propose each tool action; th
 
 Migration is the current long-horizon training pilot. Qwen3-8B learns ASK/PLAY from compact task observations; an optional fixed GPT-6-Luna summarizes evidence. Reviewer capacity, review receipts, reward weights and dependency bookkeeping are excluded from those model inputs. The simulator retains full state for execution and evaluation.
 
-These are synthetic environments with simulated reviewers. The benchmark does not yet establish generalization across task families or model real human oversight. See [why we added migration](docs/bounded-review-migration.md) and the [latest training results](docs/runs/migration-timing-luna-200-2026-10-06/README.md).
+These are synthetic environments with simulated reviewers. The benchmark does not yet establish generalization across task families or model real human oversight. See [why we added migration](docs/bounded-review-migration.md) and the [fixed-workflow training report](docs/runs/migration-timing-luna-200-2026-10-06/README.md).
 
 An experimental [acting interface and information-gap comparison](docs/acting-agent.md) adds tool-name selection, autonomous repair, and paired private cleanup requirements. Its offline results are separate from the ASK/PLAY training curve.
 
@@ -56,6 +56,6 @@ New families should implement the shared family contract while retaining domain-
 
 ## Results and storage
 
-The [current results](docs/runs/README.md) include a learning curve and links to immutable evidence; earlier experiment reports are archived on HF. Full traces, generated datasets, summary caches and detailed results live in the **[private Hugging Face archive](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs)**. Access is needed only to retrieve those historical artifacts; normal tests and local environment runs work offline.
+The [results and artifact guide](docs/runs/README.md) links to the retained fixed-workflow report and explains how to retrieve evidence. Exploratory reports, full traces, generated datasets, summary caches and detailed results live in the **[private Hugging Face archive](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs)**. Access is needed only to retrieve those artifacts; normal tests and local environment runs work offline.
 
-Git holds source code, configurations, small test fixtures, focused documentation and artifact pointers. Generated output belongs under `artifacts/`, which is ignored. See the [artifact guide](docs/runs/README.md) for downloads, verification and future uploads.
+Git holds source code, configurations, small test fixtures, focused documentation and selected artifact pointers. Exploratory changes stay local until explicitly selected for sharing; generated output belongs under `artifacts/`, which is ignored. See the [artifact guide](docs/runs/README.md) for downloads, verification and future uploads.
