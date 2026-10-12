@@ -1,6 +1,8 @@
 # Results and run artifacts
 
-Start with the [200-episode report and learning curve](migration-timing-luna-200-2026-10-06/README.md). It covers the current compact-input, cost-only ASK/PLAY pilot. Safe completion remains 6/8 on the fixed evaluation set; the best measured utility was at 120 episodes, with no further improvement by 200.
+The latest experiment is the [first agent-selected work/ASK RL pilot](free-rl-2026-10-11/README.md): 24 training episodes on Tinker improved utility but produced no consultation and no successful completions. It uses the new work-selection environment, so its scores are not directly comparable to the older binary controller.
+
+The [200-episode report and learning curve](migration-timing-luna-200-2026-10-06/README.md) covers the compact-input, cost-only ASK/PLAY controller with a fixed workflow. Safe completion remains 6/8 on that evaluation set; the best measured utility was at 120 episodes, with no further improvement by 200.
 
 Full traces, summary caches, detailed metrics and [earlier experiments](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/tree/c5a9174faa548004452a39f44697b382735b9cc6/runs) live in the **private HF archive**. Git keeps the current report and the code needed to run and test the benchmark. Older report pages and migration records are preserved in a [documentation snapshot](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/tree/c5a9174faa548004452a39f44697b382735b9cc6/history/repository-reports-6edf044) and Git history.
 

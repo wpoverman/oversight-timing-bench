@@ -6,6 +6,9 @@ not the original fixed-workflow ASK/PLAY pilot. Tool arguments remain supplied
 from available task evidence. There is one trainable policy and a fixed simulated
 reviewer; no real-human training or cross-family transfer is established here.
 
+The [first 24-episode result](runs/free-rl-2026-10-11/README.md) is now available:
+utility improved, but the model never asked and completed none of the held-out tasks.
+
 ## Pilot protocol
 
 The default run creates a fresh rank-32 LoRA adapter, collects 24 training episodes
