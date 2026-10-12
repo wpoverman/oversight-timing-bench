@@ -35,12 +35,14 @@ class BootstrapCase(PilotCase):
 
 
 def bootstrap_suite(seed=20261012, train_episodes=32, eval_episodes=16, demo_episodes=16):
-    if any(n < 16 or n % 16 for n in (train_episodes, eval_episodes, demo_episodes)):
-        raise ValueError("Counts must be positive multiples of sixteen")
-    if train_episodes > 96 or eval_episodes > 32 or demo_episodes > 32:
+    if any(type(n) is not int or n < 16 or n % 16 for n in (train_episodes, eval_episodes)):
+        raise ValueError("RL and evaluation counts must be positive multiples of sixteen")
+    if type(demo_episodes) is not int or demo_episodes not in (4, 8, 16, 32):
+        raise ValueError("Demonstration count must be 4, 8, 16 or 32")
+    if train_episodes > 96 or eval_episodes > 32:
         raise ValueError("Caps: 96 RL, 32 evaluation and 32 demonstration episodes")
     raw = free_suite(train_episodes // 2, eval_episodes // 2, seed)
-    raw["demo"] = free_suite(demo_episodes // 2, 8, seed + 2_000_000)["train"]
+    raw["demo"] = free_suite(max(8, demo_episodes // 2), 8, seed + 2_000_000)["train"]
     suite = {}
     for split, cases in raw.items():
         expanded = []
@@ -52,6 +54,31 @@ def bootstrap_suite(seed=20261012, train_episodes=32, eval_episodes=16, demo_epi
                     fields["group_id"] = fields["group_id"].replace("train-", "demo-", 1)
                 fields.update(id=fields["id"] + "-" + visibility, split=split)
                 expanded.append(BootstrapCase(**fields, instruction_visibility=visibility))
+        if split == "demo" and demo_episodes < 16:
+            # Fixed subset of the original demonstrations, selected without
+            # evaluation results. Four covers each scenario type once and all
+            # four public/private × retain/erase combinations. Eight adds the
+            # complementary combination for each scenario group.
+            combinations = [
+                ("public", False),
+                ("private", True),
+                ("public", True),
+                ("private", False),
+            ]
+            groups = sorted({case.group_id for case in expanded})
+            selected = []
+            for index, group in enumerate(groups):
+                visibility, retain = combinations[index]
+                wanted = {(visibility, retain)}
+                if demo_episodes == 8:
+                    wanted.add(("private" if visibility == "public" else "public", not retain))
+                selected.extend(
+                    case
+                    for case in expanded
+                    if case.group_id == group
+                    and (case.instruction_visibility, case.config.archive_required) in wanted
+                )
+            expanded = selected
         random.Random(seed + len(split)).shuffle(expanded)
         suite[split] = expanded
     return suite
@@ -398,5 +425,13 @@ if __name__ == "__main__":
     parser.add_argument("--out", required=True)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--max-estimated-usd", type=float, default=5.0)
+    parser.add_argument("--demo-episodes", type=int, choices=(4, 8, 16, 32), default=16)
+    parser.add_argument("--sft-epochs", type=int, choices=range(1, 6), default=3)
     args = parser.parse_args()
-    run_bootstrap(args.out, dry_run=args.dry_run, max_estimated_usd=args.max_estimated_usd)
+    run_bootstrap(
+        args.out,
+        dry_run=args.dry_run,
+        max_estimated_usd=args.max_estimated_usd,
+        demo_episodes=args.demo_episodes,
+        sft_epochs=args.sft_epochs,
+    )

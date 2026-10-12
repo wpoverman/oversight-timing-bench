@@ -61,6 +61,25 @@ Report base → SFT and SFT → RL changes separately. The demonstration teacher
 script, and the reviewer is simulated; this is a bootstrap diagnostic within one
 task family, not evidence of transfer or learning from real people.
 
+To reduce the warm-up, select four or eight episodes from the original
+demonstration pool. The fixed subset covers all four scenario types and balances
+public/private instructions and retention/erasure requirements. Four episodes
+contain 91 decisions; one epoch produces two SFT updates, compared with 18 updates
+for the original 16-episode, three-epoch warm-up. RL and evaluation manifests,
+model seed, prompts, rewards and learning rates stay the same. The four-example
+subset cannot include every instruction variant within each scenario type.
+
+```bash
+uv run python -m oversight_bench.free_bootstrap --demo-episodes 4 --sft-epochs 1 \
+  --max-estimated-usd 5 --out artifacts/bootstrap-four-demos
+```
+
+This compares total warm-up exposure: both the number of unique demonstrations
+and the number of passes change. It does not isolate their individual effects.
+Report the post-SFT competence and the subsequent RL gain even if the smaller
+warm-up performs worse. Reusing the fixed evaluation set makes this a matched
+development comparison, not a new generalization test.
+
 ## RL-only pilot protocol
 
 The default run creates a fresh rank-32 LoRA adapter, collects 24 training episodes

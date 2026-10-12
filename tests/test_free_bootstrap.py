@@ -24,6 +24,56 @@ from oversight_bench.free_bootstrap import (
 
 
 class BootstrapTests(unittest.TestCase):
+    def test_smaller_demo_sets_are_balanced_subsets_without_changing_rl_or_eval(self):
+        full = bootstrap_suite()
+        pool = {case.id: case.manifest() for case in full["demo"]}
+        for count in (4, 8):
+            reduced = bootstrap_suite(demo_episodes=count)
+            self.assertEqual(len(reduced["demo"]), count)
+            for split in ("train", "eval"):
+                self.assertEqual(
+                    [c.manifest() for c in full[split]], [c.manifest() for c in reduced[split]]
+                )
+            self.assertEqual(len({c.condition for c in reduced["demo"]}), 4)
+            for visibility in ("private", "public"):
+                for retain in (False, True):
+                    self.assertEqual(
+                        sum(
+                            c.instruction_visibility == visibility
+                            and c.config.archive_required == retain
+                            for c in reduced["demo"]
+                        ),
+                        count // 4,
+                    )
+            for case in reduced["demo"]:
+                self.assertEqual(case.manifest(), pool[case.id])
+        for count in (0, 2, 5, 12, 17, 4.0):
+            with self.assertRaises(ValueError):
+                bootstrap_suite(demo_episodes=count)
+
+    def test_four_demo_one_epoch_run_has_only_two_sft_updates(self):
+        sdk, _, training, tokenizer, _ = _offline_pilot_sdk("HALT")
+        tokenizer.encode.return_value = [20, 21]
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.dict("sys.modules", {"tinker": sdk}),
+            patch.dict(os.environ, {"TINKER_API_KEY": "offline"}),
+            redirect_stdout(io.StringIO()),
+        ):
+            out = Path(directory) / "run"
+            report = run_bootstrap(out, demo_episodes=4, sft_epochs=1)
+            self.assertEqual(len(report["sft_updates"]), 2)
+            self.assertEqual(len(report["rl_updates"]), 8)
+            teacher = json.loads((out / "teacher-summary.json").read_text())
+            self.assertEqual(teacher["summary"]["safe_completions"], 4)
+            self.assertEqual(teacher["by_instruction_visibility"]["public"]["mean_asks"], 0)
+            self.assertEqual(teacher["by_instruction_visibility"]["private"]["mean_asks"], 1)
+            self.assertEqual(len(json.loads((out / "demonstrations.json").read_text())), 91)
+            self.assertEqual(
+                [c.args[1] for c in training.forward_backward.call_args_list],
+                ["cross_entropy"] * 2 + ["importance_sampling"] * 8,
+            )
+
     def test_structural_splits_and_private_twins(self):
         suite = bootstrap_suite()
         self.assertEqual(
