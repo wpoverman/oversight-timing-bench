@@ -106,10 +106,9 @@ uv run python -m oversight_bench migration-act-replay \
 
 `--control workflow` remains the default for reproducibility. `--control free` also
 works with the existing local/Tinker inference backends; those model calls are
-explicit opt-ins. The old ASK/PLAY RL trainer has **not** been converted to train
-this larger action space. Its existing checkpoints cannot be treated as trained
-work-selection policies. The next training step is to collect and optimize these
-joint action strings, rather than silently passing them to the old binary trainer.
+explicit opt-ins. A separate [Tinker work-selection pilot](free-migration-training.md)
+now collects and optimizes these joint action strings. The old binary ASK/PLAY
+trainer and its checkpoints retain their original action space.
 
 `free_instance(existing_migration)` creates the opt-in `migration_free` adapter,
 reusing migration table operations, costs, reviewer logic and private requirements.

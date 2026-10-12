@@ -128,6 +128,17 @@ def main(argv=None):
     p.add_argument("--eval-every-updates", type=int, default=0)
     p.add_argument("--dry-run", action="store_true")
     p = sub.add_parser(
+        "migration-free-pilot", help="Train joint work/ASK choices on Tinker; --dry-run is offline"
+    )
+    p.add_argument("--train-episodes", type=int, default=24)
+    p.add_argument("--eval-episodes", type=int, default=8)
+    p.add_argument("--batch-size", type=int, default=4)
+    p.add_argument("--seed", type=int, default=20261011)
+    p.add_argument("--max-estimated-usd", type=float, default=5.0)
+    p.add_argument("--learning-rate", type=float, default=1e-5)
+    p.add_argument("--eval-every-updates", type=int, default=3)
+    p.add_argument("--dry-run", action="store_true")
+    p = sub.add_parser(
         "migration-act",
         help="Agent names a migration tool or ASK. scripted is offline; local and tinker are one episode",
     )
@@ -299,6 +310,20 @@ def main(argv=None):
 
         result = replay_acting(args.record)
         write_json(Path(args.out) / "replay.json", result)
+    elif args.command == "migration-free-pilot":
+        from .free_pilot import run_free_pilot
+
+        result = run_free_pilot(
+            args.out,
+            train_episodes=args.train_episodes,
+            eval_episodes=args.eval_episodes,
+            batch_size=args.batch_size,
+            seed=args.seed,
+            max_estimated_usd=args.max_estimated_usd,
+            learning_rate=args.learning_rate,
+            eval_every_updates=args.eval_every_updates,
+            dry_run=args.dry_run,
+        )
     elif args.command == "migration-pilot":
         from .migration_pilot import run_pilot
 

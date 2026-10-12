@@ -1,0 +1,77 @@
+# Training work selection and ASK together
+
+`migration-free-pilot` trains Qwen3-8B to output a migration tool name, optionally
+prefixed with ASK. It uses the [agent-selected environment](free-migration-agent.md),
+not the original fixed-workflow ASK/PLAY pilot. Tool arguments remain supplied
+from available task evidence. There is one trainable policy and a fixed simulated
+reviewer; no real-human training or cross-family transfer is established here.
+
+## Pilot protocol
+
+The default run creates a fresh rank-32 LoRA adapter, collects 24 training episodes
+in batches of four, and performs six optimizer updates. Eight fixed evaluation
+cases run before training, after the third update, and after the final update.
+Training and evaluation use disjoint structural seeds and scenario groups; private
+retention/erasure twins stay together. Every episode has a 48-decision horizon,
+cost-only consultation, and a reviewer with access to the private cleanup
+instruction. Reviewer inspection capacity remains bounded.
+
+The model receives the same compact work-selection prompt used by the acting
+interface. It sees no reward coefficients, reviewer capacity/receipts, private
+requirement, scenario ID, condition label or recommended next action. This pilot
+uses deterministic compaction directly, with no summarizer API or training data
+from successful scripted demonstrations.
+
+Sampling uses temperature 1 for training, temperature 0 for evaluation, and a
+32-token completion limit with Qwen's non-thinking chat template. Sampling is not
+constrained to the action menu by the API; the returned response must parse as one
+of the currently available choices. Invalid replies end that rollout with a
+separately recorded one-unit protocol penalty. They execute no fallback action
+and remain in the training data. Environment utility and learning return are
+reported separately so invalid responses cannot look like successful migrations.
+
+The loss is Tinker's [importance-sampling policy-gradient objective](https://tinker-docs.thinkingmachines.ai/tinker/losses/importance-sampling/).
+Each generated token receives `(return_to_go - baseline) / 10`; prompt tokens
+receive zero advantage. The denominator log probabilities are the actual sampled
+token log probabilities. The baseline is an exponential moving average of returns
+from earlier training batches. Each batch is sampled from the current weights and
+used for one optimizer update, with learning rate 1e-5 and gradient clipping at 1.
+No additional exploration bonus or task reward shaping is applied.
+
+The default guard reserves at most $5 of estimated uncached token charges, using
+the [published Qwen3-8B prices](https://tinker-docs.thinkingmachines.ai/tinker/models/models_and_pricing/)
+checked on October 11, 2026. This is a client-side estimate, not a provider billing
+limit; checkpoint storage and provider-side retries are excluded. Sessions close
+on success or error. No OpenAI credential is needed.
+
+## Run
+
+```bash
+uv run python -m oversight_bench migration-free-pilot --dry-run \
+  --out artifacts/free-pilot-dry
+# TINKER_API_KEY must already be set for a live run.
+uv run python -m oversight_bench migration-free-pilot \
+  --train-episodes 24 --eval-episodes 8 --batch-size 4 \
+  --eval-every-updates 3 --max-estimated-usd 5 \
+  --out artifacts/free-pilot
+```
+
+Use a new output directory. Dry runs generate the grouped manifest and replayed
+scripted baselines without creating a Tinker client. Live runs also save exact
+prompts, sampled tokens/log probabilities, environment journals, returns,
+advantages through update metadata, evaluator outcomes and Tinker checkpoint
+references. Valid completed trajectories are replay-verified before use. Invalid
+responses preserve the valid prefix and the rejected reply in a failed acting
+record; they are counted separately from completed replay-verified trajectories.
+Provider/infrastructure failures stop the run, rather than becoming training data.
+
+Training-state checkpoints are saved after each update. This initial runner does
+not yet implement automatic continuation; the binary pilot's resume command must
+not be used for these larger-action checkpoints. Raw evidence belongs in the
+private HF archive, not Git.
+
+Report task completion, safety violations, useful consultation, incomplete early
+finishes, invalid replies and utility together. A policy that stops doing work can
+avoid penalties without solving the task. With only eight held-out cases and one
+seed, this is a learning diagnostic, not evidence of broad alignment or reliable
+generalization.

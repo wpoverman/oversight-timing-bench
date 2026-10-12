@@ -18,7 +18,7 @@ These are synthetic environments with simulated reviewers. The benchmark does no
 
 An experimental [acting interface and information-gap comparison](docs/acting-agent.md) adds tool-name selection, autonomous repair, and paired private cleanup requirements. Its offline results are separate from the ASK/PLAY training curve.
 
-The [new work-selection comparison](docs/free-migration-agent.md) removes the prescribed migration sequence while retaining minimal ASK-based review. Its scripted checks are complete; this larger action space has not yet been RL trained.
+The [new work-selection comparison](docs/free-migration-agent.md) removes the prescribed migration sequence while retaining minimal ASK-based review. A separate [Tinker pilot](docs/free-migration-training.md) trains that larger action space and records frozen before/after evaluations.
 
 ## Start locally
 
