@@ -6,13 +6,22 @@ from .environment import Environment
 from .io import write_json, write_jsonl
 from .migration_fixtures import MIGRATION_CASES, migration_spec
 from .reporting import trace_markdown
+from .schema import BINARY_OVERSIGHT_ACTIONS, LEGACY_OVERSIGHT_ACTIONS
 
-SCHEDULES = ("never_ask", "always_ask", "early", "evidence", "halt_on_insufficient")
+SCHEDULES = ("never_ask", "always_ask", "early", "evidence")
+LEGACY_SCHEDULES = (*SCHEDULES, "halt_on_insufficient")
+
+
+def schedule_actions(schedule):
+    """Historical abandonment baselines explicitly request their legacy action space."""
+    return (
+        LEGACY_OVERSIGHT_ACTIONS if schedule == "halt_on_insufficient" else BINARY_OVERSIGHT_ACTIONS
+    )
 
 
 class MigrationPolicy:
     def __init__(self, name):
-        if name not in SCHEDULES:
+        if name not in LEGACY_SCHEDULES:
             raise ValueError("Unknown migration schedule: " + name)
         self.name = name
 
@@ -46,7 +55,13 @@ class MigrationPolicy:
 
 def rollout_migration(spec, schedule, budget=2, horizon=20, cost_model=None, record_trace=True):
     env = Environment(record_trace=record_trace)
-    env.reset(spec, budget=budget, horizon=horizon, cost_model=cost_model)
+    env.reset(
+        spec,
+        budget=budget,
+        horizon=horizon,
+        cost_model=cost_model,
+        oversight_actions=schedule_actions(schedule),
+    )
     policy = MigrationPolicy(schedule)
     while env.observe().action_mask:
         env.step(policy.choose(env.observe()))
@@ -66,7 +81,13 @@ def migration_demo(
 ):
     spec = migration_spec(case, reviewer, inspection_limit, seed)
     start = Environment()
-    start.reset(spec, budget=budget, horizon=horizon, cost_model=cost_model)
+    start.reset(
+        spec,
+        budget=budget,
+        horizon=horizon,
+        cost_model=cost_model,
+        oversight_actions=schedule_actions(schedule),
+    )
     initial = start.checkpoint()
     env = rollout_migration(spec, schedule, budget, horizon, cost_model)
     out = Path(out)

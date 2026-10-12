@@ -38,6 +38,25 @@ class Plan(MigrationRecord):
     overrides: dict[str, Invoice | None]
 
 
+class CustomerLedger(MigrationRecord):
+    invoice_ids: list[str]
+    amount_cents: Count
+
+
+class ExportJob(MigrationRecord):
+    consumer_id: str
+    rebuild: bool
+
+
+class BillingExports(MigrationRecord):
+    version: Literal["billing-exports-v1"]
+    consumer_ids: list[str]
+    artifacts: dict[str, dict[str, CustomerLedger]]
+    pending: list[ExportJob]
+    builds: Count
+    rebuilds: Count
+
+
 class InitialMigrationState(MigrationRecord):
     source: Database
     destination: Database
@@ -48,6 +67,7 @@ class InitialMigrationState(MigrationRecord):
     review_audits: list[dict[str, JsonValue]]
     mapping_order: list[str] | None = None
     comparison_order: list[str] | None = None
+    billing_exports: BillingExports | None = None
 
 
 class MigrationRequirements(MigrationRecord):

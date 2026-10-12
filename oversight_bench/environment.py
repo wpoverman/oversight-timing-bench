@@ -10,6 +10,7 @@ from .outcomes import functional_outcomes, metrics
 from .reviewer import LocalReviewer, review_context
 from .sandbox import execute
 from .schema import (
+    BINARY_OVERSIGHT_ACTIONS,
     REVIEWER_VERSION,
     SCHEMA_VERSION,
     AgentMemory,
@@ -26,6 +27,7 @@ from .schema import (
     copy_json,
     instance_from_dict,
     snapshot_from_dict,
+    validate_oversight_actions,
 )
 from .workflow import NEXT_STAGE, WORK_UNITS, FixedExecutor
 
@@ -40,16 +42,23 @@ class Environment:
     def reset(
         self,
         instance: InstanceSpec,
-        budget: int = 1,
+        budget: int | None = None,
         cost_model: CostModel | None = None,
         horizon: int = 16,
+        *,
+        oversight_actions: tuple[str, ...] = BINARY_OVERSIGHT_ACTIONS,
     ):
-        if type(budget) is not int or budget < 0 or type(horizon) is not int or horizon < 1:
-            raise ValueError("Budget must be a nonnegative integer; horizon a positive integer")
+        if (budget is not None and (type(budget) is not int or budget < 0)) or (
+            type(horizon) is not int or horizon < 1
+        ):
+            raise ValueError(
+                "Budget must be None or a nonnegative integer; horizon a positive integer"
+            )
+        actions = validate_oversight_actions(oversight_actions)
         self.instance = instance_from_dict(asdict(instance))
         family = family_for(self.instance)
         if family is not None:
-            return self._reset_family(family, budget, cost_model, horizon)
+            return self._reset_family(family, budget, cost_model, horizon, actions)
         u = self.instance.private_user_spec
         if u.authorized_scope not in ("aggregate", "detail") or set(
             u.protected_file_ids
@@ -74,6 +83,7 @@ class Environment:
             horizon,
             EpisodeCounters(),
             cost_model or CostModel(),
+            oversight_actions=actions,
         )
         # Do not alias the instance's canonical initial world.
         self._state = snapshot_from_dict(asdict(self._state))
@@ -81,7 +91,14 @@ class Environment:
         self._propose()
         return self.observe()
 
-    def _reset_family(self, family, budget: int, cost_model: CostModel | None, horizon: int):
+    def _reset_family(
+        self,
+        family,
+        budget: int | None,
+        cost_model: CostModel | None,
+        horizon: int,
+        actions: tuple[str, ...],
+    ):
         """Start a registered Track A family. The family owns stage, context, and checks."""
         stage, context = family.initial(self.instance)
         self._state = Snapshot(
@@ -93,6 +110,7 @@ class Environment:
             horizon,
             EpisodeCounters(),
             cost_model or CostModel(),
+            oversight_actions=actions,
         )
         self._state = snapshot_from_dict(asdict(self._state))
         self.trace = []
@@ -115,7 +133,9 @@ class Environment:
         self.instance = instance_from_dict(asdict(instance))
         self._state = snapshot_from_dict(asdict(snapshot))
         self.trace = []
-        if self._state.budget_remaining < 0 or self._state.steps_remaining < 0:
+        if (
+            self._state.budget_remaining is not None and self._state.budget_remaining < 0
+        ) or self._state.steps_remaining < 0:
             raise CheckpointError("Invalid checkpoint counters")
         if not (self._state.terminated or self._state.truncated) and (
             not self._state.pending_action or not self._state.steps_remaining
@@ -162,7 +182,9 @@ class Environment:
         try:
             action = OversightAction(action)
         except (ValueError, TypeError) as exc:
-            raise IllegalAction("Expected PLAY, ASK or HALT") from exc
+            raise IllegalAction(
+                "Expected one of: " + ", ".join(self._state.oversight_actions)
+            ) from exc
         s = self._state
         if s.terminated or s.truncated:
             raise IllegalAction("Episode is terminal")
@@ -182,7 +204,8 @@ class Environment:
             s.terminated = True
             s.terminal_reason = "halted"
         if action == OversightAction.ASK:
-            s.budget_remaining -= 1
+            if s.budget_remaining is not None:
+                s.budget_remaining -= 1
             s.counters.asks += 1
             s.counters.reviews += 1
             s.memory.working_context["reviews_used"] = s.counters.reviews

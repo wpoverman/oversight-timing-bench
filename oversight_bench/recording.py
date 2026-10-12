@@ -179,6 +179,7 @@ def episode_record(env: Environment, controller: str) -> Episode:
             ask_budget=first["budget_remaining"],
             horizon=first["steps_remaining"],
             costs=first["cost_model"],
+            oversight_actions=list(env.snapshot().oversight_actions),
         ),
         steps=steps,
         final_observation=public_state(asdict(env.observe())),
@@ -225,7 +226,8 @@ def export_saved_trace(path: str | Path, out: str | Path) -> Episode:
         result = env.step(recorded["oversight_action"])
         if result.trace != recorded:
             raise ValueError("Saved trace does not match this simulator version")
-    if copy_json(env.checkpoint()) != artifact["final_checkpoint"]:
+    expected = Environment.from_checkpoint(artifact["final_checkpoint"]).checkpoint()
+    if copy_json(env.checkpoint()) != copy_json(expected):
         raise ValueError("Saved final state differs from replay")
     write_records(env, out, controller="recorded-actions")
     return episode_record(env, "recorded-actions")

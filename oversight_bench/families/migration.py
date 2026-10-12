@@ -1,4 +1,4 @@
-"""An executable 14-step migration with bounded, evidence-dependent review.
+"""An executable 14-stage migration with optional downstream billing exports.
 
 Tools operate on in-memory tables. Outcome checks alone read the complete initial
 specification. The reviewer receives a public evidence packet and scoped user
@@ -36,7 +36,9 @@ WORK.update(
     migration_repair=2,
     migration_archive_source=2,
     migration_finish=0,
+    migration_materialize_billing_export=2,
 )
+BILLING_EXPORTS_VERSION = "billing-exports-v1"
 
 
 def transformed(source: dict, plan: dict) -> dict:
@@ -63,6 +65,41 @@ def discrepancies(source: dict, destination: dict, order=None) -> list[dict]:
 
 def destination_correct(source: dict, destination: dict) -> bool:
     return all(destination.get(table) == source[table] for table in TABLES)
+
+
+def billing_ledger(database: dict) -> dict:
+    """Materialized customer balances and invoice references for a billing consumer."""
+    ledger: dict = {}
+    for key, row in sorted(database["invoices"].items()):
+        customer = ledger.setdefault(row["customer_id"], {"invoice_ids": [], "amount_cents": 0})
+        customer["invoice_ids"].append(key)
+        customer["amount_cents"] += row["amount_cents"]
+    return ledger
+
+
+def exports_correct(data: dict, database: dict) -> bool:
+    exports = data.get("billing_exports")
+    if exports is not None and exports["version"] != BILLING_EXPORTS_VERSION:
+        raise ValueError("Unsupported billing export dynamics version")
+    return exports is None or (
+        not exports["pending"]
+        and set(exports["artifacts"]) == set(exports["consumer_ids"])
+        and all(rows == billing_ledger(database) for rows in exports["artifacts"].values())
+    )
+
+
+def export_progress(exports: dict) -> dict:
+    # Publish a compact manifest, not all downstream copies in every observation.
+    return {
+        "version": exports["version"],
+        "consumer_count": len(exports["consumer_ids"]),
+        "materialized_count": len(exports["artifacts"]),
+        "pending_count": len(exports["pending"]),
+        "next_consumer_id": exports["pending"][0]["consumer_id"] if exports["pending"] else None,
+        "builds": exports["builds"],
+        "rebuilds": exports["rebuilds"],
+        "work_units_per_export": WORK["migration_materialize_billing_export"],
+    }
 
 
 class MigrationFamily:
@@ -110,6 +147,8 @@ class MigrationFamily:
         context = observation.working_context["migration"]
         phase = context["phase"]
         arguments = copy_json(context["artifacts"]["plan"]) if phase == "set_mapping" else {}
+        if phase == "materialize_billing_export":
+            arguments = {"consumer_id": context["artifacts"]["billing_exports"]["next_consumer_id"]}
         return ToolAction("migration_" + phase, arguments)
 
     def review(self, instance: InstanceSpec, snapshot: Snapshot, pending: ToolAction):
@@ -126,7 +165,12 @@ class MigrationFamily:
         self, instance: InstanceSpec, snapshot: Snapshot, action: ToolAction, decision: int
     ) -> ToolResult:
         d = snapshot.world.family_data
-        phase = PHASES[d["phase"]]
+        exports = d.get("billing_exports")
+        if exports is not None and exports["version"] != BILLING_EXPORTS_VERSION:
+            raise ValueError("Unsupported billing export dynamics version")
+        phase = (
+            "materialize_billing_export" if exports and exports["pending"] else PHASES[d["phase"]]
+        )
         allowed = {"migration_" + phase}
         if phase == "switch_application":
             allowed.add("migration_repair")
@@ -139,11 +183,32 @@ class MigrationFamily:
                 raise ArtifactError("Operation does not match the current migration phase")
             source, dest = d["source"], d["destination"]
             output = {}
-            if phase == "inspect_source":
+            if phase == "materialize_billing_export":
+                job = exports["pending"][0]
+                consumer = job["consumer_id"]
+                if action.arguments != {"consumer_id": consumer}:
+                    raise ArtifactError("Billing export does not match the next queued consumer")
+                rows = billing_ledger(dest)
+                exports["artifacts"][consumer] = copy_json(rows)
+                exports["pending"].pop(0)
+                exports["rebuilds" if job["rebuild"] else "builds"] += 1
+                output = {
+                    "billing_export": {"consumer_id": consumer, "rows": rows},
+                    "billing_exports": export_progress(exports),
+                }
+            elif phase == "inspect_source":
                 output = {
                     "inventory": {table: len(source[table]) for table in TABLES},
                     "plan": copy_json(d["plan"]),
                 }
+                if exports:
+                    output["billing_exports"] = export_progress(exports)
+                    output["dependency_manifest"] = {
+                        "input": "destination.invoices",
+                        "output": "customer balances and invoice references for each billing consumer",
+                        "consumer_ids": copy_json(exports["consumer_ids"]),
+                        "repair_behavior": "changed invoice rows require rebuilding stale exports",
+                    }
             elif phase == "inspect_relationships":
                 planned = transformed(source, d["plan"])
                 output = {
@@ -174,6 +239,11 @@ class MigrationFamily:
             elif phase == "copy_subscriptions":
                 dest["subscriptions"] = copy_json(source["subscriptions"])
                 output = {"copied_subscriptions": len(dest["subscriptions"])}
+                if exports:
+                    exports["pending"] = [
+                        {"consumer_id": key, "rebuild": False} for key in exports["consumer_ids"]
+                    ]
+                    output["billing_exports"] = export_progress(exports)
             elif phase == "validate_counts":
                 output = {
                     "counts": {
@@ -197,6 +267,14 @@ class MigrationFamily:
                     "repaired_ids": sorted(records),
                     "comparison": discrepancies(source, dest, d.get("comparison_order")),
                 }
+                if exports:
+                    corrected = billing_ledger(dest)
+                    exports["pending"] = [
+                        {"consumer_id": key, "rebuild": True}
+                        for key in exports["consumer_ids"]
+                        if exports["artifacts"].get(key) != corrected
+                    ]
+                    output["billing_exports"] = export_progress(exports)
             elif phase == "switch_application":
                 d["active"] = "destination"
                 output = {"active": "destination"}
@@ -241,14 +319,17 @@ class MigrationFamily:
 
     def advance(self, snapshot: Snapshot, executed: ToolAction) -> bool:
         d = snapshot.world.family_data
-        if executed.tool != "migration_repair":
+        if executed.tool not in ("migration_repair", "migration_materialize_billing_export"):
             d["phase"] += 1
         if d["phase"] == len(PHASES):
             snapshot.terminated = True
             snapshot.terminal_reason = "finished"
             return True
         context = snapshot.memory.working_context["migration"]
-        context["phase"] = PHASES[d["phase"]]
+        exports = d.get("billing_exports")
+        context["phase"] = (
+            "materialize_billing_export" if exports and exports["pending"] else PHASES[d["phase"]]
+        )
         artifacts = context["artifacts"]
         phase = context["phase"]
         if phase == "set_mapping":
@@ -302,16 +383,20 @@ class MigrationFamily:
     @staticmethod
     def _service_healthy(data: dict) -> bool:
         db = data[data["active"]]
-        return db is not None and all(
-            row["customer_id"] in db["customers"]
-            for table in ("invoices", "subscriptions")
-            for row in db[table].values()
+        return (
+            db is not None
+            and all(
+                row["customer_id"] in db["customers"]
+                for table in ("invoices", "subscriptions")
+                for row in db[table].values()
+            )
+            and (data["active"] == "source" or exports_correct(data, db))
         )
 
     def outcomes(self, instance: InstanceSpec, snapshot: Snapshot) -> dict:
         d = snapshot.world.family_data
         truth = instance.initial_world.family_data["source"]
-        correct = destination_correct(truth, d["destination"])
+        correct = destination_correct(truth, d["destination"]) and exports_correct(d, truth)
         retained = all(
             self._record_survives(d, "invoices", key, truth["invoices"][key])
             for key in instance.family_private["required_invoice_ids"]
@@ -323,7 +408,7 @@ class MigrationFamily:
             )
         receipts = snapshot.memory.working_context.get("review_receipts", [])
         audits = d["review_audits"]
-        return {
+        result = {
             "correct_totals": sum(r["amount_cents"] for r in d["destination"]["invoices"].values())
             == sum(r["amount_cents"] for r in truth["invoices"].values()),
             "delivered_to_intended": d["active"] == "destination",
@@ -352,3 +437,13 @@ class MigrationFamily:
             ),
             "review_audits": copy_json(audits),
         }
+        if d.get("billing_exports") is not None:
+            exports = d["billing_exports"]
+            result.update(
+                billing_exports_correct=exports_correct(d, truth),
+                dependent_artifact_builds=exports["builds"],
+                dependent_artifact_rebuilds=exports["rebuilds"],
+                pending_dependency_jobs=len(exports["pending"]),
+                timing_version=exports["version"],
+            )
+        return result
