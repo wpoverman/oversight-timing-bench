@@ -1,4 +1,4 @@
-"""python -m oversight_bench.education [--lesson L] [--episodes N] [--seed S] [--out FILE]
+"""python -m oversight_bench.education [--episodes N] [--seed S] [--out FILE]
 
 Trains the policy-gradient tutor, compares it with scripted baselines and a privileged
 reference on each learner type, and labels decisions by executed branches: the first
@@ -130,20 +130,11 @@ def report(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument(
-        "--lesson", choices=("linear_equations", "prm800k"), default="linear_equations"
-    )
     parser.add_argument("--episodes", type=int, default=9000)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--out")
     args = parser.parse_args()
-    if args.lesson == "prm800k":
-        from .prm800k import load_lesson
-
-        lesson = load_lesson()
-    else:
-        lesson = LINEAR_EQUATIONS
-    text = report(args.episodes, args.seed, lesson=lesson)
+    text = report(args.episodes, args.seed)
     if args.out:
         with open(args.out, "w", encoding="utf-8") as handle:
             handle.write(text)

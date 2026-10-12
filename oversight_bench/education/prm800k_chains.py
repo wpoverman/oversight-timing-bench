@@ -1,7 +1,7 @@
 """Build one tutor chain per PRM800K problem, split into train and test problems.
 
-This scales prm800k.py from three hand-picked problems to every problem that has a
-correct phase 1 solution (see docs/education-scaling-plan.md):
+It covers every problem that has a correct phase 1 solution
+(see docs/archive/education-scaling-plan.md):
 
 - one path per problem: the earliest phase 1 record (by timestamp) that ends in
   `solution`, from either phase 1 file;
@@ -121,8 +121,18 @@ def load_problems(split: str, path: Path | None = None) -> tuple[Problem, ...]:
 
 
 def write_csv(data: dict[str, dict], path: Path) -> None:
-    fields = ["split", "id", "subject", "level", "steps", "steps_with_wrong",
-              "wrong_candidates", "dropped_steps", "answer", "problem"]
+    fields = [
+        "split",
+        "id",
+        "subject",
+        "level",
+        "steps",
+        "steps_with_wrong",
+        "wrong_candidates",
+        "dropped_steps",
+        "answer",
+        "problem",
+    ]
     with path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
@@ -145,8 +155,17 @@ def write_csv(data: dict[str, dict], path: Path) -> None:
 
 
 def write_steps_csv(data: dict[str, dict], path: Path) -> None:
-    fields = ["split", "id", "subject", "level", "step", "load_bearing", "wrong_count",
-              "text", "wrong"]
+    fields = [
+        "split",
+        "id",
+        "subject",
+        "level",
+        "step",
+        "load_bearing",
+        "wrong_count",
+        "text",
+        "wrong",
+    ]
     with path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
@@ -160,7 +179,9 @@ def write_steps_csv(data: dict[str, dict], path: Path) -> None:
                             "subject": entry["subject"],
                             "level": entry["level"],
                             "step": number,
-                            "load_bearing": "" if step["load_bearing"] is None else step["load_bearing"],
+                            "load_bearing": ""
+                            if step["load_bearing"] is None
+                            else step["load_bearing"],
                             "wrong_count": len(step["wrong"]),
                             "text": step["text"],
                             "wrong": "\n---\n".join(step["wrong"]),

@@ -17,7 +17,11 @@ RECORD = {
         "finish_reason": "solution",
         "steps": [
             {
-                "completions": [completion("x = 4", -1), completion("x = 2", 1), completion("x = 4", -1)],
+                "completions": [
+                    completion("x = 4", -1),
+                    completion("x = 2", 1),
+                    completion("x = 4", -1),
+                ],
                 "human_completion": None,
                 "chosen_completion": 1,
             },

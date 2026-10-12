@@ -68,3 +68,5 @@ uv run --extra test python -m pytest -q
 - `oversight_bench/education/data/prm800k_mdps_{train,test}.json`: the 42 MDPs with labels applied
 - `oversight_bench/education/data/prm800k_mdps_labels.csv`: the label sheet
 - `docs/education-week-plan.md`: this week's plan and status
+- `docs/archive/education-toy-environment.md`: background on the environment and the three student types
+- `docs/prm800k-walkthrough.md`: how PRM800K itself is laid out

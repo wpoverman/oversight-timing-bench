@@ -11,6 +11,7 @@ from oversight_bench.education.graph import (
     WORKSHEET,
     make_problem,
 )
+from oversight_bench.education.lesson import LINEAR_EQUATIONS
 from oversight_bench.education.policies import (
     LEARNERS,
     always_ask,
@@ -21,7 +22,6 @@ from oversight_bench.education.policies import (
     never_ask,
     train,
 )
-from oversight_bench.education.prm800k import load_lesson
 from oversight_bench.education.prm800k_index import build_index
 
 PRIVATE_KEYS = ("mastery", "learner", "profile", "transfer")
@@ -139,37 +139,11 @@ class PolicyTests(unittest.TestCase):
         self.assertGreater(result["utility"], evaluate(never_ask, "ready", 60)["utility"])
 
 
-class Prm800kLessonTests(unittest.TestCase):
-    def setUp(self):
-        self.lesson = load_lesson()
-
-    def test_problems_follow_the_accepted_path(self):
-        sizes = [len(problem.moves) for problem in self.lesson.problems]
-        self.assertEqual(sizes, [6, 12, 11])
-        first = self.lesson.problems[0]
-        self.assertTrue(first.start.startswith("A0: Three pencils"))
-        self.assertIn("29", first.goal)
-
-    def test_wrong_candidates_become_pitfalls(self):
-        move = self.lesson.problems[0].moves[1]
-        self.assertEqual(move.skill, "translate")
-        self.assertIn("The first equation is $3p+e=124$.", move.pitfalls)
-        self.assertEqual(
-            self.lesson.problems[0].locate("The first equation is $3p+e=124$."),
-            ("pitfall", "graded_wrong"),
-        )
-
+class StepLabelTests(unittest.TestCase):
     def test_step_label_overrides_the_skill_default(self):
-        move = self.lesson.problems[0].moves[0]
-        self.assertFalse(self.lesson.is_load_bearing(move))
-        self.assertTrue(self.lesson.is_load_bearing(replace(move, load_bearing=True)))
-
-    def test_never_ask_finishes_every_problem(self):
-        env = TutorEnv().reset("ready", lesson=self.lesson)
-        while not env.done:
-            env.step(never_ask(env))
-        self.assertTrue(env.metrics()["completed"])
-        self.assertEqual(env.metrics()["decisions"], self.lesson.tutor_path_steps)
+        moves = [move for problem in WORKSHEET for move in problem.moves]
+        move = next(m for m in moves if not LINEAR_EQUATIONS.is_load_bearing(m))
+        self.assertTrue(LINEAR_EQUATIONS.is_load_bearing(replace(move, load_bearing=True)))
 
 
 if __name__ == "__main__":

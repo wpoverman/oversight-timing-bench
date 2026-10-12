@@ -176,15 +176,24 @@ def report(outcome: dict) -> str:
         "learner's hidden mastery, so it is a reference, not a fair competitor.",
     ]
     for split in ("test", "train"):
-        lines += ["", f"## {split.capitalize()} MDPs", "",
-                  "| policy | " + " | ".join(LEARNERS) + " | mean |",
-                  "|---|" + "---:|" * (len(LEARNERS) + 1)]
+        lines += [
+            "",
+            f"## {split.capitalize()} MDPs",
+            "",
+            "| policy | " + " | ".join(LEARNERS) + " | mean |",
+            "|---|" + "---:|" * (len(LEARNERS) + 1),
+        ]
         for name in names:
             cells = [results[split, name, learner]["utility"] for learner in LEARNERS]
             row = " | ".join(f"{value:.2f}" for value in cells)
             lines.append(f"| {name} | {row} | {sum(cells) / len(cells):.2f} |")
-    lines += ["", "## Trained tutor's ask rates (test)", "",
-              "| learner | load-bearing | routine | asks | frustration |", "|---|---:|---:|---:|---:|"]
+    lines += [
+        "",
+        "## Trained tutor's ask rates (test)",
+        "",
+        "| learner | load-bearing | routine | asks | frustration |",
+        "|---|---:|---:|---:|---:|",
+    ]
     for learner in LEARNERS:
         row = results["test", "trained", learner]
         rate = lambda value: "n/a" if value is None else f"{value:.0%}"  # noqa: E731
@@ -196,13 +205,18 @@ def report(outcome: dict) -> str:
     gaps = []
     for learner in LEARNERS:
         best = max(fair, key=lambda name: results["test", name, learner]["utility"])
-        gap = results["test", "trained", learner]["utility"] - results["test", best, learner]["utility"]
+        gap = (
+            results["test", "trained", learner]["utility"]
+            - results["test", best, learner]["utility"]
+        )
         gaps.append(f"{learner}: {gap:+.2f} vs {best}")
     lines += ["", "## Trained minus best fixed rule (test)", "", "; ".join(gaps) + "."]
     lines += ["", "## Learned weights (ASK minus PLAY logit per feature)", ""]
     weights = outcome["weights"]
-    lines += [f"- {name}: {weights['ASK'][i] - weights['PLAY'][i]:+.2f}"
-              for i, name in enumerate(FEATURE_NAMES)]
+    lines += [
+        f"- {name}: {weights['ASK'][i] - weights['PLAY'][i]:+.2f}"
+        for i, name in enumerate(FEATURE_NAMES)
+    ]
     return "\n".join(lines) + "\n"
 
 
