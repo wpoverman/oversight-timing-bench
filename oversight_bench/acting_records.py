@@ -22,9 +22,12 @@ from .streaming import atomic_json
 
 ACTING_RECORD_VERSION = "migration-tool-choice-v1"
 FREE_ACTING_RECORD_VERSION = "migration-work-and-ask-v1"
+PROGRESS_ACTING_RECORD_VERSION = "migration-work-and-ask-progress-v2"
 
 
 def record_version(env):
+    if env.instance.public_inputs.get("free_observation") == "compact-progress-v2":
+        return PROGRESS_ACTING_RECORD_VERSION
     return (
         FREE_ACTING_RECORD_VERSION
         if getattr(family_for(env.instance), "agent_proposes", False)
@@ -112,7 +115,8 @@ def replay_acting(path):
     """Recompute tool arguments and rewards; never trust recorded tool payloads."""
     artifact = json.loads(Path(path).read_text())
     if (
-        artifact["version"] not in (ACTING_RECORD_VERSION, FREE_ACTING_RECORD_VERSION)
+        artifact["version"]
+        not in (ACTING_RECORD_VERSION, FREE_ACTING_RECORD_VERSION, PROGRESS_ACTING_RECORD_VERSION)
         or artifact["status"] != "completed"
     ):
         raise ValueError("Expected a completed supported acting record")

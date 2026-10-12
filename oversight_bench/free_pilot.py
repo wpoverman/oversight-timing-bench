@@ -86,7 +86,19 @@ def attach_returns(transitions, decisions, invalid):
     return running
 
 
-def sampled_rollout(case, sampling, tokenizer, out, phase, seed, guard, cancelled):
+def sampled_rollout(
+    case,
+    sampling,
+    tokenizer,
+    out,
+    phase,
+    seed,
+    guard,
+    cancelled,
+    *,
+    instance_factory=instance_for,
+    controller=VERSION,
+):
     import tinker
 
     directory = Path(out) / phase / case.id
@@ -135,10 +147,10 @@ def sampled_rollout(case, sampling, tokenizer, out, phase, seed, guard, cancelle
 
     try:
         recorded_rollout(
-            instance_for(case),
+            instance_factory(case),
             choose,
             directory,
-            controller=VERSION,
+            controller=controller,
             horizon=case.horizon,
             budget=None,
         )

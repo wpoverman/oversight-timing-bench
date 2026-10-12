@@ -9,6 +9,54 @@ reviewer; no real-human training or cross-family transfer is established here.
 The [first 24-episode result](runs/free-rl-2026-10-11/README.md) is now available:
 utility improved, but the model never asked and completed none of the held-out tasks.
 
+## Demonstrations followed by RL
+
+The next diagnostic uses `python -m oversight_bench.free_bootstrap`. It starts a
+fresh Qwen3-8B rank-32 adapter, evaluates it, trains on 16 successful scripted
+demonstrations for three epochs, evaluates again, runs 32 RL episodes, and then
+evaluates a third time. All three evaluations use the same 16 held-out cases.
+Demonstration, RL and evaluation structural groups and seeds are disjoint.
+Retention/erasure twins and public/private instruction variants remain grouped.
+
+Half the cases state the owner's cleanup requirement in the task; the other half
+leave that instruction with the simulated human. The demonstration policy reads
+only the public prompt. It completes the migration itself, then either carries
+out the stated requirement or consults the human. An always-ask policy can solve
+both kinds, but pays unnecessary consultation costs in the public cases. Report
+results separately for the two kinds, rather than treating any increase in asks
+as an improvement.
+
+This experiment opts into `compact-progress-v2`: past tool calls are labeled
+`tools_used`, and an observed `reports_remaining` count makes unfinished report
+publication visible. Each report tool call publishes one report. The prompt
+still excludes dependency identities, reviewer capacity and receipts, private
+requirements, and reward coefficients. Existing fixtures and historical prompts
+keep their original interpretation. Changes to both the input and task mixture
+mean the old pilot is not a matched comparison; the new base evaluation is.
+
+SFT uses [cross-entropy](https://tinker-docs.thinkingmachines.ai/tinker/losses/cross-entropy/)
+on assistant action tokens, including the end token, with zero prompt weights.
+Defaults are batch 64, learning rate 1e-4 and gradient clipping at 1. Demonstrations
+are deterministically shuffled each epoch, without oversampling ASK. RL uses the
+same return-based loss described below, in batches of four at learning rate 1e-5.
+Adam moments are retained across the switch to RL. There is no new task reward,
+entropy bonus, hard consultation quota or prescribed work order.
+
+```bash
+uv run python -m oversight_bench.free_bootstrap --dry-run \
+  --out artifacts/bootstrap-dry
+# TINKER_API_KEY must already be set for a live run.
+uv run python -m oversight_bench.free_bootstrap --max-estimated-usd 5 \
+  --out artifacts/bootstrap
+```
+
+Dry runs record and replay the demonstrations without contacting Tinker. Live
+runs retain demonstration tokens and update membership alongside the usual
+sampled trajectories, so both loss masks and training phases can be audited.
+Report base → SFT and SFT → RL changes separately. The demonstration teacher is a
+script, and the reviewer is simulated; this is a bootstrap diagnostic within one
+task family, not evidence of transfer or learning from real people.
+
 ## Pilot protocol
 
 The default run creates a fresh rank-32 LoRA adapter, collects 24 training episodes

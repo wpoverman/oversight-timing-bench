@@ -19,7 +19,7 @@ def free_policy(name):
     def choose(prompt, legal):
         view = json.loads(prompt.split("\n\n", 1)[1])
         progress, evidence = view["progress"], view["evidence"]
-        done = progress["completed_tools"]
+        done = progress.get("tools_used", progress.get("completed_tools", []))
         if not progress.get("destination_created"):
             return "migration_create_destination"
         if name == "rush":

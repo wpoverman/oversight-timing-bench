@@ -81,3 +81,4 @@ class MigrationInputs(MigrationRecord):
     reviewer: Literal["bounded", "reference"]
     inspection_limit: PositiveCount
     cleanup_instruction_available: bool = True
+    free_observation: Literal["compact-progress-v2"] | None = None
