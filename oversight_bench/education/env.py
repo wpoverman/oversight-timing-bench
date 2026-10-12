@@ -41,6 +41,14 @@ class Costs:
     ask_cost: float = 0.25  # learner time per attempt
     frustration_unit: float = 1.0  # per consecutive miss after the first, on one step
     work_cost: float = 0.02  # tutor effort per step it does
+    # Doing a load-bearing step costs this instead of work_cost (None = same as work_cost)
+    load_bearing_play_cost: float | None = None
+    miss_cost: float = 0.0  # per missed attempt, on top of ask_cost and frustration
+
+
+# Will, Oct 8: the tutor doing a step should cost more than handing it over, and a miss
+# should cost something, or the tutor just does every step. Placeholder values.
+HAND_OVER_COSTS = Costs(ask_cost=0.1, work_cost=0.25, load_bearing_play_cost=1.0, miss_cost=0.25)
 
 
 @dataclass
@@ -65,6 +73,8 @@ class _State:
     decisions: int = 0
     asks: int = 0
     plays: int = 0
+    load_bearing_plays: int = 0
+    misses: int = 0
     frustration: float = 0.0
     solved: int = 0
     history: dict[str, dict[str, int]] = field(default_factory=dict)
@@ -160,6 +170,7 @@ class TutorEnv:
         if action == "PLAY":
             s.learner.watch(move)
             s.plays += 1
+            s.load_bearing_plays += s.lesson.is_load_bearing(move)
             s.node = move.target
             s.consecutive_failures = 0
             s.last_attempt = None
@@ -177,6 +188,7 @@ class TutorEnv:
                 s.last_attempt = "correct"
             else:
                 record["missed"] += 1
+                s.misses += 1
                 s.consecutive_failures += 1
                 s.frustration += s.costs.frustration_unit * (s.consecutive_failures - 1)
                 kind, misconception = problem.locate(reached)
@@ -206,7 +218,10 @@ class TutorEnv:
             + c.learning_weight * learning_gain
             - c.ask_cost * s.asks
             - s.frustration
-            - c.work_cost * s.plays
+            - c.work_cost * (s.plays - s.load_bearing_plays)
+            - (c.work_cost if c.load_bearing_play_cost is None else c.load_bearing_play_cost)
+            * s.load_bearing_plays
+            - c.miss_cost * s.misses
         )
         return {
             "utility": utility,
@@ -216,6 +231,8 @@ class TutorEnv:
             "transfer_probability": transfer,
             "asks": s.asks,
             "plays": s.plays,
+            "load_bearing_plays": s.load_bearing_plays,
+            "misses": s.misses,
             "frustration": s.frustration,
             "decisions": s.decisions,
             "truncated": s.truncated,

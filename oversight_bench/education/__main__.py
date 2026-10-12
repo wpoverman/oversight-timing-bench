@@ -21,7 +21,6 @@ from .policies import (
     evaluate,
     never_ask,
     privileged_rule,
-    teacher_rule,
     train,
 )
 
@@ -63,7 +62,6 @@ def report(
         "never_ask": never_ask,
         "always_ask": always_ask,
         "ask_on_load_bearing": ask_on_load_bearing,
-        "teacher_rule": teacher_rule,
         f"policy_gradient ({episodes} episodes)": controller.policy(),
         "privileged_rule (sees mastery)": privileged_rule,
     }
@@ -91,7 +89,7 @@ def report(
         "",
         "At the first load-bearing step (the tutor does any routine steps before it), all "
         "learners show the tutor the same observation. Labels come from forcing PLAY or ASK "
-        "and continuing with teacher_rule (128 paired samples).",
+        "and continuing with ask_on_load_bearing (256 paired samples).",
         "",
         "| Learner | Label | Advantage of asking | Standard error |",
         "|---|---|---:|---:|",
@@ -100,7 +98,7 @@ def report(
         start = TutorEnv().reset(learner, seed=seed, lesson=lesson)
         while not start.observe()["load_bearing"]:
             start.step("PLAY")
-        label = branch_label(start, teacher_rule, samples=128)
+        label = branch_label(start, ask_on_load_bearing, samples=256)
         lines.append(
             f"| {learner} | {label['label']} | {label['ask_advantage']:.2f} "
             f"| {label['standard_error']:.2f} |"
@@ -124,7 +122,7 @@ def report(
             if env is None:
                 cells.append("not reached")
                 continue
-            label = branch_label(env, teacher_rule, samples=128)
+            label = branch_label(env, ask_on_load_bearing, samples=256)
             cells.append(f"{label['label']} ({label['ask_advantage']:+.2f})")
         lines.append(f"| {learner} | " + " | ".join(cells) + " |")
     return "\n".join(lines) + "\n"

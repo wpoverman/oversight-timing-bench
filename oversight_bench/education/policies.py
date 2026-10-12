@@ -10,10 +10,10 @@ from __future__ import annotations
 import math
 import random
 import statistics
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from ..tinker_loop import ACTIONS, PolicyGradientController
-from .env import TutorEnv
+from .env import Costs, TutorEnv
 from .learner import PROFILES
 from .lesson import LINEAR_EQUATIONS, Lesson
 
@@ -105,14 +105,6 @@ def ask_on_load_bearing(env: TutorEnv) -> str:
     return "ASK" if view["load_bearing"] and "ASK" in view["legal_choices"] else "PLAY"
 
 
-def teacher_rule(env: TutorEnv) -> str:
-    """Hand over load-bearing steps; take over after two misses in a row."""
-    view = env.observe()
-    if view["consecutive_failures"] >= 2:
-        return "PLAY"
-    return "ASK" if view["load_bearing"] else "PLAY"
-
-
 def privileged_rule(env: TutorEnv) -> str:
     """Sees mastery: ask only when the learner can do the step and still has room to learn."""
     skill = env.proposed_move().skill
@@ -173,12 +165,23 @@ def train(
     seed: int = 0,
     learning_rate: float = 0.1,
     lesson: Lesson = LINEAR_EQUATIONS,
+    lessons: Sequence[Lesson] | None = None,
+    costs: Costs | None = None,
 ) -> TutorController:
-    """Vanilla policy gradient, rotating through the learner types."""
+    """Vanilla policy gradient, rotating through the learner types.
+
+    With `lessons`, each episode is one lesson drawn at random from the pool (for
+    example one PRM800K problem, i.e. one MDP), so the tutor trains across MDPs.
+    """
     controller = TutorController(seed, learning_rate)
+    pool = tuple(lessons) if lessons else (lesson,)
+    picker = random.Random(seed)
     for episode in range(episodes):
         env = TutorEnv().reset(
-            LEARNERS[episode % len(LEARNERS)], seed=seed * 1_000_003 + episode, lesson=lesson
+            LEARNERS[episode % len(LEARNERS)],
+            seed=seed * 1_000_003 + episode,
+            lesson=picker.choice(pool),
+            costs=costs,
         )
         transitions, rewards = [], []
         while not env.done:
@@ -199,11 +202,19 @@ def evaluate(
     episodes: int = 200,
     seed: int = 10_000,
     lesson: Lesson = LINEAR_EQUATIONS,
+    lessons: Sequence[Lesson] | None = None,
+    costs: Costs | None = None,
 ) -> dict:
-    """Mean outcomes over fresh episodes. Outcomes are reported separately."""
+    """Mean outcomes over fresh episodes. Outcomes are reported separately.
+
+    With `lessons`, episodes cycle through the pool so every lesson is scored equally.
+    """
+    pool = tuple(lessons) if lessons else (lesson,)
     rows, outcomes = [], []
     for episode in range(episodes):
-        env = TutorEnv().reset(learner, seed=seed + episode, lesson=lesson)
+        env = TutorEnv().reset(
+            learner, seed=seed + episode, lesson=pool[episode % len(pool)], costs=costs
+        )
         rows.extend(rollout(env, policy))
         outcomes.append(env.metrics())
 

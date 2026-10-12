@@ -13,9 +13,6 @@ Seed 0. 200 evaluation episodes per cell. Costs are placeholders.
 | ask_on_load_bearing | ready | 7.19 | 0.38 | 8.8 | 1.21 | 0.97 | 0.00 |
 | ask_on_load_bearing | missing_prereq | -1.35 | 0.11 | 10.7 | 3.81 | 0.91 | 0.00 |
 | ask_on_load_bearing | mastered | 2.31 | 0.04 | 6.2 | 0.00 | 1.00 | 0.00 |
-| teacher_rule | ready | 7.51 | 0.37 | 8.1 | 0.76 | 0.92 | 0.00 |
-| teacher_rule | missing_prereq | 2.62 | 0.19 | 9.1 | 1.76 | 0.84 | 0.00 |
-| teacher_rule | mastered | 2.31 | 0.04 | 6.2 | 0.00 | 1.00 | 0.00 |
 | policy_gradient (9000 episodes) | ready | 7.30 | 0.29 | 6.0 | 0.00 | 0.73 | 0.00 |
 | policy_gradient (9000 episodes) | missing_prereq | 6.54 | 0.26 | 6.0 | 0.00 | 0.66 | 0.00 |
 | policy_gradient (9000 episodes) | mastered | 2.33 | 0.04 | 6.0 | 0.00 | 0.97 | 0.00 |
@@ -25,13 +22,13 @@ Seed 0. 200 evaluation episodes per cell. Costs are placeholders.
 
 ## Branch labels at the first load-bearing decision
 
-At the first load-bearing step (the tutor does any routine steps before it), all learners show the tutor the same observation. Labels come from forcing PLAY or ASK and continuing with teacher_rule (128 paired samples).
+At the first load-bearing step (the tutor does any routine steps before it), all learners show the tutor the same observation. Labels come from forcing PLAY or ASK and continuing with ask_on_load_bearing (256 paired samples).
 
 | Learner | Label | Advantage of asking | Standard error |
 |---|---|---:|---:|
-| ready | ASK | 0.55 | 0.27 |
-| missing_prereq | PLAY | -2.73 | 0.33 |
-| mastered | PLAY | -0.13 | 0.01 |
+| ready | ASK | 0.73 | 0.20 |
+| missing_prereq | PLAY | -4.14 | 0.23 |
+| mastered | PLAY | -0.14 | 0.01 |
 
 ## Branch labels on retries (first `distribute` step)
 
@@ -39,6 +36,6 @@ The same step after the learner has missed it 0, 1 or 2 times in a row (after 3,
 
 | Learner | 0 misses | 1 miss | 2 misses |
 |---|---|---|---|
-| ready | ASK (+0.55) | TIE (+0.05) | TIE (-0.35) |
-| missing_prereq | PLAY (-2.73) | PLAY (-1.85) | PLAY (-2.50) |
-| mastered | PLAY (-0.13) | PLAY (-0.15) | not reached |
+| ready | ASK (+0.73) | TIE (+0.22) | TIE (-0.04) |
+| missing_prereq | PLAY (-4.14) | PLAY (-4.04) | PLAY (-2.88) |
+| mastered | PLAY (-0.14) | PLAY (-0.16) | not reached |

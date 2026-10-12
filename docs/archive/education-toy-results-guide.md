@@ -1,6 +1,6 @@
 # How to read the toy tutoring results
 
-This walks through [artifacts/education-report-prm800k.md](../artifacts/education-report-prm800k.md), the run on the three PRM800K problems (pencils, a+b=8, treeks). The built-in report ([artifacts/education-report.md](../artifacts/education-report.md)) has the same layout.
+This walks through [artifacts/education-report-prm800k.md](../../artifacts/archive/education-toy/education-report-prm800k.md), the run on the three PRM800K problems (pencils, a+b=8, treeks). The built-in report ([artifacts/education-report.md](../../artifacts/archive/education-toy/education-report.md)) has the same layout.
 
 ## The big table: one row = one tutor meeting one kind of student
 
@@ -15,7 +15,6 @@ Think of it like a taste test. Each row is one chef (the policy) cooking for one
 | `never_ask` | Does every step itself. The student only watches. | The "lecture" baseline. |
 | `always_ask` | Hands every step to the student, until the 3-miss limit forces it to step in. | The opposite extreme. |
 | `ask_on_load_bearing` | Asks on exactly the steps we flagged load-bearing and does the rest. Keeps asking after misses until the limit. | Tests whether the labels alone are a good policy. |
-| `teacher_rule` | Same as above, but takes over after 2 misses in a row. | A sensible rule a human teacher might write. |
 | `policy_gradient (9000 episodes)` | The trained tutor. It practiced on 9,000 worksheets and only sees what a real tutor could see. | The thing we're actually studying. |
 | `privileged_rule (sees mastery)` | A rule that cheats: it can read the student's hidden skill levels. | A reference for what "knowing the student" is worth. It is not the best possible tutor, just a well-informed rule. |
 
@@ -56,7 +55,7 @@ The tutor is never told this. All three students look identical at the start.
 
 ## Second table: branch labels at the first load-bearing step
 
-This is how the benchmark decides the "right answer" at one moment. Like a save game: at step A2 (writing the equations), I save the game, play it once with the tutor **asking** and once with the tutor **doing it**, finish both the same way (with `teacher_rule`), and compare final scores. I repeat this 128 times with the same dice in both copies, so the only difference is the one choice.
+This is how the benchmark decides the "right answer" at one moment. Like a save game: at step A2 (writing the equations), I save the game, play it once with the tutor **asking** and once with the tutor **doing it**, finish both the same way (with `ask_on_load_bearing`), and compare final scores. I repeat this 256 times with the same dice in both copies, so the only difference is the one choice.
 
 | Column | Meaning |
 |---|---|
@@ -72,14 +71,14 @@ The same save-game trick at A3, the first elimination step, after the student ha
 
 | Learner | 0 misses | 1 miss | 2 misses |
 |---|---|---|---|
-| ready | TIE (+0.18) | TIE (−0.20) | PLAY (−0.48) |
-| missing_prereq | PLAY (−1.54) | PLAY (−1.13) | PLAY (−2.09) |
-| mastered | PLAY (−0.23) | PLAY (−0.24) | not reached |
+| ready | TIE (+0.10) | PLAY (−0.51) | PLAY (−0.69) |
+| missing_prereq | PLAY (−3.78) | PLAY (−3.49) | PLAY (−2.25) |
+| mastered | PLAY (−0.23) | PLAY (−0.25) | not reached |
 
-Read across a row to see how the right call changes as misses pile up. For the ready student, asking a third time is clearly worse. For the student missing the prerequisite, doing it yourself is right from the start. "Not reached" means the mastered student almost never misses twice in a row, so I couldn't build that situation.
+Read across a row to see how the right call changes as misses pile up. For the ready student, asking again after a miss is already worse. For the student missing the prerequisite, doing it yourself is right from the start. "Not reached" means the mastered student almost never misses twice in a row, so I couldn't build that situation.
 
 ## Check yourself
 
 1. In `never_ask` + `mastered` the utility is 3.11 but the learning gain is only 0.03. Where does most of the 3.11 come from?
 2. `always_ask` + `missing_prereq` has the highest learning gain in the table but a negative utility. Which two columns explain the gap?
-3. At A3 the ready student's label goes from TIE to PLAY after two misses. In plain words, what is that telling a tutor?
+3. At A3 the ready student's label goes from TIE to PLAY after one miss. In plain words, what is that telling a tutor?

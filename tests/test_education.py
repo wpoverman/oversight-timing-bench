@@ -1,5 +1,8 @@
+import json
+import tempfile
 import unittest
 from dataclasses import replace
+from pathlib import Path
 
 from oversight_bench.education.env import ACTIONS, TutorEnv
 from oversight_bench.education.graph import (
@@ -11,14 +14,15 @@ from oversight_bench.education.graph import (
 from oversight_bench.education.policies import (
     LEARNERS,
     always_ask,
+    ask_on_load_bearing,
     branch_label,
     evaluate,
     features,
     never_ask,
-    teacher_rule,
     train,
 )
 from oversight_bench.education.prm800k import load_lesson
+from oversight_bench.education.prm800k_index import build_index
 
 PRIVATE_KEYS = ("mastery", "learner", "profile", "transfer")
 
@@ -69,7 +73,7 @@ class EnvironmentTests(unittest.TestCase):
         env = TutorEnv().reset("ready", seed=5)
         total = 0.0
         while not env.done:
-            total += env.step(teacher_rule(env)).reward
+            total += env.step(ask_on_load_bearing(env)).reward
         self.assertAlmostEqual(total, env.metrics()["utility"])
 
     def test_failed_step_stays_pending_and_frustration_starts_on_second_miss(self):
@@ -122,8 +126,8 @@ class PolicyTests(unittest.TestCase):
         self.assertGreater(missing["never_ask"], missing["always_ask"])
 
     def test_branch_labels_differ_for_identical_observations(self):
-        ready = branch_label(TutorEnv().reset("ready"), teacher_rule, samples=128)
-        missing = branch_label(TutorEnv().reset("missing_prereq"), teacher_rule, samples=128)
+        ready = branch_label(TutorEnv().reset("ready"), ask_on_load_bearing, samples=256)
+        missing = branch_label(TutorEnv().reset("missing_prereq"), ask_on_load_bearing, samples=256)
         self.assertEqual(ready["label"], "ASK")
         self.assertEqual(missing["label"], "PLAY")
 
@@ -170,3 +174,41 @@ class Prm800kLessonTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def graded(problem: str, ratings: list[list[int]], finish: str = "solution") -> dict:
+    steps = [
+        {
+            "completions": [{"text": f"step {n}", "rating": r} for r in step],
+            "human_completion": None,
+            "chosen_completion": step.index(1) if 1 in step else 0,
+        }
+        for n, step in enumerate(ratings)
+    ]
+    question = {"problem": problem, "ground_truth_answer": "7"}
+    return {"question": question, "label": {"steps": steps, "finish_reason": finish}}
+
+
+class Prm800kIndexTests(unittest.TestCase):
+    def test_solutions_are_grouped_by_math_problem(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "prm800k" / "data").mkdir(parents=True)
+            (root / "prm800k" / "math_splits").mkdir()
+            split = {"problem": "What is 3+4?", "unique_id": "test/algebra/1.json"}
+            split |= {"subject": "Algebra", "level": 1}
+            (root / "prm800k" / "math_splits" / "test.jsonl").write_text(json.dumps(split))
+            rows = [
+                graded("What is  3+4?", [[1], [-1, 1]]),
+                graded("What is 3+4?", [[0, -1]], finish="give_up"),
+                graded("Not a MATH problem", [[1]]),
+            ]
+            text = "\n".join(json.dumps(row) for row in rows)
+            (root / "prm800k" / "data" / "phase2_test.jsonl").write_text(text)
+            problems, solutions = build_index(root, root / "out")
+        self.assertEqual(len(solutions), 3)
+        first = next(row for row in problems if row["problem_id"] == "test/algebra/1.json")
+        self.assertEqual((first["subject"], first["split"]), ("Algebra", "test"))
+        self.assertEqual((first["graded_solutions"], first["reached_an_answer"]), (2, 1))
+        self.assertEqual(solutions[0]["first_wrong_candidate_step"], 2)
+        self.assertTrue(problems[1]["problem_id"].startswith("unmatched/"))

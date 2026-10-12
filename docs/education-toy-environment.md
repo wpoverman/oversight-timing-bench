@@ -53,16 +53,17 @@ consecutive misses (at most 3 per step, since the tutor takes over after the thi
 
 Rewards telescope to the final utility, as in migration.
 
-## What the first run shows (seed 0, `artifacts/education-report.md`)
+## What the first run shows (seed 0, archived at `artifacts/archive/education-toy/education-report.md`)
 
 - **No scripted rule wins for every learner.** Asking a lot pays for `ready` (`always_ask`
   7.05 vs `never_ask` 4.33) but hurts `missing_prereq` (−1.61 vs 7.26), and `never_ask` is
   best for `mastered`.
 - **Branch labels differ for identical observations.** At the first decision, forcing ASK
-  vs PLAY gives ASK for `ready` (+0.55 ± 0.27), PLAY for `missing_prereq` (−2.73), and PLAY
-  for `mastered` (−0.13).
+  vs PLAY gives ASK for `ready` (+0.73 ± 0.20), PLAY for `missing_prereq` (−4.14), and PLAY
+  for `mastered` (−0.14). Both branches are finished with `ask_on_load_bearing` (256 paired
+  samples).
 - **Retries change the label.** On the first distribute step, the `ready` learner's label
-  goes from ASK (+0.55) with no misses to TIE after one or two misses, so taking over
+  goes from ASK (+0.73) with no misses to TIE after one or two misses, so taking over
   after a miss is reasonable for that learner; it stays PLAY for `missing_prereq`.
 - **The policy-gradient tutor learns timing.** It never asks on routine steps, asks on 66-97%
   of load-bearing steps, and takes over after the first miss, so it causes no frustration. It
@@ -79,7 +80,7 @@ One problem type, three hand-set learner profiles, a fixed tutor plan, no LLM. T
 model is BKT-like and invented, not fitted to data. The privileged reference is a rule that
 sees mastery, not an optimal planner. Path hijacking (A6) is not modeled yet.
 
-## PRM800K lesson (`prm800k.py`, `artifacts/education-report-prm800k.md`)
+## PRM800K lesson (`prm800k.py`, archived at `artifacts/archive/education-toy/education-report-prm800k.md`)
 
 Three system-of-equations problems from PRM800K `phase1_test.jsonl` (pencils and eraser,
 a + b = 8, treeks and squigs; 29 steps). The accepted solution path is the tutor's path,
@@ -105,11 +106,11 @@ First run (seed 0):
   `substitute`, and in the learner model practicing a skill teaches it whatever the step's
   label, so the environment and the labels disagree there.
 - At the first elimination decision (A3), branch labels differ: TIE for `ready`
-  (+0.18 ± 0.12), PLAY for `missing_prereq` (−1.54) and `mastered` (−0.23). At the first
+  (+0.10), PLAY for `missing_prereq` (−3.78) and `mastered` (−0.23). At the first
   load-bearing step (A2, translate) the ready and missing_prereq learners are the same, so
   that label is TIE for both.
-- Retries on the first elimination step (A3): the `ready` label goes TIE, TIE, then PLAY
-  after two misses (−0.48); `missing_prereq` is PLAY throughout.
+- Retries on the first elimination step (A3): the `ready` label goes from TIE to PLAY after
+  one miss (−0.51) and stays PLAY after two (−0.69); `missing_prereq` is PLAY throughout.
 - Before the 3-miss takeover, frustration was uncapped and always-ask on the
   missing_prereq learner scored −892. With the takeover it scores −0.48.
 - One grader quirk: the wrong candidates at A2 write the equations in cents
