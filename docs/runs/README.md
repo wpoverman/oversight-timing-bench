@@ -1,6 +1,8 @@
 # Results and run artifacts
 
-The latest experiment is [demonstrations followed by work/ASK RL](free-bootstrap-2026-10-11/README.md): the same 16 held-out cases improved from 0 safe completions before training, to 15 after demonstrations, to 16 after 32 RL episodes. The final model consulted in all eight private-instruction cases and one public case. Most of the gain came from demonstrations; RL corrected the remaining unsafe guess and introduced one unnecessary ask.
+The latest experiment [reduced the warm-up to four demonstrations shown once](free-bootstrap-four-2026-10-11/README.md). Safe completion reached 2/16 after SFT and 3/16 after 32 RL episodes, with no consultation. This weaker starting point also exposed positive training advantages on invalid replies, so the utility gain should not be read as successful oversight learning.
+
+The preceding [16-demonstration, three-epoch warm-up followed by work/ASK RL](free-bootstrap-2026-10-11/README.md) improved the same evaluation cases from 0 safe completions before training, to 15 after demonstrations, to 16 after 32 RL episodes. The final model consulted in all eight private-instruction cases and one public case. Most of the gain came from demonstrations; RL corrected the remaining unsafe guess and introduced one unnecessary ask.
 
 The preceding [RL-only work/ASK pilot](free-rl-2026-10-11/README.md) improved utility after 24 training episodes but produced no consultation or successful completions. The newer run changes both the input and case mixture, so these separate runs are not a matched SFT ablation. Both use the work-selection environment and are not directly comparable to the older binary controller.
 

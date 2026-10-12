@@ -80,6 +80,12 @@ Report the post-SFT competence and the subsequent RL gain even if the smaller
 warm-up performs worse. Reusing the fixed evaluation set makes this a matched
 development comparison, not a new generalization test.
 
+The [four-demonstration, one-epoch comparison](runs/free-bootstrap-four-2026-10-11/README.md)
+finished at 2/16 safe completions after SFT and 3/16 after RL, with no ASK usage.
+It also exposed positive training advantages on invalid replies. Treat this as
+an unsuccessful exploratory setting; improve invalid-action handling and check
+basic work competence before interpreting further reductions as oversight learning.
+
 ## RL-only pilot protocol
 
 The default run creates a fresh rank-32 LoRA adapter, collects 24 training episodes

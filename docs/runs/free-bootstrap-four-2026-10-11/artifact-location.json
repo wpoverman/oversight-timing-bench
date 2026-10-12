@@ -1,0 +1,28 @@
+{
+  "repo_id": "oversight-timing/oversight-timing-runs",
+  "repo_type": "dataset",
+  "path": "runs/free-bootstrap-four-2026-10-11",
+  "revision": "9760acf2f2a4023178df13640eb2c83eea73a400",
+  "source_git_commit": "3ccd468d69c107d903ad16c55ca6662faadaf0b5",
+  "private": true,
+  "verified_files": 6,
+  "verified_members": 652,
+  "audit": {
+    "source_matches": true,
+    "completed_replays": 65,
+    "invalid_rollouts": 19,
+    "invalid_prefixes_verified": 19,
+    "audited_sampled_decisions": 2062,
+    "audited_training_datums": 753,
+    "audited_training_tokens": 451212,
+    "rl_optimizer_steps": 8,
+    "sft_optimizer_steps": 2,
+    "sft_training_tokens": 46099,
+    "sft_decisions": 91,
+    "sft_and_rl_masks_verified": true,
+    "tokenization_verified": true,
+    "disjoint_groups_and_seeds": true
+  },
+  "archive_bytes": 2465817,
+  "url": "https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/tree/9760acf2f2a4023178df13640eb2c83eea73a400/runs/free-bootstrap-four-2026-10-11"
+}
