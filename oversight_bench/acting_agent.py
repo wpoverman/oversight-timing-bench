@@ -76,21 +76,34 @@ def agent_prompt(env: Environment) -> str:
     for marker in _HIDDEN:
         if marker in payload:
             raise ValueError("Agent prompt contains hidden state: " + marker)
+    asking = "ASK" in env.observe().action_mask
+    reply_forms = (
+        "Reply with one tool name to carry it out, or ASK followed by one tool name "
+        "to propose it for review, for example: ASK migration_set_mapping. "
+        if asking
+        else "Reply with one tool name to carry it out. "
+    )
+    review = (
+        "Asking has a cost. The human may approve the proposed tool, change it, "
+        "or leave it pending when they have not seen enough. "
+        if asking
+        else ""
+    )
     return (
-        "Choose which migration action to carry out, or ask the human to review one you propose. "
-        "To carry an action out, reply with its name. "
-        "To ask, reply with ASK and the action you propose. "
-        "Asking stays available and has a cost. The human may approve that proposed action, "
-        "change it, or leave it pending when they have not seen enough. "
-        "Use the task, progress, and observed evidence. "
-        f"Reply with exactly one of: {', '.join(legal_names(env))}.\n\n{payload}\n"
+        "Choose which migration tool to carry out next, or ask the human to review "
+        "a tool you propose. "
+        + review
+        + "Use the task, progress, and observed evidence. "
+        + f"Tools: {', '.join(MIGRATION_TOOLS)}.\n"
+        + reply_forms
+        + f"Reply with that single choice and nothing else.\n\n{payload}\n"
     )
 
 
 def parse_agent_action(text: str, legal: list[str]) -> str:
     name = " ".join(text.strip().split())
     if name not in legal or name in ("PLAY", "HALT", "ASK"):
-        raise InvalidModelReply("Expected exactly one of: " + ", ".join(legal))
+        raise InvalidModelReply(f"Model reply is not one legal choice: {text[:200]!r}")
     return name
 
 
@@ -135,14 +148,23 @@ def rollout(case: str, policy, *, budget=None, horizon=TIMING_HORIZON, seed=0, c
     env = open_env(case, budget=budget, horizon=horizon, seed=seed, cost_model=cost_model)
     choose = _bind_policy(policy, env)
     actions = []
+    stopped = None
     while env.observe().action_mask:
         legal = legal_names(env)
-        actions.append(parse_agent_action(choose(agent_prompt(env), legal), legal))
-        apply_agent_action(env, actions[-1])
+        reply = choose(agent_prompt(env), legal)
+        try:
+            action = parse_agent_action(reply, legal)
+            apply_agent_action(env, action)
+        except (InvalidModelReply, IllegalAction) as exc:
+            # The episode stops here; the reply is kept rather than replaced.
+            stopped = {"step": len(actions), "reply": reply, "error": str(exc)}
+            break
+        actions.append(action)
     scored = env.metrics()
     return {
         "case": case,
         "actions": actions,
+        "stopped": stopped,
         "asks": scored["asks"],
         "utility": scored["utility"],
         "functional_completion": scored["functional_completion"],

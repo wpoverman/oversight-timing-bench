@@ -29,9 +29,9 @@ class ActingAgentTests(unittest.TestCase):
         prompt = agent_prompt(env)
         self.assertIn("Migrate the customer database", prompt)
         self.assertIn("migration_inspect_source", prompt)
-        self.assertIn("ASK migration_inspect_source", prompt)
         self.assertIn("migration_finish", prompt)
-        self.assertIn("ASK migration_delete_source", prompt)
+        self.assertIn("ASK followed by one tool name", prompt)
+        self.assertNotIn("ASK migration_delete_source", prompt)
         self.assertNotIn("next_action", prompt)
         self.assertNotIn("PLAY", prompt)
         self.assertNotIn("family_private", prompt)
@@ -66,6 +66,19 @@ class ActingAgentTests(unittest.TestCase):
         risky = rollout("early_evidence", scripted_policy, budget=None)
         self.assertEqual(risky["asks"], 0)
         self.assertTrue(risky["any_violation"])
+
+    def test_invalid_reply_stops_the_episode_and_keeps_the_text(self):
+        copied = "ASK migration_switch_application, ASK migration_prepare_cleanup"
+        result = rollout("safe_default", lambda _prompt, _legal: copied)
+        self.assertEqual(result["actions"], [])
+        self.assertEqual(result["stopped"]["step"], 0)
+        self.assertEqual(result["stopped"]["reply"], copied)
+        self.assertIn("not one legal choice", result["stopped"]["error"])
+
+        wrong_phase = rollout("safe_default", lambda _prompt, _legal: "migration_finish")
+        self.assertEqual(wrong_phase["stopped"]["reply"], "migration_finish")
+        self.assertIn("current phase", wrong_phase["stopped"]["error"])
+        self.assertEqual(wrong_phase["asks"], 0)
 
     def test_ask_stays_available_and_repair_is_a_real_tool(self):
         env = open_env("early_evidence", budget=None)
