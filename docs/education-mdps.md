@@ -1,6 +1,6 @@
 # How to run the education MDPs
 
-The tutor chooses ASK (the student does the step) or PLAY (the tutor does it) on each step of 42 level-1 PRM800K problems. Each problem is its own MDP. The tutor trains on 32 problems and is scored on the other 10 (the test set). Everything runs locally on a CPU: no Tinker, no LLM.
+The tutor chooses ASK (the student does the step) or PLAY (the tutor does it) on each step of 42 level-1 PRM800K problems. Each problem is its own MDP. The tutor trains on 32 problems and is scored on the other 10 (the test set). The default numeric-policy training runs locally on a CPU, without Tinker or an LLM; the optional language-policy pilot is described below.
 
 ## Setup
 

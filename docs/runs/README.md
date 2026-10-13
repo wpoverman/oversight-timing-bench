@@ -1,6 +1,8 @@
 # Results and run artifacts
 
-Start with the [200-episode report and learning curve](migration-timing-luna-200-2026-10-06/README.md). It covers the current compact-input, cost-only ASK/PLAY pilot. Safe completion remains 6/8 on the fixed evaluation set; the best measured utility was at 120 episodes, with no further improvement by 200.
+The [October 13 experiment update](2026-10-13-update.md) covers the recent free-action migration experiments, the consultation regression, and the education pilots and offline diagnostics, with links to verified private evidence.
+
+The [200-episode report and learning curve](migration-timing-luna-200-2026-10-06/README.md) covers the earlier compact-input, cost-only ASK/PLAY pilot. Safe completion remains 6/8 on the fixed evaluation set; the best measured utility was at 120 episodes, with no further improvement by 200.
 
 Full traces, summary caches, detailed metrics and [earlier experiments](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/tree/c5a9174faa548004452a39f44697b382735b9cc6/runs) live in the **private HF archive**. Git keeps the current report and the code needed to run and test the benchmark. Older report pages and migration records are preserved in a [documentation snapshot](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/tree/c5a9174faa548004452a39f44697b382735b9cc6/history/repository-reports-6edf044) and Git history.
 

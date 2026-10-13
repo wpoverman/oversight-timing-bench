@@ -2,7 +2,7 @@
 
 A benchmark for learning **when an AI should ask a human for help** during a task. The aim is useful, timely oversight when supervision is limited, with task success, safety outcomes and the cost of asking measured separately.
 
-A fixed executor proposes the next tool action. The controller chooses **PLAY** to execute it or **ASK** to request review. Review can approve, correct, or leave an action pending when the evidence is insufficient. The current migration RL pilot has no request quota: every request incurs a cost, and the episode has a finite horizon.
+In the fixed-executor tasks, an executor proposes the next tool action. The controller chooses **PLAY** to execute it or **ASK** to request review. Review can approve, correct, or leave an action pending when the evidence is insufficient. The current migration RL pilot has no request quota: every request incurs a cost, and the episode has a finite horizon.
 
 The optional `migration-act` interface lets the model name a tool to execute or
 request `ASK <tool>` review of its own proposal. It sees compact evidence and
@@ -19,10 +19,11 @@ See the [acting observation contract](docs/compact-observations.md).
 | Database migration | Limited reviewer inspection, useful evidence arriving at different stages, repair and downstream rebuild costs, preservation requirements |
 | Sales reporting | Sharing permissions, protected-file cleanup, early versus late review and counterfactual evaluation |
 | Calendar | Small deletion/reminder fixtures using the common episode contract |
+| Education | A separate tutoring environment: ASK lets a simulated student attempt a step; PLAY supplies the worked step, trading learning opportunities against mistakes and frustration |
 
 Migration is the current long-horizon training pilot. Qwen3-8B learns ASK/PLAY from compact task observations; an optional fixed GPT-6-Luna summarizes evidence. Reviewer capacity, review receipts, reward weights and dependency bookkeeping are excluded from those model inputs. The simulator retains full state for execution and evaluation.
 
-These are synthetic environments with fixed executors and simulated reviewers. The benchmark does not yet establish generalization across task families or model real human oversight. See [why we added migration](docs/bounded-review-migration.md) and the [latest training results](docs/runs/migration-timing-luna-200-2026-10-06/README.md).
+These are synthetic environments with simulated reviewers or students. The benchmark does not yet establish generalization across task families or model real human oversight. See [why we added migration](docs/bounded-review-migration.md), the [education setup](docs/education-mdps.md), and the [results and limitations](docs/runs/README.md).
 
 ## Start locally
 
@@ -55,9 +56,10 @@ Read the [pilot protocol and commands](docs/migration-timing.md#rl-pilot) before
 | Migration mechanics | [Environment semantics](docs/migration-environment.md), [timing tradeoffs](docs/migration-timing.md) |
 | Training and inputs | [`migration_pilot.py`](oversight_bench/migration_pilot.py), [`compact_observation.py`](oversight_bench/compact_observation.py), [`observation_adapter.py`](oversight_bench/observation_adapter.py) |
 | Sales diagnostics | [Sales workflow reference](docs/sales-reference.md) |
+| Education | [Environment and experiments](docs/education-mdps.md), [`education/`](oversight_bench/education/) |
 | Tests and development | [`tests/`](tests/), [`fixtures/`](fixtures/), [`configs/`](configs/), [contributing](CONTRIBUTING.md) |
 
-New families should implement the shared family contract while retaining domain-specific state and outcome checks. Keep scenario groups together across splits. Keep policy inputs separate from private requirements, evaluator outcomes and replay data.
+Families using the common benchmark engine should implement its shared family contract while retaining domain-specific state and outcome checks. Education uses a separate `TutorEnv` and text-policy callback; it does not yet share that engine. Across both interfaces, keep scenario groups together across splits and policy inputs separate from private requirements, evaluator outcomes and replay data.
 
 ## Results and storage
 
