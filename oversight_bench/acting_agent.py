@@ -24,10 +24,11 @@ from .environment import Environment
 from .families import family_for
 from .migration_timing import TIMING_HORIZON, timing_spec
 from .recording import public_state
-from .schema import IllegalAction
+from .schema import IllegalAction, copy_json
 
 LOCAL_MODEL = "Qwen/Qwen2.5-1.5B-Instruct"
 TINKER_MODEL = "Qwen/Qwen3-8B"
+ACTING_OBSERVATION_VERSION = "migration-acting-view-v2"
 _HIDDEN = (
     "family_private",
     "required_invoice_ids",
@@ -64,7 +65,15 @@ def legal_names(env: Environment) -> list[str]:
     return names
 
 
-def agent_prompt(env: Environment) -> str:
+def agent_task_view(env: Environment) -> dict:
+    """Public task evidence plus a bounded summary of observed work execution.
+
+    The checkpoint's execution journal records the agent's own tool calls and
+    whether they ran. Read only those fields, never world contents or review
+    results. Unlike ``env.trace``, this journal survives clone/restore and exists
+    when optional trace recording is disabled. Unique completed tools keep the
+    summary bounded even after repeated asks or report generation.
+    """
     raw = asdict(env.observe())
     view = {
         "task": env.instance.public_task,
@@ -72,6 +81,35 @@ def agent_prompt(env: Environment) -> str:
     }
     task_view = compact_task_view(view)
     task_view.pop("next_action", None)
+    completed = []
+    last_execution = None
+    for event in env.snapshot().world.events:
+        operation = event["operation"]
+        tool = operation["tool"] if operation is not None else None
+        if tool is not None and tool not in MIGRATION_TOOLS:
+            raise ValueError("Unknown tool in migration execution history")
+        status = "not_executed" if tool is None else "completed" if event["ok"] else "failed"
+        last_execution = {"tool": tool, "status": status}
+        if status == "completed" and tool not in completed:
+            completed.append(tool)
+    task_view["progress"]["completed_tools"] = completed
+    task_view["last_execution"] = last_execution
+    artifacts = view["observation"]["context"]["migration"]["artifacts"]
+    if "billing_exports" in artifacts:
+        exports = artifacts["billing_exports"]
+        # Only ordinary observed progress: no consumer IDs, dependency rules,
+        # queue, rebuild counters, or work costs. A repair can make reports stale.
+        task_view["progress"]["billing_reports"] = {
+            "ready": min(
+                exports["materialized_count"], exports["consumer_count"] - exports["pending_count"]
+            ),
+            "total": exports["consumer_count"],
+        }
+    return copy_json(task_view)
+
+
+def agent_prompt(env: Environment) -> str:
+    task_view = agent_task_view(env)
     payload = json.dumps(task_view, ensure_ascii=False, separators=(",", ":"))
     for marker in _HIDDEN:
         if marker in payload:
