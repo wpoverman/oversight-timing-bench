@@ -152,11 +152,12 @@ class MigrationFamily:
         return ToolAction("migration_" + phase, arguments)
 
     def agent_tools(self, snapshot: Snapshot) -> list[ToolAction]:
-        """Tools the acting model may execute now, with arguments fixed by public state.
+        """Tools that can execute in this phase. Arguments stay fixed by public state.
 
-        The phase tool is the pending proposal. At cutover, a repair copies source
-        rows for invoice differences already present in the public comparison. At
-        cleanup, archiving is the alternative to deleting the source.
+        The acting model is offered the whole tool list and must pick one. A name
+        outside this list is rejected rather than replaced with the phase tool.
+        At cutover, repair is executable when the public comparison shows differing
+        invoices. At cleanup, archiving is executable as well as deletion.
         """
         data = snapshot.world.family_data
         exports = data.get("billing_exports")
