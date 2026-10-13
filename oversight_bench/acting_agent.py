@@ -240,6 +240,7 @@ class TinkerAgent:
         self.model_id = model_id
 
     def complete(self, prompt: str, legal: list[str]) -> str:
+        del legal
         if not os.environ.get("TINKER_API_KEY"):
             raise RuntimeError("TINKER_API_KEY is unset. Refusing to contact Thinking Machines.")
         import tinker
@@ -260,9 +261,8 @@ class TinkerAgent:
             if len(result.sequences) != 1:
                 raise RuntimeError("Tinker sample did not return exactly one sequence")
             text = tokenizer.decode(result.sequences[0].tokens, skip_special_tokens=True)
-            action = parse_agent_action(text, legal)
             status = "success"
-            return action
+            return text
         except KeyboardInterrupt:
             status = "interrupted"
             raise
