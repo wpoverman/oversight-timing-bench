@@ -155,6 +155,50 @@ class TutorEnv:
             "action_mask": self.legal_actions(),
         }
 
+    def observe_text(self) -> dict:
+        """A language-policy view, without gold skills, importance or private mastery.
+
+        Expose only the current planned step and events that already happened.
+        The planned step is visible to the tutor; ASK lets the student attempt it
+        rather than having the tutor supply that worked step. The student remains
+        the existing simulator. This view does not change its learning dynamics.
+        """
+        s = self._state
+        if self.done:
+            return {"episode_finished": True, "legal_actions": []}
+        problem = s.lesson.problems[s.problem_index]
+        history = []
+        for event in s.trace:
+            earlier = s.lesson.problems[event["problem"]]
+            attempted = event["action"] == "ASK"
+            # Some PRM steps have no recorded wrong candidate. Do not invent a
+            # mathematical response when the simulator returns its sentinel.
+            missing = attempted and not event["correct"] and event["result"] == "unrecognized"
+            history.append(
+                {
+                    "turn": event["decision"] + 1,
+                    "problem_number": event["problem"] + 1,
+                    "actor": "student" if attempted else "tutor",
+                    "work_before": earlier.display(event["state"]),
+                    "response": None if missing else earlier.display(event["result"]),
+                    "outcome": ("correct" if event["correct"] else "incorrect")
+                    if attempted
+                    else "worked_example",
+                }
+            )
+        return {
+            "problem": problem.text,
+            "current_work": None if s.node == problem.start else problem.display(s.node),
+            "proposed_step": problem.display(self.proposed_move().target),
+            "interaction_history": history,
+            "progress": {
+                "problem_number": s.problem_index + 1,
+                "problems_total": len(s.lesson.problems),
+                "decisions_remaining": s.horizon - s.decisions,
+            },
+            "legal_actions": self.legal_actions(),
+        }
+
     def step(self, action: str) -> StepResult:
         if self.done:
             raise ValueError("Episode is over")

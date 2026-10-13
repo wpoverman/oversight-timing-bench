@@ -35,5 +35,10 @@ def make_problem(entry: dict) -> Problem:
         for source, target, step in zip(nodes[:-1], nodes[1:], entry["steps"], strict=True)
     )
     return Problem(
-        text=entry["problem"], nodes=tuple(nodes), start=nodes[0], goal=nodes[-1], moves=moves
+        text=entry["problem"],
+        nodes=tuple(nodes),
+        start=nodes[0],
+        goal=nodes[-1],
+        moves=moves,
+        node_text=dict(zip(nodes, [entry["problem"], *(s["text"] for s in entry["steps"])])),
     )

@@ -87,10 +87,13 @@ class Learner:
             self._learn(move.skill, self.profile.practice_gain)
             return True, move.target
         self._learn(move.skill, self.profile.feedback_gain)
-        if len(move.pitfalls) == 1:
-            return False, next(iter(move.pitfalls))
-        if move.pitfalls:
-            return False, rng.choice(sorted(move.pitfalls))
+        pitfalls = move.pitfalls
+        if move.skill in self.profile.missing_prerequisite and move.prerequisite_pitfalls:
+            pitfalls = move.prerequisite_pitfalls
+        if len(pitfalls) == 1:
+            return False, next(iter(pitfalls))
+        if pitfalls:
+            return False, rng.choice(sorted(pitfalls))
         return False, "unrecognized"
 
     def watch(self, move: Move) -> None:

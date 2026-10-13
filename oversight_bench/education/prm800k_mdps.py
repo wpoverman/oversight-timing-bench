@@ -141,7 +141,9 @@ def lessons(split: str) -> tuple[Lesson, ...]:
     return tuple(out)
 
 
-POLICIES = ("never_ask", "always_ask", "ask_on_load_bearing", "privileged_rule")
+PUBLIC_POLICIES = ("never_ask", "always_ask", "ask_once_then_play")
+GOLD_POLICIES = ("ask_on_load_bearing", "gold_group_history")
+POLICIES = (*PUBLIC_POLICIES, *GOLD_POLICIES, "privileged_rule")
 
 
 def run(episodes: int = 9000, seed: int = 0, eval_episodes: int = 300) -> dict:
@@ -172,8 +174,15 @@ def report(outcome: dict) -> str:
         "",
         f"Local policy-gradient tutor, {outcome['episodes']} training episodes on the train "
         f"MDPs, seed {outcome['seed']}. Costs: env.HAND_OVER_COSTS {HAND_OVER_COSTS}. "
-        "Mean utility per episode (one episode = one problem). `privileged_rule` sees the "
-        "learner's hidden mastery, so it is a reference, not a fair competitor.",
+        "Mean utility per episode (one episode = one problem). Transfer gain is a "
+        "synthetic mastery-model estimate, not measured student transfer performance.",
+        "",
+        "Public baselines use only executed history and legal actions. `trained`, "
+        "`ask_on_load_bearing`, and `gold_group_history` receive supplied gold skill or "
+        "importance labels: these are same-information comparisons for the numeric "
+        "controller, but extra-information references for a text-only tutor. "
+        "`privileged_rule` additionally sees hidden mastery. Similar train/test scores "
+        "alone do not establish absence of overfitting or mathematical generalization.",
     ]
     for split in ("test", "train"):
         lines += [
@@ -201,7 +210,7 @@ def report(outcome: dict) -> str:
             f"| {learner} | {rate(row['ask_rate_load_bearing'])} | {rate(row['ask_rate_routine'])}"
             f" | {row['asks']:.1f} | {row['frustration']:.2f} |"
         )
-    fair = POLICIES[:3]
+    fair = (*PUBLIC_POLICIES, *GOLD_POLICIES)
     gaps = []
     for learner in LEARNERS:
         best = max(fair, key=lambda name: results["test", name, learner]["utility"])
@@ -210,7 +219,12 @@ def report(outcome: dict) -> str:
             - results["test", best, learner]["utility"]
         )
         gaps.append(f"{learner}: {gap:+.2f} vs {best}")
-    lines += ["", "## Trained minus best fixed rule (test)", "", "; ".join(gaps) + "."]
+    lines += [
+        "",
+        "## Numeric tutor minus best rule without hidden mastery (test)",
+        "",
+        "; ".join(gaps) + ". These comparisons include gold-label rules.",
+    ]
     lines += ["", "## Learned weights (ASK minus PLAY logit per feature)", ""]
     weights = outcome["weights"]
     lines += [

@@ -33,6 +33,10 @@ class Move:
     on_tutor_path: bool = True
     # Per-step label. None means the lesson decides from the skill (Lesson.load_bearing).
     load_bearing: bool | None = None
+    # Optional causal error model for the synthetic diagnostic suite. These
+    # responses occur only while this skill's prerequisite is missing. The
+    # original lessons leave this empty and retain their original behavior.
+    prerequisite_pitfalls: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -42,6 +46,11 @@ class Problem:
     start: str
     goal: str
     moves: tuple[Move, ...]
+    # Public mathematical text, separate from internal node IDs used for lookup.
+    node_text: dict[str, str] = field(default_factory=dict)
+
+    def display(self, node: str) -> str:
+        return self.node_text.get(node, node)
 
     def tutor_path_skills(self) -> tuple[str, ...]:
         """Skills used along the tutor's planned path, in order."""
@@ -63,6 +72,8 @@ class Problem:
         for move in self.moves:
             if state in move.pitfalls:
                 return "pitfall", move.pitfalls[state]
+            if state in move.prerequisite_pitfalls:
+                return "pitfall", move.prerequisite_pitfalls[state]
         return "unknown", None
 
 

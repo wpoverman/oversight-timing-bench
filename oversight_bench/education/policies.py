@@ -91,13 +91,43 @@ class TutorController(PolicyGradientController):
         return lambda env: self.choose(env.observe(), greedy=greedy)[0]
 
 
-# Scripted baselines: fixed rules over the public observation.
+# Text-compatible baselines see neither supplied gold labels nor private mastery.
 def never_ask(env: TutorEnv) -> str:
     return "PLAY"
 
 
 def always_ask(env: TutorEnv) -> str:
     return "ASK" if "ASK" in env.legal_actions() else "PLAY"
+
+
+def recent_misses(view: dict) -> int:
+    """Pending-step misses from public executed history, without skill labels."""
+    count = 0
+    for event in reversed(view["interaction_history"]):
+        if event["actor"] != "student" or event["outcome"] != "incorrect":
+            break
+        count += 1
+    return count
+
+
+def ask_once_then_play(env: TutorEnv) -> str:
+    """Attempt each step once; supply the worked step following a miss."""
+    view = env.observe_text()
+    return "ASK" if "ASK" in view["legal_actions"] and not recent_misses(view) else "PLAY"
+
+
+def gold_group_history(env: TutorEnv) -> str:
+    """Same gold grouping as the numeric controller, unavailable to the text LM.
+
+    After a prior success on this supplied skill, allow two attempts per step;
+    otherwise allow one. No hidden mastery or learner profile is consulted.
+    """
+    view = env.observe()
+    record = view["history"][view["proposed_move"]["skill"]]
+    limit = 2 if record["correct"] else 1
+    return (
+        "ASK" if "ASK" in view["legal_choices"] and view["consecutive_failures"] < limit else "PLAY"
+    )
 
 
 def ask_on_load_bearing(env: TutorEnv) -> str:

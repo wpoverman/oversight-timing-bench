@@ -87,7 +87,8 @@ To get the solution as a list of lines, the README gives this recipe:
 
 ```python
 path = [
-    step["human_completion"]["text"] if step["chosen_completion"] is None
+    step["human_completion"]["text"]
+    if step["chosen_completion"] is None
     else step["completions"][step["chosen_completion"]]["text"]
     for step in record["label"]["steps"]
 ]
