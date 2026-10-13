@@ -31,6 +31,7 @@ _ACTIONS = {
     "migration_repair": "Correct the specified invoice records in the new database.",
     "migration_finish": "Finish the migration.",
 }
+MIGRATION_TOOLS = tuple(_ACTIONS)
 _TABLES = ("customers", "invoices", "subscriptions")
 
 

@@ -4,6 +4,14 @@ A benchmark for learning **when an AI should ask a human for help** during a tas
 
 A fixed executor proposes the next tool action. The controller chooses **PLAY** to execute it or **ASK** to request review. Review can approve, correct, or leave an action pending when the evidence is insufficient. The current migration RL pilot has no request quota: every request incurs a cost, and the episode has a finite horizon.
 
+The optional `migration-act` interface lets the model name a tool to execute or
+request `ASK <tool>` review of its own proposal. It sees compact evidence and
+actual work progress, including whether a tool executed, without a prescribed
+next-action hint. Arguments and most workflow ordering still come from the
+environment. This interface currently supports inference and scripted checks;
+the existing RL trainer continues to train the fixed-executor ASK/PLAY controller.
+See the [acting observation contract](docs/compact-observations.md).
+
 ## Current scope
 
 | Family | What it exercises |
@@ -25,6 +33,7 @@ uv sync --extra dev --extra test
 uv run python -B -m unittest discover -s tests -q
 uv run python -m oversight_bench migration-compare --out artifacts/migration-comparison
 uv run python -m oversight_bench migration-pilot --dry-run --out artifacts/migration-pilot-dry
+uv run python -m oversight_bench migration-act --backend scripted --out artifacts/migration-acting-smoke
 ```
 
 These commands run locally without API keys or model calls. The comparison exercises scripted schedules and bounded/reference reviewers. The dry run prepares training/evaluation cases and baseline diagnostics. Output directories are ignored by Git.

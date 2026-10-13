@@ -178,6 +178,26 @@ class Environment:
     def metrics(self):
         return metrics(self.instance, self._state)
 
+    def stage_tool(self, action: ToolAction) -> None:
+        """Replace the frozen proposal with a tool the acting model is allowed to run."""
+        state = self._state
+        if state.terminated or state.truncated:
+            raise IllegalAction("Episode is terminal")
+        family = family_for(self.instance)
+        if family is None or not hasattr(family, "agent_tools"):
+            raise IllegalAction("This task has no agent tools")
+        matched = next(
+            (
+                tool
+                for tool in family.agent_tools(state)
+                if tool.tool == action.tool and tool.arguments == action.arguments
+            ),
+            None,
+        )
+        if matched is None:
+            raise IllegalAction("Tool is not legal in the current phase")
+        state.pending_action = ToolAction(matched.tool, copy_json(matched.arguments))
+
     def step(self, action: OversightAction | str) -> StepResult:
         try:
             action = OversightAction(action)
