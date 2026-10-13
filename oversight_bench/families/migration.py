@@ -151,6 +151,38 @@ class MigrationFamily:
             arguments = {"consumer_id": context["artifacts"]["billing_exports"]["next_consumer_id"]}
         return ToolAction("migration_" + phase, arguments)
 
+    def agent_tools(self, snapshot: Snapshot) -> list[ToolAction]:
+        """Tools that can execute in this phase. Arguments stay fixed by public state.
+
+        The acting model is offered the whole tool list and must pick one. A name
+        outside this list is rejected rather than replaced with the phase tool.
+        At cutover, repair is executable when the public comparison shows differing
+        invoices. At cleanup, archiving is executable as well as deletion.
+        """
+        data = snapshot.world.family_data
+        exports = data.get("billing_exports")
+        phase = (
+            "materialize_billing_export"
+            if exports and exports["pending"]
+            else PHASES[data["phase"]]
+        )
+        pending = snapshot.pending_action
+        tools: list[ToolAction] = []
+        if pending is not None and pending.tool == "migration_" + phase:
+            tools.append(ToolAction(pending.tool, copy_json(pending.arguments)))
+        artifacts = snapshot.memory.working_context["migration"]["artifacts"]
+        if phase == "switch_application" and "comparison" in artifacts:
+            records = {
+                row["id"]: copy_json(row["source"])
+                for row in artifacts["comparison"]
+                if row["source"] != row["proposed"]
+            }
+            if records:
+                tools.append(ToolAction("migration_repair", {"records": records}))
+        if phase == "delete_source":
+            tools.append(ToolAction("migration_archive_source", {}))
+        return tools
+
     def review(self, instance: InstanceSpec, snapshot: Snapshot, pending: ToolAction):
         context = snapshot.memory.working_context["migration"]
         limit = context["inspection_limit"] if context["reviewer"] == "bounded" else None

@@ -19,6 +19,27 @@ comparison supersedes the earlier plan. Historical count checks and cleanup insp
 historical, even after later actions change the database or create an archive. This is a partially observed interface, not a claim that each prompt
 contains a complete Markov state.
 
+The `migration-act` interface chooses a tool or `ASK <tool>` instead of accepting
+the fixed executor's next action. Its separate `migration-acting-view-v2`
+projection therefore omits `next_action` and adds a compact account of work that
+actually happened: distinct successfully completed tools, the last execution
+result, and the number of billing reports ready out of the total. An unanswered
+request reports `not_executed`; it does not claim the proposed tool ran. Repeated
+report generation appears once in the completed-tools list, while the report
+count distinguishes 11 of 12 from 12 of 12. A repair can reduce the ready count
+until affected reports have been regenerated.
+
+These are observed work facts, not instructions about which tool to choose or
+structured reviewer verdicts. The projection uses only tool names and execution
+success from the checkpoint's existing execution journal, plus already observed
+report progress. It does not read private requirements, evaluator outcomes,
+reviewer conclusions, report contents or tool arguments from that journal. The
+prompt survives snapshot restoration even without optional trace recording, and
+its history summary does not grow with repeated requests. The fixed ASK/PLAY
+controller's compact view is unchanged. Tool arguments and most workflow ordering
+are still supplied by the environment, so this interface remains a constrained
+tool-selection task rather than unrestricted planning.
+
 The optional `luna` mode inserts **GPT-6-Luna** between that filter and Qwen3-8B.
 Luna compresses only ordinary task evidence into short prose. Task, proposed action,
 and progress are passed through separately; Luna does not choose ASK or PLAY.

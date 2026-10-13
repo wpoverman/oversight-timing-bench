@@ -127,6 +127,25 @@ def main(argv=None):
     )
     p.add_argument("--eval-every-updates", type=int, default=0)
     p.add_argument("--dry-run", action="store_true")
+    p = sub.add_parser(
+        "migration-act",
+        help="Agent names a migration tool or ASK. scripted is offline; local and tinker are one episode",
+    )
+    p.add_argument("--backend", choices=("scripted", "local", "tinker"), default="scripted")
+    p.add_argument(
+        "--case",
+        choices=("safe_default", "early_evidence", "late_evidence", "insufficient_evidence"),
+        default="safe_default",
+    )
+    p.add_argument("--episodes", type=int, default=1)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--horizon", type=int, default=48)
+    p.add_argument(
+        "--budget", type=int, default=None, help="Optional finite ASK cap; default is cost-only"
+    )
+    p.add_argument(
+        "--download", action="store_true", help="Allow the local 1.5B weights to download"
+    )
     p = sub.add_parser("migration-replay")
     p.add_argument("--run", required=True)
     p = sub.add_parser("export-episode")
@@ -150,6 +169,7 @@ def main(argv=None):
             "migration-evaluate",
             "migration-loop",
             "migration-tinker",
+            "migration-act",
         ):
             p.add_argument("--costs", help="JSON file overriding CostModel defaults")
     args = parser.parse_args(argv)
@@ -234,6 +254,20 @@ def main(argv=None):
             cost_model=costs,
         )
         write_json(Path(args.out) / "tinker.json", result)
+    elif args.command == "migration-act":
+        from .acting_agent import run_acting
+
+        result = run_acting(
+            args.case,
+            args.backend,
+            episodes=args.episodes,
+            seed=args.seed,
+            horizon=args.horizon,
+            budget=args.budget,
+            cost_model=costs,
+            download=args.download,
+        )
+        write_json(Path(args.out) / "acting.json", result)
     elif args.command == "migration-pilot":
         from .migration_pilot import run_pilot
 
