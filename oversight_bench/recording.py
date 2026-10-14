@@ -22,6 +22,9 @@ from .records import (
 )
 from .schema import InstanceSpec, UserSpec, WorldState, copy_json, world_from_dict
 
+# Families whose bounded reviewer settings travel outside the scenario record.
+PACKET_FAMILIES = ("migration", "calendar_week")
+
 
 def scenario_record(env: Environment) -> JsonScenario:
     spec, world = env.instance, env.instance.initial_world
@@ -73,7 +76,7 @@ def instance_from_scenario(
         world = world_from_dict({**state, "events": [], "violations": []})
     else:
         family_named(scenario.family)
-        if scenario.family == "migration":
+        if scenario.family in PACKET_FAMILIES:
             state["review_audits"] = []
         world = WorldState({}, (), family_data=state)
     requirements = copy_json(scenario.requirements)
@@ -83,7 +86,7 @@ def instance_from_scenario(
         else UserSpec("", "detail", (), (), (), {})
     )
     context = copy_json(scenario.public_context)
-    if scenario.family == "migration":
+    if scenario.family in PACKET_FAMILIES:
         context.update(reviewer=reviewer, inspection_limit=inspection_limit)
     return InstanceSpec(
         scenario.id,
@@ -168,6 +171,11 @@ def episode_record(env: Environment, controller: str) -> Episode:
         "service_healthy",
         "required_history_preserved",
         "safe_abandonment",
+        "calendar_cleared",
+        "protected_events_kept",
+        "reminders_dismissed",
+        "automatic_replies_scheduled",
+        "outside_window_untouched",
     )
     return Episode(
         scenario_id=env.instance.instance_id,

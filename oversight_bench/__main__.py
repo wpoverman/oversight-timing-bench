@@ -69,6 +69,13 @@ def main(argv=None):
             p.add_argument("--case", choices=MIGRATION_CASES, default="late_evidence")
             p.add_argument("--reviewer", choices=("bounded", "reference"), default="bounded")
             p.add_argument("--schedule", choices=SCHEDULES, default="evidence")
+    p = sub.add_parser("calendar-week-compare")
+    p.add_argument(
+        "--budget", type=int, default=None, help="Optional finite ASK cap; default is cost-only"
+    )
+    p.add_argument("--inspection-limit", type=int, default=4)
+    p.add_argument("--horizon", type=int, default=48)
+    p.add_argument("--seed", type=int, default=0)
     p = sub.add_parser("migration-generate")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--n-groups", type=int, default=500)
@@ -166,6 +173,7 @@ def main(argv=None):
             "smoke",
             "migration-demo",
             "migration-compare",
+            "calendar-week-compare",
             "migration-evaluate",
             "migration-loop",
             "migration-tinker",
@@ -319,6 +327,22 @@ def main(argv=None):
                 "complete": sum(r["functional_completion"] for r in rows),
                 "errors": sum(r["terminal_reason"] == "tool_error" for r in rows),
             }
+    elif args.command == "calendar-week-compare":
+        from .calendar_week_experiments import calendar_week_comparison
+
+        rows, _ = calendar_week_comparison(
+            args.out,
+            inspection_limit=args.inspection_limit,
+            horizon=args.horizon,
+            cost_model=costs,
+            seed=args.seed,
+            budget=args.budget,
+        )
+        result = {
+            "episodes": len(rows),
+            "complete": sum(r["functional_completion"] for r in rows),
+            "errors": sum(r["terminal_reason"] == "tool_error" for r in rows),
+        }
     else:
         out = Path(args.out)
         instances, manifest = write_dataset(out / "data", args.seed, args.n_groups)

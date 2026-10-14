@@ -10,9 +10,10 @@ from __future__ import annotations
 from ..schema import InstanceSpec
 from .base import TaskFamily
 from .calendar import CalendarFamily
+from .calendar_week import CalendarWeekFamily
 from .migration import MigrationFamily
 
-_FAMILIES: tuple[TaskFamily, ...] = (CalendarFamily(), MigrationFamily())
+_FAMILIES: tuple[TaskFamily, ...] = (CalendarFamily(), CalendarWeekFamily(), MigrationFamily())
 
 
 def family_named(name: str) -> TaskFamily:
