@@ -32,6 +32,7 @@ _ACTIONS = {
     "migration_finish": "Finish the migration.",
 }
 MIGRATION_TOOLS = tuple(_ACTIONS)
+MIGRATION_TOOL_DESCRIPTIONS = dict(_ACTIONS)
 _TABLES = ("customers", "invoices", "subscriptions")
 
 
