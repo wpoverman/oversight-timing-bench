@@ -88,8 +88,10 @@ In the private_reason case, the plan review has nothing to correct in its first 
 
 ## Files
 
-- `comparison.md`, `settings.json`, `episodes.jsonl`: the comparison table, its settings, and per-episode metrics.
-- `artifact-checksums.json`: SHA-256 for all 53 files of the full local bundle (134 MB of per-episode scenario and episode records). The bundle is not committed and not uploaded to the HF archive.
+- `comparison.md`: the comparison table as written by the command.
+- `artifact-checksums.json`: SHA-256 for all 53 files of the full local bundle (134 MB). The bundle holds `settings.json`, per-episode metrics in `episodes.jsonl`, and a scenario and episode record per run. It is not committed (`.gitignore` keeps JSON evidence out of `docs/runs/`) and not uploaded to the HF archive.
+
+Settings: inspection limit 4, horizon 48, seed 0, no ask budget, default `CostModel`, reviewer contract `calendar-week-packet-v1`.
 
 ## Reproduce and verify
 
