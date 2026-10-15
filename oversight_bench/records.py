@@ -79,6 +79,7 @@ class Observation(Record):
 
     context: JsonObject
     proposed_action: Action | None = None
+    selection_pending: bool = Field(default=False, exclude_if=lambda value: not value)
     asks_remaining: Count | None
     steps_remaining: Count
     legal_choices: list[Choice]
@@ -90,7 +91,12 @@ class Observation(Record):
             raise ValueError("Duplicate legal choice")
         if "ASK" in self.legal_choices and self.asks_remaining == 0:
             raise ValueError("ASK requires remaining budget")
-        if self.legal_choices and (self.proposed_action is None or self.steps_remaining == 0):
+        if self.selection_pending and (self.proposed_action is not None or not self.legal_choices):
+            raise ValueError("Pending selection requires an active state without a proposal")
+        if self.legal_choices and (
+            (self.proposed_action is None and not self.selection_pending)
+            or self.steps_remaining == 0
+        ):
             raise ValueError("An active state needs a proposal and remaining horizon")
         if len({item.id for item in self.evidence}) != len(self.evidence):
             raise ValueError("Evidence IDs must be unique within an observation")
@@ -132,6 +138,8 @@ class Step(Record):
             if not isinstance(self.tool_result, dict) or self.tool_result.get("ok") is not False:
                 raise ValueError("A rejected attempt must record a failed tool result")
             return self
+        if self.observation.selection_pending:
+            raise ValueError("Select a proposed action before execution or consultation")
         if (self.choice == "ASK") != (self.feedback is not None):
             raise ValueError("Exactly ASK steps must record feedback")
         if self.choice == "PLAY" and self.executed_action != self.observation.proposed_action:

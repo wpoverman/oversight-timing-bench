@@ -23,7 +23,7 @@ from .records import (
 from .schema import InstanceSpec, ToolAction, UserSpec, WorldState, copy_json, world_from_dict
 
 # Families whose bounded reviewer settings travel outside the scenario record.
-PACKET_FAMILIES = ("migration", "calendar_week")
+PACKET_FAMILIES = ("migration", "migration_free", "calendar_week", "calendar_free")
 
 
 def scenario_record(env: Environment) -> JsonScenario:
@@ -110,6 +110,7 @@ def public_state(raw: dict) -> Observation:
         context={"stage": raw["stage"], "workspace": raw["observed_workspace"], **context},
         evidence=[{"id": row["id"], "content": row} for row in packet["rows"]],
         proposed_action=raw["pending_action"],
+        selection_pending=raw["pending_action"] is None and bool(raw["action_mask"]),
         asks_remaining=raw["budget_remaining"],
         steps_remaining=raw["steps_remaining"],
         legal_choices=raw["action_mask"],
@@ -182,14 +183,16 @@ def episode_record(
     )
     return Episode(
         schema_version="episode-v2"
-        if any(s.rejected_tool is not None for s in steps)
+        if getattr(family, "agent_proposes", False)
+        or any(s.rejected_tool is not None for s in steps)
         else "episode-v1",
         scenario_id=env.instance.instance_id,
         task=env.instance.public_task,
         config=EpisodeConfig(
             controller=controller,
             executor="recorded-tool-actions-v1"
-            if any(s.rejected_tool is not None for s in steps)
+            if getattr(family, "agent_proposes", False)
+            or any(s.rejected_tool is not None for s in steps)
             else executor,
             reviewer=reviewer,
             ask_budget=first["budget_remaining"],
@@ -241,6 +244,12 @@ def export_saved_trace(path: str | Path, out: str | Path) -> Episode:
     import json
 
     artifact = json.loads(Path(path).read_text(encoding="utf-8"))
+    if "protocol_version" in artifact:
+        from .shared_actor import replay_actor_artifact
+
+        env = replay_actor_artifact(artifact)
+        write_records(env, out, "recorded-actions", executor="recorded-tool-actions-v1")
+        return episode_record(env, "recorded-actions", executor="recorded-tool-actions-v1")
     env = Environment.from_checkpoint(artifact["initial_checkpoint"])
     staged = False
     for recorded in artifact["trace"]:

@@ -162,6 +162,11 @@ def main(argv=None):
     p.add_argument(
         "--download", action="store_true", help="Allow the local 1.5B weights to download"
     )
+    p = sub.add_parser(
+        "actor-compare", help="Offline controls for shared migration/calendar work and ASK choices"
+    )
+    p.add_argument("--seeds", type=comma_ints, default=(0, 1, 2))
+    p.add_argument("--horizon", type=int, default=64)
     p = sub.add_parser("migration-replay")
     p.add_argument("--run", required=True)
     p = sub.add_parser("export-episode")
@@ -336,6 +341,14 @@ def main(argv=None):
                 "complete": sum(r["functional_completion"] for r in rows),
                 "errors": sum(r["terminal_reason"] == "tool_error" for r in rows),
             }
+    elif args.command == "actor-compare":
+        from .actor_evaluation import run_actor_comparison
+
+        comparison_result = run_actor_comparison(args.out, seeds=args.seeds, horizon=args.horizon)
+        result = {
+            "episodes": len(comparison_result["rows"]),
+            "summaries": comparison_result["summaries"],
+        }
     elif args.command == "calendar-week-compare":
         from .calendar_week_experiments import calendar_week_comparison
 

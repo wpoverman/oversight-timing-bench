@@ -71,6 +71,10 @@ def label_checkpoint(
     if continuation != "never_ask":
         raise ValueError("v0 labels specify only the never_ask continuation")
     env = Environment.from_checkpoint(checkpoint)
+    from .families import family_for
+
+    if getattr(family_for(env.instance), "agent_proposes", False):
+        raise ValueError("Free-action labels need an explicit work-action continuation policy")
     if not env.observe().action_mask:
         raise ValueError("Counterfactual labeling requires a nonterminal state")
     if cost_model is not None:
