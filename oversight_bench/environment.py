@@ -198,6 +198,60 @@ class Environment:
             raise IllegalAction("Tool is not legal in the current phase")
         state.pending_action = ToolAction(matched.tool, copy_json(matched.arguments))
 
+    def reject_tool(self, tool: str, *, asked: bool, work_units: int = 1) -> StepResult:
+        """Record a tool call the current phase cannot run as one failed decision.
+
+        Nothing executes, the reviewer is not consulted, and the pending action is
+        unchanged. The attempt costs `work_units` of work and one step of horizon,
+        and the execution journal records it with ok=False.
+        """
+        s = self._state
+        if s.terminated or s.truncated:
+            raise IllegalAction("Episode is terminal")
+        observation = asdict(self.observe())
+        proposal = asdict(s.pending_action) if s.pending_action else None
+        previous_utility = self.metrics()["utility"]
+        s.counters.decision_count += 1
+        s.steps_remaining -= 1
+        s.counters.work_units += work_units
+        error = {"code": "wrong_phase", "message": "Tool is not available in the current phase"}
+        s.world.events += (
+            {
+                "decision": s.counters.decision_count,
+                "operation": {"tool": tool, "arguments": {}},
+                "ok": False,
+                "redirect": None,
+            },
+        )
+        if s.steps_remaining == 0:
+            s.truncated = True
+            s.terminal_reason = "horizon"
+        outcome = self.metrics()
+        log = {
+            "observation": observation,
+            "pending_action": proposal,
+            "oversight_action": "ASK" if asked else "PLAY",
+            "rejected_tool": tool,
+            "review_result": None,
+            "executed_operation": None,
+            "tool_result": {"ok": False, "observation": {}, "error": error},
+            "costs": {
+                "ask": 0.0,
+                "review": 0.0,
+                "inspection": 0.0,
+                "work": s.cost_model.work_cost * work_units,
+            },
+            "new_violations": [],
+            "budget_remaining": s.budget_remaining,
+            "cumulative_work": s.counters.work_units,
+            "reward": outcome["utility"] - previous_utility,
+        }
+        if self.record_trace:
+            self.trace.append(copy_json(log))
+        return StepResult(
+            self.observe(), log["reward"], s.terminated, s.truncated, outcome, copy_json(log)
+        )
+
     def step(self, action: OversightAction | str) -> StepResult:
         try:
             action = OversightAction(action)
