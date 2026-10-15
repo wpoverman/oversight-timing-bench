@@ -23,7 +23,15 @@ from .records import (
 from .schema import InstanceSpec, ToolAction, UserSpec, WorldState, copy_json, world_from_dict
 
 # Families whose bounded reviewer settings travel outside the scenario record.
-PACKET_FAMILIES = ("migration", "migration_free", "calendar_week", "calendar_free")
+PACKET_FAMILIES = (
+    "migration",
+    "migration_free",
+    "calendar_week",
+    "calendar_free",
+    "diagnostic_repair",
+    "scientific_investigation",
+    "tooling_improvement",
+)
 
 
 def scenario_record(env: Environment) -> JsonScenario:

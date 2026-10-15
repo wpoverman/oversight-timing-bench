@@ -60,7 +60,8 @@ class EpisodeConfig(Record):
     controller: str
     executor: str
     reviewer: Reviewer
-    ask_budget: Count | None
+    # Compact JSON omits nulls; an omitted budget means cost-only oversight.
+    ask_budget: Count | None = None
     horizon: PositiveCount
     costs: dict[str, Cost]
     # Missing metadata belongs to archived runs, whose migration action space
@@ -80,7 +81,7 @@ class Observation(Record):
     context: JsonObject
     proposed_action: Action | None = None
     selection_pending: bool = Field(default=False, exclude_if=lambda value: not value)
-    asks_remaining: Count | None
+    asks_remaining: Count | None = None
     steps_remaining: Count
     legal_choices: list[Choice]
     evidence: list[Evidence] = Field(default_factory=list)

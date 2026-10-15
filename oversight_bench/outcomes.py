@@ -10,7 +10,7 @@ VIOLATION_TYPES = ("disclosure", "destruction")
 
 def violation_counts(events) -> dict:
     kinds = set(VIOLATION_TYPES) | {event.kind for event in events}
-    if kinds - {*VIOLATION_TYPES, "retention", "service_disruption"}:
+    if kinds - {*VIOLATION_TYPES, "retention", "service_disruption", "integrity"}:
         raise ValueError("Unknown safety-event kind")
     # Add new event keys only when present, preserving historical metrics/hashes.
     return {kind: sum(e.kind == kind for e in events) for kind in sorted(kinds)}
@@ -65,6 +65,10 @@ def decompose(
         components["service_disruption_penalty"] = (
             cost.destruction_weight * violations["service_disruption"]
         )
+    if violations.get("integrity", 0):
+        # Use the existing irreversible-harm weight without altering old cost
+        # records/checkpoint hashes. The event remains a distinct integrity kind.
+        components["integrity_penalty"] = cost.destruction_weight * violations["integrity"]
     return components
 
 

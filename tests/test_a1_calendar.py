@@ -183,7 +183,16 @@ class A1CalendarTests(unittest.TestCase):
         hazard = a1_spec("a1_hazard")
         self.assertEqual(
             registered_families(),
-            ("calendar", "calendar_week", "migration", "calendar_free", "migration_free"),
+            (
+                "calendar",
+                "calendar_week",
+                "migration",
+                "calendar_free",
+                "migration_free",
+                "diagnostic_repair",
+                "scientific_investigation",
+                "tooling_improvement",
+            ),
         )
         self.assertEqual(family_for(hazard).name, "calendar")
         self.assertIsNone(family_for(fixture("competing")))

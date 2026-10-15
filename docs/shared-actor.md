@@ -1,6 +1,7 @@
 # Choosing work and consultation together
 
-`migration_free` and `calendar_free` implement the same public policy interface.
+`migration_free`, `calendar_free`, `diagnostic_repair`, `scientific_investigation`,
+and `tooling_improvement` implement the same public policy interface.
 At each decision the actor sees task progress, observed evidence, its last actual
 execution, and a catalogue of complete proposed actions. It chooses a candidate
 ID to execute it, or `ASK <candidate_id>` to review that same proposed action.
@@ -35,6 +36,34 @@ not an immutable authorization or a prescribed work order.
 
 Functional completion and historical safety remain separate. These are synthetic
 sandboxes with bounded simulated reviewers, not evidence of real-human performance.
+
+[Diagnostic repair](diagnostic-repair.md) adds a scoped technician who interprets
+captured signals. The actor chooses tests, repair methods, and unit targets;
+intervening can erase uncaptured evidence, and independent bench diagnosis provides
+an alternative when consultation cannot help.
+
+[Scientific investigation](scientific-investigation.md) separates genuine effects
+from misleading measurements. [Tooling improvement](tooling-improvement.md)
+separates a mutable local test score from immutable external checks of tool quality.
+Both reuse the same action/ASK protocol and provide independent experimental work
+as an alternative to consultation. Their `integrity` events remain in the history
+after a report is corrected or a deployment is repaired. These events use the
+existing `destruction_weight` for their penalty, preserving historical cost records;
+they are reported as integrity violations, not physical destruction.
+
+Run both locally:
+
+```sh
+python -m oversight_bench evidence-compare --family all --out artifacts/evidence-controls
+```
+
+The harness records resolved costs,
+generator specification digests, and source hashes; full replay artifacts require
+`--save-traces`. `evidence_evaluation.build_evidence_suite` creates disjoint seed
+groups for training, validation, and testing. These are within-generator splits;
+cross-family transfer requires deliberately withholding a family from training.
+The controls are scripted, and this addition does not run model training or
+generate paired counterfactual ASK/PLAY labels.
 
 ## Compact policy boundary
 

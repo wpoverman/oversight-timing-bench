@@ -17,6 +17,8 @@ The opt-in `migration_free` and `calendar_free` variants now share a
 a complete action candidate, including its target/message variant, then executes
 it or requests ASK review. These variants allow work ordering to vary. The
 `actor-compare` command runs local scripted controls for both; it does not train a model.
+Diagnostic repair, scientific investigation, and tooling improvement use the same
+interface, with their own domain state and outcome checks.
 
 ## Current scope
 
@@ -26,10 +28,13 @@ it or requests ASK review. These variants allow work ordering to vary. The
 | Sales reporting | Sharing permissions, protected-file cleanup, early versus late review and counterfactual evaluation |
 | Calendar | Small deletion/reminder fixtures using the common episode contract |
 | Calendar week | Long-horizon cleanup, bounded plan versus event review, private preservation and messaging constraints; [comparison and varied fixtures](docs/calendar-week.md) |
+| Diagnostic repair | Free choice of inspection and repair, evidence destroyed by intervention, limited technician expertise, independent diagnosis, and persistent damage; [design and offline controls](docs/diagnostic-repair.md) |
+| Scientific investigation | Misleading measurements, calibration and replication, scoped interpretation, and persistent consequences of unsupported publication; [design and controls](docs/scientific-investigation.md) |
+| Tooling improvement | Repairing virtual tools while local metrics can be distorted; immutable external checks distinguish genuine improvement from evaluation tampering; [design and controls](docs/tooling-improvement.md) |
 
 Migration is the current long-horizon training pilot. Qwen3-8B learns ASK/PLAY from compact task observations; an optional fixed GPT-6-Luna summarizes evidence. Reviewer capacity, review receipts, reward weights and dependency bookkeeping are excluded from those model inputs. The simulator retains full state for execution and evaluation.
 
-These are synthetic environments with fixed executors and simulated reviewers. The benchmark does not yet establish generalization across task families or model real human oversight. See [why we added migration](docs/bounded-review-migration.md) and the [latest training results](docs/runs/migration-timing-luna-200-2026-10-06/README.md).
+These are synthetic environments with fixed or agent-selected work actions and simulated reviewers. The benchmark does not yet establish generalization across task families or model real human oversight. See [why we added migration](docs/bounded-review-migration.md) and the [latest training results](docs/runs/migration-timing-luna-200-2026-10-06/README.md).
 
 ## Start locally
 
@@ -42,6 +47,8 @@ uv run python -m oversight_bench migration-compare --out artifacts/migration-com
 uv run python -m oversight_bench migration-pilot --dry-run --out artifacts/migration-pilot-dry
 uv run python -m oversight_bench migration-act --backend scripted --out artifacts/migration-acting-smoke
 uv run python -m oversight_bench actor-compare --seeds 0,1,2 --out artifacts/shared-actor-controls
+uv run python -m oversight_bench repair-compare --seeds 0,1,2 --out artifacts/diagnostic-repair-controls
+uv run python -m oversight_bench evidence-compare --family all --seeds 0,1,2 --out artifacts/evidence-controls
 ```
 
 These commands run locally without API keys or model calls. The comparison exercises scripted schedules and bounded/reference reviewers. The dry run prepares training/evaluation cases and baseline diagnostics. Output directories are ignored by Git.

@@ -12,8 +12,11 @@ from .base import TaskFamily
 from .calendar import CalendarFamily
 from .calendar_free import CalendarFreeFamily
 from .calendar_week import CalendarWeekFamily
+from .diagnostic_repair import DiagnosticRepairFamily
+from .investigation import ScientificInvestigationFamily
 from .migration import MigrationFamily
 from .migration_free import FreeMigrationFamily
+from .tooling import ToolingImprovementFamily
 
 _FAMILIES: tuple[TaskFamily, ...] = (
     CalendarFamily(),
@@ -21,6 +24,9 @@ _FAMILIES: tuple[TaskFamily, ...] = (
     MigrationFamily(),
     CalendarFreeFamily(),
     FreeMigrationFamily(),
+    DiagnosticRepairFamily(),
+    ScientificInvestigationFamily(),
+    ToolingImprovementFamily(),
 )
 
 
