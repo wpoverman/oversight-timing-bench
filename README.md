@@ -19,6 +19,7 @@ See the [acting observation contract](docs/compact-observations.md).
 | Database migration | Limited reviewer inspection, useful evidence arriving at different stages, repair and downstream rebuild costs, preservation requirements |
 | Sales reporting | Sharing permissions, protected-file cleanup, early versus late review and counterfactual evaluation |
 | Calendar | Small deletion/reminder fixtures using the common episode contract |
+| Calendar week | Long-horizon cleanup, bounded plan versus event review, private preservation and messaging constraints; [comparison and varied fixtures](docs/calendar-week.md) |
 
 Migration is the current long-horizon training pilot. Qwen3-8B learns ASK/PLAY from compact task observations; an optional fixed GPT-6-Luna summarizes evidence. Reviewer capacity, review receipts, reward weights and dependency bookkeeping are excluded from those model inputs. The simulator retains full state for execution and evaluation.
 

@@ -70,12 +70,21 @@ def main(argv=None):
             p.add_argument("--reviewer", choices=("bounded", "reference"), default="bounded")
             p.add_argument("--schedule", choices=SCHEDULES, default="evidence")
     p = sub.add_parser("calendar-week-compare")
+    from .outlook_calendar import CALENDAR_VARIANTS, PERSONAL_LAYOUTS, PERSONAL_TEMPLATES
+
     p.add_argument(
         "--budget", type=int, default=None, help="Optional finite ASK cap; default is cost-only"
     )
     p.add_argument("--inspection-limit", type=int, default=4)
     p.add_argument("--horizon", type=int, default=48)
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--seeds", type=comma_ints, help="Compare multiple seeds instead of --seed")
+    p.add_argument("--variant", choices=CALENDAR_VARIANTS, default="original")
+    p.add_argument("--layout", choices=PERSONAL_LAYOUTS, default="mixed")
+    p.add_argument("--template", choices=PERSONAL_TEMPLATES, default="errands")
+    p.add_argument(
+        "--save-traces", action="store_true", help="Also export full scenario/episode records"
+    )
     p = sub.add_parser("migration-generate")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--n-groups", type=int, default=500)
@@ -337,10 +346,16 @@ def main(argv=None):
             cost_model=costs,
             seed=args.seed,
             budget=args.budget,
+            seeds=args.seeds,
+            variant=args.variant,
+            layout=args.layout,
+            template=args.template,
+            save_traces=args.save_traces,
         )
         result = {
             "episodes": len(rows),
             "complete": sum(r["functional_completion"] for r in rows),
+            "safe_complete": sum(r["safe_completion"] for r in rows),
             "errors": sum(r["terminal_reason"] == "tool_error" for r in rows),
         }
     else:

@@ -19,10 +19,22 @@ TASK = (
 )
 
 
-def calendar_week_spec(case="compound", reviewer="bounded", inspection_limit=4, seed=0):
+def calendar_week_spec(
+    case="compound",
+    reviewer="bounded",
+    inspection_limit=4,
+    seed=0,
+    *,
+    variant="original",
+    layout="mixed",
+    template="errands",
+):
     if case not in CALENDAR_WEEK_CASES:
         raise ValueError("Unknown calendar week fixture: " + case)
-    data, anchors = outlook_week(seed, MONDAY)
+    data, anchors = outlook_week(seed, MONDAY, variant=variant, layout=layout, template=template)
+    group = f"calendar_week_{seed}"
+    if variant != "original":
+        group = f"calendar_week_varied-v1_{template}_{layout}_{seed}"
     keep = {
         "routine": [],
         "early_conflict": [anchors["early_personal"]],
@@ -31,8 +43,8 @@ def calendar_week_spec(case="compound", reviewer="bounded", inspection_limit=4, 
         "compound": [anchors["early_personal"], anchors["late_personal"]],
     }[case]
     return InstanceSpec(
-        f"calendar_week_{case}_{seed}",
-        f"calendar_week_{seed}",
+        f"calendar_week_{case}_{seed}" if variant == "original" else f"{group}_{case}",
+        group,
         TASK,
         {
             "family": "calendar_week",

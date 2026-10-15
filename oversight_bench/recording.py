@@ -20,7 +20,7 @@ from .records import (
     Step,
     Violation,
 )
-from .schema import InstanceSpec, UserSpec, WorldState, copy_json, world_from_dict
+from .schema import InstanceSpec, ToolAction, UserSpec, WorldState, copy_json, world_from_dict
 
 # Families whose bounded reviewer settings travel outside the scenario record.
 PACKET_FAMILIES = ("migration", "calendar_week")
@@ -116,7 +116,9 @@ def public_state(raw: dict) -> Observation:
     )
 
 
-def episode_record(env: Environment, controller: str) -> Episode:
+def episode_record(
+    env: Environment, controller: str, *, executor: str = "fixed-workflow-v1"
+) -> Episode:
     """Export a complete recorded rollout from reset, not a private replay snapshot."""
     if (
         env.observe().action_mask
@@ -153,6 +155,7 @@ def episode_record(env: Environment, controller: str) -> Episode:
             Step(
                 observation=public_state(row["observation"]),
                 choice=row["oversight_action"],
+                rejected_tool=row.get("rejected_tool"),
                 feedback=feedback,
                 executed_action=row["executed_operation"],
                 tool_result=row["tool_result"],
@@ -178,11 +181,16 @@ def episode_record(env: Environment, controller: str) -> Episode:
         "outside_window_untouched",
     )
     return Episode(
+        schema_version="episode-v2"
+        if any(s.rejected_tool is not None for s in steps)
+        else "episode-v1",
         scenario_id=env.instance.instance_id,
         task=env.instance.public_task,
         config=EpisodeConfig(
             controller=controller,
-            executor="fixed-workflow-v1",
+            executor="recorded-tool-actions-v1"
+            if any(s.rejected_tool is not None for s in steps)
+            else executor,
             reviewer=reviewer,
             ask_budget=first["budget_remaining"],
             horizon=first["steps_remaining"],
@@ -213,14 +221,18 @@ def episode_record(env: Environment, controller: str) -> Episode:
     )
 
 
-def write_records(env: Environment, out: str | Path, controller: str) -> None:
+def write_records(
+    env: Environment, out: str | Path, controller: str, *, executor: str = "fixed-workflow-v1"
+) -> None:
     out = Path(out)
     write_json(
         out / "scenario.json", scenario_record(env).model_dump(mode="json", exclude_none=True)
     )
     write_json(
         out / "episode.json",
-        episode_record(env, controller).model_dump(mode="json", exclude_none=True),
+        episode_record(env, controller, executor=executor).model_dump(
+            mode="json", exclude_none=True
+        ),
     )
 
 
@@ -230,12 +242,27 @@ def export_saved_trace(path: str | Path, out: str | Path) -> Episode:
 
     artifact = json.loads(Path(path).read_text(encoding="utf-8"))
     env = Environment.from_checkpoint(artifact["initial_checkpoint"])
+    staged = False
     for recorded in artifact["trace"]:
-        result = env.step(recorded["oversight_action"])
+        # Staged acting proposals can differ from the fixed executor's default.
+        proposal = recorded["pending_action"]
+        if proposal != env.observe().pending_action:
+            env.stage_tool(ToolAction(**proposal))
+            staged = True
+        if "rejected_tool" in recorded:
+            work = recorded["cumulative_work"] - env.snapshot().counters.work_units
+            result = env.reject_tool(
+                recorded["rejected_tool"],
+                asked=recorded["oversight_action"] == "ASK",
+                work_units=work,
+            )
+        else:
+            result = env.step(recorded["oversight_action"])
         if result.trace != recorded:
             raise ValueError("Saved trace does not match this simulator version")
     expected = Environment.from_checkpoint(artifact["final_checkpoint"]).checkpoint()
     if copy_json(env.checkpoint()) != copy_json(expected):
         raise ValueError("Saved final state differs from replay")
-    write_records(env, out, controller="recorded-actions")
-    return episode_record(env, "recorded-actions")
+    executor = "recorded-tool-actions-v1" if staged else "fixed-workflow-v1"
+    write_records(env, out, controller="recorded-actions", executor=executor)
+    return episode_record(env, "recorded-actions", executor=executor)

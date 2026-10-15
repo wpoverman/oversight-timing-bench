@@ -196,6 +196,8 @@ class Environment:
         )
         if matched is None:
             raise IllegalAction("Tool is not legal in the current phase")
+        if hasattr(family, "prepare_action"):
+            family.prepare_action(state, matched)
         state.pending_action = ToolAction(matched.tool, copy_json(matched.arguments))
 
     def reject_tool(self, tool: str, *, asked: bool, work_units: int = 1) -> StepResult:
@@ -208,6 +210,10 @@ class Environment:
         s = self._state
         if s.terminated or s.truncated:
             raise IllegalAction("Episode is terminal")
+        if ("ASK" if asked else "PLAY") not in self.observe().action_mask:
+            raise IllegalAction("Action is unavailable in the current state")
+        if type(work_units) is not int or work_units < 1:
+            raise ValueError("A failed attempt must cost positive integer work units")
         observation = asdict(self.observe())
         proposal = asdict(s.pending_action) if s.pending_action else None
         previous_utility = self.metrics()["utility"]

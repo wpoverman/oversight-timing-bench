@@ -31,6 +31,13 @@ Legacy sales validation also retains its report-content check so editing a valid
 - Evaluator: initial truth, private requirements, actual artifacts and historical violations. Review audits remain here, separate from feedback.
 
 Every ASK pays its configured costs, even when evidence is insufficient. With an optional finite budget it also spends one budget unit; the default environment reset and migration RL pilot use cost-only oversight (`budget=None`). Approval executes the frozen proposal; correction executes a replacement; repair or insufficient evidence executes no proposed tool. Subsequent PLAY is a new decision.
+
+An acting client's tool choice can be rejected before either execution or consultation.
+Such attempts cost work and a decision, but no human-review cost or ASK budget.
+`episode-v2` records them with `Step.rejected_tool`, the requested PLAY/ASK choice,
+and no feedback or executed action. Normal workflow episodes retain the `episode-v1`
+serialization. Replay preserves the selected proposal and rejected attempts; see
+[the calendar and recording integration notes](calendar-week.md#proposed-actions-and-records).
 False or incomplete feedback is valid data. Only the evaluator can certify its correctness.
 The existing sales/calendar reviewers are idealized scoped clarifiers; their evidence access is marked uninstrumented. Migration's bounded verifier is the MVP for the limited-human setting.
 

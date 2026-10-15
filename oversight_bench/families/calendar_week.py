@@ -210,9 +210,23 @@ class CalendarWeekFamily:
         pending = snapshot.pending_action
         tools = [ToolAction(pending.tool, copy_json(pending.arguments))] if pending else []
         row = snapshot.memory.working_context["calendar_week"]["current_row"]
-        if row is not None and row["action"] != "keep":
-            tools.append(ToolAction("calendar_keep_event", {"event_id": row["id"]}))
+        if row is not None:
+            tools = [event_operation(row)]
+            if row["action"] != "keep":
+                tools.append(ToolAction("calendar_keep_event", {"event_id": row["id"]}))
         return tools
+
+    def prepare_action(self, snapshot: Snapshot, action: ToolAction) -> None:
+        """Freeze public review evidence for the selected proposal, before observation."""
+        context = snapshot.memory.working_context
+        if action.tool in EVENT_TOOLS:
+            row = copy_json(context["calendar_week"]["current_row"])
+            row.update(action=EVENT_TOOLS[action.tool], comment=action.arguments.get("comment"))
+            if row["action"] in ("keep", "delete") or (
+                row["action"] == "decline" and not action.arguments["sendResponse"]
+            ):
+                row.update(recipients=[], external_recipients=[])
+            context["evidence"] = {"scope": "event", "rows": [row]}
 
     def review(self, instance: InstanceSpec, snapshot: Snapshot, pending: ToolAction):
         context = snapshot.memory.working_context
