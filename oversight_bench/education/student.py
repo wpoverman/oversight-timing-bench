@@ -1,10 +1,19 @@
-"""LLM student prompt"""
+"""LLM student prompt and call
+
+uv run --extra llm python -m oversight_bench.education.student
+"""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import cache
+
+from . import prm800k_mdps
 
 TUTOR, STUDENT = "tutor", "student"
+MODEL = "gpt-4.1-nano-2025-04-14"
+TEMPERATURE = 0.3
+MAX_TOKENS = 150
 
 
 @dataclass(frozen=True)
@@ -75,3 +84,46 @@ Your task
 Write only the next step of the solution, in one or two sentences, the way you would \
 write it in your notebook. Don't solve the whole problem, don't mention that you are \
 playing a role, and don't describe your weak spots."""
+
+
+@cache
+def _client():
+    from openai import OpenAI
+
+    return OpenAI()
+
+
+def ask_student(prompt: str, trial: int = 0) -> str:
+    response = _client().chat.completions.create(
+        model=MODEL,
+        messages=[{"role": "user", "content": prompt}],
+        temperature=TEMPERATURE,
+        max_tokens=MAX_TOKENS,
+        seed=trial,
+    )
+    return response.choices[0].message.content.strip()
+
+
+# three fraction problems for a quick look
+CHECKS = (
+    ("train/algebra/2231.json", 0),
+    ("train/prealgebra/245.json", 1),
+    ("train/algebra/1385.json", 0),
+)
+
+
+def main() -> None:
+    problems = {problem["id"]: problem for problem in prm800k_mdps.load("train")}
+    for number, (problem_id, done) in enumerate(CHECKS):
+        problem = problems[problem_id]
+        steps = [(TUTOR, step["text"]) for step in problem["steps"][:done]]
+        prompt = student_prompt(FRACTIONS, problem, steps)
+        if number == 0:
+            print(prompt, end="\n\n")
+        print(f"{problem_id}  after {done} tutor steps")
+        print(f"  reference  {problem['steps'][done]['text']}")
+        print(f"  student    {ask_student(prompt)}", end="\n\n")
+
+
+if __name__ == "__main__":
+    main()
