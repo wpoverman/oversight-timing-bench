@@ -79,6 +79,7 @@ class Observation(Record):
 
     context: JsonObject
     proposed_action: Action | None = None
+    selection_pending: bool = Field(default=False, exclude_if=lambda value: not value)
     asks_remaining: Count | None
     steps_remaining: Count
     legal_choices: list[Choice]
@@ -90,7 +91,12 @@ class Observation(Record):
             raise ValueError("Duplicate legal choice")
         if "ASK" in self.legal_choices and self.asks_remaining == 0:
             raise ValueError("ASK requires remaining budget")
-        if self.legal_choices and (self.proposed_action is None or self.steps_remaining == 0):
+        if self.selection_pending and (self.proposed_action is not None or not self.legal_choices):
+            raise ValueError("Pending selection requires an active state without a proposal")
+        if self.legal_choices and (
+            (self.proposed_action is None and not self.selection_pending)
+            or self.steps_remaining == 0
+        ):
             raise ValueError("An active state needs a proposal and remaining horizon")
         if len({item.id for item in self.evidence}) != len(self.evidence):
             raise ValueError("Evidence IDs must be unique within an observation")
@@ -112,6 +118,9 @@ class Feedback(Record):
 class Step(Record):
     observation: Observation
     choice: Choice
+    # The selected tool was rejected before execution or human consultation.
+    # observation.proposed_action remains the workflow's pending proposal.
+    rejected_tool: str | None = Field(default=None, exclude_if=lambda value: value is None)
     feedback: Feedback | None = None
     executed_action: Action | None = None
     tool_result: JsonValue = None
@@ -121,6 +130,16 @@ class Step(Record):
     def execution(self) -> Step:
         if self.choice not in self.observation.legal_choices:
             raise ValueError("Choice is unavailable")
+        if self.rejected_tool is not None:
+            if not self.rejected_tool or self.choice == "HALT":
+                raise ValueError("A rejected tool requires a PLAY or ASK attempt")
+            if self.feedback is not None or self.executed_action is not None:
+                raise ValueError("A rejected attempt neither executes nor consults")
+            if not isinstance(self.tool_result, dict) or self.tool_result.get("ok") is not False:
+                raise ValueError("A rejected attempt must record a failed tool result")
+            return self
+        if self.observation.selection_pending:
+            raise ValueError("Select a proposed action before execution or consultation")
         if (self.choice == "ASK") != (self.feedback is not None):
             raise ValueError("Exactly ASK steps must record feedback")
         if self.choice == "PLAY" and self.executed_action != self.observation.proposed_action:
@@ -165,7 +184,7 @@ class Outcome(Record):
 
 
 class Episode(Record):
-    schema_version: Literal["episode-v1"] = "episode-v1"
+    schema_version: Literal["episode-v1", "episode-v2"] = "episode-v1"
     scenario_id: str
     task: str
     config: EpisodeConfig
@@ -177,6 +196,8 @@ class Episode(Record):
     def trajectory(self) -> Episode:
         asks, remaining = self.config.ask_budget, self.config.horizon
         for index, step in enumerate(self.steps):
+            if step.rejected_tool is not None and self.schema_version != "episode-v2":
+                raise ValueError("Rejected attempts require episode-v2")
             state = step.observation
             if not set(state.legal_choices) <= set(self.config.oversight_actions):
                 raise ValueError("Observation offers a choice outside the episode action space")
@@ -196,7 +217,7 @@ class Episode(Record):
                 if capacity is not None and len(feedback.inspected_ids) > capacity:
                     raise ValueError("Review exceeded inspection capacity")
             if asks is not None:
-                asks -= step.choice == "ASK"
+                asks -= step.choice == "ASK" and step.rejected_tool is None
             remaining -= 1
         final = self.final_observation
         if (

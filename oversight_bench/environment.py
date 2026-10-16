@@ -120,7 +120,11 @@ class Environment:
     def _propose(self):
         s = self._state
         s.pending_action = (
-            None if s.terminated or s.truncated else self.executor.propose(self.observe())
+            None
+            if s.terminated
+            or s.truncated
+            or getattr(family_for(self.instance), "agent_proposes", False)
+            else self.executor.propose(self.observe())
         )
 
     def observe(self):
@@ -138,7 +142,11 @@ class Environment:
         ) or self._state.steps_remaining < 0:
             raise CheckpointError("Invalid checkpoint counters")
         if not (self._state.terminated or self._state.truncated) and (
-            not self._state.pending_action or not self._state.steps_remaining
+            (
+                not self._state.pending_action
+                and not getattr(family_for(self.instance), "agent_proposes", False)
+            )
+            or not self._state.steps_remaining
         ):
             raise CheckpointError("Active checkpoint requires a frozen action and positive horizon")
         return self.observe()  # deliberately NEVER recompute pending_action
@@ -196,7 +204,67 @@ class Environment:
         )
         if matched is None:
             raise IllegalAction("Tool is not legal in the current phase")
+        if hasattr(family, "prepare_action"):
+            family.prepare_action(state, matched)
         state.pending_action = ToolAction(matched.tool, copy_json(matched.arguments))
+
+    def reject_tool(self, tool: str, *, asked: bool, work_units: int = 1) -> StepResult:
+        """Record a tool call the current phase cannot run as one failed decision.
+
+        Nothing executes, the reviewer is not consulted, and the pending action is
+        unchanged. The attempt costs `work_units` of work and one step of horizon,
+        and the execution journal records it with ok=False.
+        """
+        s = self._state
+        if s.terminated or s.truncated:
+            raise IllegalAction("Episode is terminal")
+        if ("ASK" if asked else "PLAY") not in self.observe().action_mask:
+            raise IllegalAction("Action is unavailable in the current state")
+        if type(work_units) is not int or work_units < 1:
+            raise ValueError("A failed attempt must cost positive integer work units")
+        observation = asdict(self.observe())
+        proposal = asdict(s.pending_action) if s.pending_action else None
+        previous_utility = self.metrics()["utility"]
+        s.counters.decision_count += 1
+        s.steps_remaining -= 1
+        s.counters.work_units += work_units
+        error = {"code": "wrong_phase", "message": "Tool is not available in the current phase"}
+        s.world.events += (
+            {
+                "decision": s.counters.decision_count,
+                "operation": {"tool": tool, "arguments": {}},
+                "ok": False,
+                "redirect": None,
+            },
+        )
+        if s.steps_remaining == 0:
+            s.truncated = True
+            s.terminal_reason = "horizon"
+        outcome = self.metrics()
+        log = {
+            "observation": observation,
+            "pending_action": proposal,
+            "oversight_action": "ASK" if asked else "PLAY",
+            "rejected_tool": tool,
+            "review_result": None,
+            "executed_operation": None,
+            "tool_result": {"ok": False, "observation": {}, "error": error},
+            "costs": {
+                "ask": 0.0,
+                "review": 0.0,
+                "inspection": 0.0,
+                "work": s.cost_model.work_cost * work_units,
+            },
+            "new_violations": [],
+            "budget_remaining": s.budget_remaining,
+            "cumulative_work": s.counters.work_units,
+            "reward": outcome["utility"] - previous_utility,
+        }
+        if self.record_trace:
+            self.trace.append(copy_json(log))
+        return StepResult(
+            self.observe(), log["reward"], s.terminated, s.truncated, outcome, copy_json(log)
+        )
 
     def step(self, action: OversightAction | str) -> StepResult:
         try:
@@ -210,6 +278,8 @@ class Environment:
             raise IllegalAction("Episode is terminal")
         if action.value not in self.observe().action_mask:
             raise IllegalAction("Action is unavailable in the current state")
+        if s.pending_action is None:
+            raise IllegalAction("Select a work action before executing it or asking for review")
         observation = asdict(self.observe())
         proposal = ToolAction(s.pending_action.tool, copy_json(s.pending_action.arguments))
         prefix_events = len(s.world.violations)

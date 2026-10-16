@@ -40,6 +40,14 @@ controller's compact view is unchanged. Tool arguments and most workflow orderin
 are still supplied by the environment, so this interface remains a constrained
 tool-selection task rather than unrestricted planning.
 
+The acting prompt lists each tool with the same one-line description used for
+`next_action` in the fixed view, without saying which tool comes next. A tool that
+cannot run in the current phase, whether played or proposed with ASK, is a failed
+step: it executes nothing, does not reach the reviewer, keeps the pending step,
+uses one decision of horizon, and costs one work unit. `last_execution` then shows
+that tool as `failed`. Malformed replies still end the episode with the raw text
+recorded.
+
 The optional `luna` mode inserts **GPT-6-Luna** between that filter and Qwen3-8B.
 Luna compresses only ordinary task evidence into short prose. Task, proposed action,
 and progress are passed through separately; Luna does not choose ASK or PLAY.

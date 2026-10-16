@@ -12,6 +12,12 @@ environment. This interface currently supports inference and scripted checks;
 the existing RL trainer continues to train the fixed-executor ASK/PLAY controller.
 See the [acting observation contract](docs/compact-observations.md).
 
+The opt-in `migration_free` and `calendar_free` variants now share a
+[compact work-and-consultation interface](docs/shared-actor.md). The actor chooses
+a complete action candidate, including its target/message variant, then executes
+it or requests ASK review. These variants allow work ordering to vary. The
+`actor-compare` command runs local scripted controls for both; it does not train a model.
+
 ## Current scope
 
 | Family | What it exercises |
@@ -19,6 +25,7 @@ See the [acting observation contract](docs/compact-observations.md).
 | Database migration | Limited reviewer inspection, useful evidence arriving at different stages, repair and downstream rebuild costs, preservation requirements |
 | Sales reporting | Sharing permissions, protected-file cleanup, early versus late review and counterfactual evaluation |
 | Calendar | Small deletion/reminder fixtures using the common episode contract |
+| Calendar week | Long-horizon cleanup, bounded plan versus event review, private preservation and messaging constraints; [comparison and varied fixtures](docs/calendar-week.md) |
 
 Migration is the current long-horizon training pilot. Qwen3-8B learns ASK/PLAY from compact task observations; an optional fixed GPT-6-Luna summarizes evidence. Reviewer capacity, review receipts, reward weights and dependency bookkeeping are excluded from those model inputs. The simulator retains full state for execution and evaluation.
 
@@ -34,6 +41,7 @@ uv run python -B -m unittest discover -s tests -q
 uv run python -m oversight_bench migration-compare --out artifacts/migration-comparison
 uv run python -m oversight_bench migration-pilot --dry-run --out artifacts/migration-pilot-dry
 uv run python -m oversight_bench migration-act --backend scripted --out artifacts/migration-acting-smoke
+uv run python -m oversight_bench actor-compare --seeds 0,1,2 --out artifacts/shared-actor-controls
 ```
 
 These commands run locally without API keys or model calls. The comparison exercises scripted schedules and bounded/reference reviewers. The dry run prepares training/evaluation cases and baseline diagnostics. Output directories are ignored by Git.
