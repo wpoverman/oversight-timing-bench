@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import random
 import re
 from collections.abc import Callable
 
 ADD_SUB, TIMES_WHOLE, SIMPLIFY, DIVIDE = "add_sub", "times_whole", "simplify", "divide"
 FRACTION_HABITS = (ADD_SUB, TIMES_WHOLE, SIMPLIFY, DIVIDE)
+
+START_STRENGTH = 0.9
+WATCH_FACTOR = 0.8
 
 Fraction = tuple[int, int]
 
@@ -94,16 +98,59 @@ PATTERNS: tuple[tuple[str, re.Pattern, Callable[..., Fraction | None]], ...] = (
 )
 
 
-def apply_habits(step: str, habits: tuple[str, ...] = FRACTION_HABITS) -> tuple[str, str | None]:
-    # earliest calculation an enabled habit covers
+def _calculations(step: str, habits: tuple[str, ...]) -> list[tuple[str, re.Match, Fraction]]:
+    # every covered calculation in order with its buggy result
     found = []
     for rule, pattern, buggy in PATTERNS:
         if rule in habits:
             for match in pattern.finditer(step):
-                found.append((match.start(), rule, match, buggy))
-    for _, rule, match, buggy in sorted(found, key=lambda item: item[0]):
-        result = buggy(*match.groups())
-        if result is not None:
-            # buggy result replaces the rest of the step
-            return f"{step[: match.end()]}{show(result)}.", rule
-    return step, None
+                result = buggy(*match.groups())
+                if result is not None:
+                    found.append((match.start(), rule, match, result))
+    return [(rule, match, result) for _, rule, match, result in sorted(found, key=lambda f: f[0])]
+
+
+def apply_habits(
+    step: str,
+    habits: tuple[str, ...] = FRACTION_HABITS,
+    strengths: dict[str, float] | None = None,
+    rng: random.Random | None = None,
+) -> tuple[str, str | None]:
+    calculations = _calculations(step, habits)
+    if not calculations:
+        return step, None
+    rule, match, result = calculations[0]
+
+    # a weakened habit sometimes lets the student get it right
+    if strengths is not None and (rng or random).random() >= strengths.get(rule, 1.0):
+        return step, None
+
+    # buggy result replaces the rest of the step
+    return f"{step[: match.end()]}{show(result)}.", rule
+
+
+# learning from the tutor
+
+
+def start_strengths(habits: tuple[str, ...] = FRACTION_HABITS) -> dict[str, float]:
+    return dict.fromkeys(habits, START_STRENGTH)
+
+
+def plain(text: str) -> str:
+    # latex math to the plain text the patterns read
+    text = re.sub(r"\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}", r"\1/\2", text)
+    text = re.sub(r"\\[dt]?frac(\d)(\d)", r"\1/\2", text)
+    text = re.sub(r"\\(?:times|cdot)", " x ", text)
+    text = text.replace("\\div", " ÷ ")
+    text = re.sub(r"\\(?:left|right)", "", text)
+    return text.replace("$", "")
+
+
+def demonstrated(step: str, habits: tuple[str, ...] = FRACTION_HABITS) -> set[str]:
+    return {rule for rule, _, _ in _calculations(plain(step), habits)}
+
+
+def weaken(strengths: dict[str, float], rules: set[str], factor: float = WATCH_FACTOR) -> None:
+    for rule in rules:
+        if rule in strengths:
+            strengths[rule] *= factor

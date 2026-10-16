@@ -1,15 +1,22 @@
+import random
 import unittest
 
 from oversight_bench.education.habits import (
     ADD_SUB,
     DIVIDE,
     SIMPLIFY,
+    START_STRENGTH,
     TIMES_WHOLE,
+    WATCH_FACTOR,
     add_sub,
     apply_habits,
+    demonstrated,
     divide,
+    plain,
     simplify,
+    start_strengths,
     times_whole,
+    weaken,
 )
 
 
@@ -63,6 +70,35 @@ class ApplyHabitsTests(unittest.TestCase):
     def test_only_enabled_habits(self):
         step = "So 2/3 + 1/4 = 11/12."
         self.assertEqual(apply_habits(step, habits=(SIMPLIFY,)), (step, None))
+
+
+class StrengthTests(unittest.TestCase):
+    step = "So 25 x 2/5 = 50/5."
+
+    def test_strength_sets_how_often_a_habit_fires(self):
+        rng = random.Random(0)
+        never = {TIMES_WHOLE: 0.0}
+        always = {TIMES_WHOLE: 1.0}
+        self.assertEqual(apply_habits(self.step, strengths=never, rng=rng), (self.step, None))
+        self.assertEqual(apply_habits(self.step, strengths=always, rng=rng)[1], TIMES_WHOLE)
+        half = {TIMES_WHOLE: 0.5}
+        fired = sum(
+            apply_habits(self.step, strengths=half, rng=rng)[1] is not None for _ in range(1000)
+        )
+        self.assertTrue(400 < fired < 600)
+
+    def test_reference_steps_in_latex_count_as_demonstrations(self):
+        step = r"$\frac{2}{5} * 25 = \frac{50}{5}$."
+        self.assertEqual(plain(step), "2/5 * 25 = 50/5.")
+        self.assertEqual(demonstrated(step), {TIMES_WHOLE})
+        # no shared digit so the habit has nothing to show
+        self.assertEqual(demonstrated(r"$8+\frac{12}{6}=8+2=10$"), set())
+
+    def test_watching_weakens_only_the_shown_habit(self):
+        strengths = start_strengths()
+        weaken(strengths, {TIMES_WHOLE})
+        self.assertAlmostEqual(strengths[TIMES_WHOLE], START_STRENGTH * WATCH_FACTOR)
+        self.assertEqual(strengths[ADD_SUB], START_STRENGTH)
 
 
 if __name__ == "__main__":

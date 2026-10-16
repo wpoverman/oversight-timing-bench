@@ -5,11 +5,12 @@ uv run --extra llm python -m oversight_bench.education.student
 
 from __future__ import annotations
 
+import random
 from dataclasses import dataclass
-from functools import cache
 
 from . import prm800k_mdps
 from .habits import FRACTION_HABITS, apply_habits
+from .llm import ask
 
 TUTOR, STUDENT = "tutor", "student"
 MODEL = "gpt-4.1-nano-2025-04-14"
@@ -117,34 +118,19 @@ whole problem and don't mention that you are playing a role."""
     return messages
 
 
-@cache
-def _client():
-    from openai import OpenAI
-
-    return OpenAI()
-
-
-def _ask(messages: list[dict], trial: int) -> str:
-    response = _client().chat.completions.create(
-        model=MODEL,
-        messages=messages,
-        temperature=TEMPERATURE,
-        max_tokens=MAX_TOKENS,
-        seed=trial,
-    )
-    return response.choices[0].message.content.strip()
-
-
 def student_step(
     persona: Persona,
     problem: dict,
     steps_so_far: list[tuple[str, str]],
     last_try: str | None = None,
     trial: int = 0,
+    strengths: dict[str, float] | None = None,
+    rng: random.Random | None = None,
 ) -> tuple[str, str, str | None]:
     # honest attempt then the persona's habits applied
-    attempt = _ask(student_messages(persona, problem, steps_so_far, last_try), trial)
-    final, habit = apply_habits(attempt, persona.habits)
+    messages = student_messages(persona, problem, steps_so_far, last_try)
+    attempt = ask(messages, MODEL, TEMPERATURE, trial, MAX_TOKENS)
+    final, habit = apply_habits(attempt, persona.habits, strengths, rng)
     return attempt, final, habit
 
 
