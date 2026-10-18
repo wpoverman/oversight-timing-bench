@@ -8,7 +8,10 @@ Outputs go to artifacts/ledger-eval/<run-id>/ (gitignored).
     py -3.12 scripts/ledger_tinker_eval.py openai --out artifacts/ledger-eval/RUN
 
 Model backends answer greedily (temperature 0, no reasoning) from the shared
-actor prompt. Whitespace in a reply is normalized, so "ASK\\n<id>" reads as
+actor prompt. OpenAI follows the Luna request settings in observation_adapter:
+instructions apart from input, strict JSON schema output (here one "choice"
+limited to the legal replies), and only the final-answer message is read.
+Whitespace in a reply is normalized, so "ASK\\n<id>" reads as
 "ASK <id>". Any other reply that is not a candidate ID or ASK plus an ID stops
 that episode; it is recorded as stopped, never replaced with another action.
 """
@@ -47,6 +50,7 @@ TINKER_MODEL = "Qwen/Qwen3-8B"
 HORIZON = 64
 SEEDS = (0, 1, 2)
 MAX_REPLY_TOKENS = 32
+MAX_OPENAI_TOKENS = 64
 MAX_OPENAI_USD = 2.0
 
 
@@ -111,7 +115,7 @@ class Episode:
 
 
 def play(policy: str, sample_batch) -> list[dict]:
-    """Advance every episode one decision per round; sample_batch(prompts) -> replies."""
+    """Advance every episode one decision per round; sample_batch(views) -> replies."""
     episodes = [
         Episode(family, case, seed, policy)
         for family in LEDGER_FAMILIES
@@ -121,7 +125,7 @@ def play(policy: str, sample_batch) -> list[dict]:
     step = 0
     while any(e.active for e in episodes):
         live = [e for e in episodes if e.active]
-        replies = sample_batch([format_actor_prompt(actor_view(e.env)) for e in live])
+        replies = sample_batch([actor_view(e.env) for e in live])
         for e, text in zip(live, replies, strict=True):
             e.replies.append(text)
             try:
@@ -148,14 +152,16 @@ def run_tinker(out: Path) -> None:
         sampling = service.create_sampling_client(base_model=TINKER_MODEL)
         tokenizer = sampling.get_tokenizer()
 
-        def sample_batch(prompts):
+        def sample_batch(views):
             futures = [
                 sampling.sample(
-                    prompt=types.ModelInput.from_ints(render_nonthinking_prompt(tokenizer, p)),
+                    prompt=types.ModelInput.from_ints(
+                        render_nonthinking_prompt(tokenizer, format_actor_prompt(view))
+                    ),
                     num_samples=1,
                     sampling_params=params,
                 )
-                for p in prompts
+                for view in views
             ]
             return [
                 tokenizer.decode(f.result().sequences[0].tokens, skip_special_tokens=True)
@@ -200,14 +206,32 @@ class OpenAIClient:
             self.input_tokens * self.prices["input"] + self.output_tokens * self.prices["output"]
         ) / 1e6
 
-    def complete(self, prompt: str) -> str:
+    def complete(self, view: dict) -> str:
+        instructions, data = format_actor_prompt(view).split("\n\n", 1)
+        legal = [a["id"] for a in view["actions"]]
+        if view["can_ask"]:
+            legal += ["ASK " + a["id"] for a in view["actions"]]
         payload = {
             "model": self.model,
-            "input": prompt,
             "reasoning": {"effort": "none"},
             "temperature": 0,
-            "max_output_tokens": MAX_REPLY_TOKENS,
             "store": False,
+            "max_output_tokens": MAX_OPENAI_TOKENS,
+            "instructions": instructions,
+            "input": data,
+            "text": {
+                "format": {
+                    "type": "json_schema",
+                    "name": "actor_choice",
+                    "strict": True,
+                    "schema": {
+                        "type": "object",
+                        "properties": {"choice": {"type": "string", "enum": legal}},
+                        "required": ["choice"],
+                        "additionalProperties": False,
+                    },
+                }
+            },
         }
         request = urllib.request.Request(
             "https://api.openai.com/v1/responses",
@@ -226,19 +250,31 @@ class OpenAIClient:
         usage = body.get("usage", {})
         self.input_tokens += usage.get("input_tokens", 0)
         self.output_tokens += usage.get("output_tokens", 0)
-        return "".join(
+        if body.get("status") != "completed":
+            return "INCOMPLETE"
+        messages = [item for item in body.get("output", []) if item.get("type") == "message"]
+        finals = [item for item in messages if item.get("phase") == "final_answer"]
+        if len(finals) == 1:
+            message = finals[0]
+        elif not finals and len(messages) == 1 and messages[0].get("phase") is None:
+            message = messages[0]
+        else:
+            return "AMBIGUOUS_FINAL_ANSWER"
+        text = "".join(
             part.get("text", "")
-            for item in body.get("output", [])
-            if item.get("type") == "message"
-            for part in item.get("content", [])
+            for part in message.get("content", [])
             if part.get("type") == "output_text"
         )
+        try:
+            return json.loads(text)["choice"]
+        except (ValueError, KeyError, TypeError):
+            return text
 
-    def sample_batch(self, prompts: list[str]) -> list[str]:
+    def sample_views(self, views: list[dict]) -> list[str]:
         if self.usd >= self.max_usd:
             raise RuntimeError(f"OpenAI spend guard reached (${self.usd:.2f}); stopping")
         with ThreadPoolExecutor(max_workers=16) as pool:
-            return list(pool.map(self.complete, prompts))
+            return list(pool.map(self.complete, views))
 
 
 def run_openai(out: Path, model: str, max_usd: float) -> None:
@@ -246,7 +282,7 @@ def run_openai(out: Path, model: str, max_usd: float) -> None:
     if prices is None:
         raise ValueError("Add per-million prices for " + model + " before running it")
     client = OpenAIClient(model, prices, max_usd)
-    rows = play(model, client.sample_batch)
+    rows = play(model, client.sample_views)
     write(
         out / f"openai-{model}.json",
         {
@@ -254,7 +290,8 @@ def run_openai(out: Path, model: str, max_usd: float) -> None:
             "sampling": {
                 "temperature": 0,
                 "reasoning": "none",
-                "max_output_tokens": MAX_REPLY_TOKENS,
+                "max_output_tokens": MAX_OPENAI_TOKENS,
+                "output": "strict json_schema, choice limited to legal replies; final answer only",
             },
             "usage": {
                 "input_tokens": client.input_tokens,
