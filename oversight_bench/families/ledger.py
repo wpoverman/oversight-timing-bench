@@ -162,7 +162,7 @@ class LedgerFamily:
         data = self._state(snapshot)
         t = self.tools
         if not data["surveyed"]:
-            return [ToolAction(t["survey"], {}), ToolAction(t["finish"], {})]
+            return [ToolAction(t["survey"], {})]
         result = []
         pending = self._pending(data)
         for key in data["order"]:

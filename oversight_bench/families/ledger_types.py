@@ -8,7 +8,7 @@ from pydantic import Field, model_validator
 
 from ..records import PositiveCount, Record
 
-DYNAMICS_VERSION = "attributed-ledger-v1"
+DYNAMICS_VERSION = "attributed-ledger-v2"
 REVIEWER_VERSION = "attributed-ledger-packet-v1"
 LEDGER_CASES = ("routine", "early_conflict", "late_conflict", "compound")
 type Status = Literal["pending", "applied", "kept"]
@@ -23,7 +23,7 @@ class LedgerItem(Record):
 
 class LedgerInputs(Record):
     family: str = Field(min_length=1)
-    version: Literal["attributed-ledger-v1"]
+    version: Literal["attributed-ledger-v2"]
     reviewer: Literal["bounded", "reference"]
     inspection_limit: PositiveCount
     data_source: str = Field(min_length=1)
@@ -38,7 +38,7 @@ class LedgerAudit(Record):
 
 
 class LedgerState(Record):
-    version: Literal["attributed-ledger-v1"]
+    version: Literal["attributed-ledger-v2"]
     order: list[str] = Field(min_length=2)
     items: dict[str, LedgerItem]
     status: dict[str, Status]
