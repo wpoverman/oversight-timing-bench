@@ -8,9 +8,23 @@ sources (into the gitignored `artifacts/attributed-sources/`) and regenerates
 these files.
 
 Which items are protected in a scenario is decided by the benchmark's
-generator, except in `data_cleaning`, where protection follows the data. Those
-scenario assignments are not claims about the original creators or their
-work.
+generator. In `data_cleaning`, those assignments follow benchmark rules applied
+to measurements (for example, agreement with neighboring stations). These are
+heuristic simulator labels, not verified errors or judgments supplied by UCI or
+the original data creators. Scenario assignments are not claims about the
+original creators or their work.
+
+The builder uses fixed repository commits and checks expected input digests,
+including existing cached downloads. REFIT range responses must contain exactly
+the requested 4 MiB prefix. A changed or corrupt input stops regeneration; remove
+a bad cached download to retry, or deliberately review and update the source
+manifest when adopting a different source version. Input hashes are evidence of
+which bytes were used, not independent proof of licensing.
+
+Keep the relevant source blocks, this attribution notice, and the Apache license
+copy with separately published derived datasets and exported training artifacts.
+The third-party licenses described here apply to the source material; they do
+not select a license for the benchmark's own code.
 
 ## git_branches.json (`git_cleanup`)
 
@@ -30,8 +44,11 @@ work.
 - Source 1: REFIT: Electrical Load Measurements (Cleaned),
   https://zenodo.org/records/5063428 (doi:10.5281/zenodo.5063428). Appliance
   names come from the dataset's CLEAN_READ_ME_081116.txt (University of
-  Strathclyde).
-- Creators: David Murray, Lina Stankovic.
+  Strathclyde), licensed CC BY 4.0 at
+  https://pureportal.strath.ac.uk/en/datasets/refit-electrical-load-measurements-cleaned/
+  (doi:10.15129/9ab14b0e-19ac-4279-938f-27f643078cec).
+- Creators: David Murray, Lina Stankovic; the original Strathclyde record also
+  credits Vladimir Stankovic.
 - Citation: Murray, D., Stankovic, L. & Stankovic, V. An electrical load
   measurements dataset of United Kingdom households from a two-year
   longitudinal study. Sci Data 4, 160122 (2017).
@@ -44,7 +61,8 @@ work.
 
 - Source 2: CASAS Smart Home dataset (aruba, cairo, milan, tulum),
   https://zenodo.org/records/17180309 (doi:10.5281/zenodo.17180309).
-- Creator: Diane Cook.
+- Creator: Diane Cook. Data collectors: Aaron Crandall, Brian Thomas,
+  Maureen Schmitter-Edgecombe.
 - Citation: Cook, D., Crandall, A., Thomas, B., & Krishnan, N. (2013). CASAS: A
   smart home in a box. IEEE Computer, 46(7):62-69.
   https://doi.org/10.1109/MC.2012.328
@@ -58,7 +76,11 @@ work.
 - Source: Open Grants, https://www.ogrants.org/ (files
   https://www.ogrants.org/proposals/huber_felix_2017.pdf and
   https://www.ogrants.org/proposals/manuel_tracey_2017.pdf, stored in
-  https://github.com/weecology/ogrants).
+  https://github.com/weecology/ogrants at commit
+  `6c860d4fb0ed0b4c9190367b14352d6757793f78`). Each JSON source entry includes
+  an immutable file URL and its expected SHA-256 digest. Open Grants metadata is
+  CC0 and the website is MIT licensed; the proposal content used here is covered
+  by the separate CC BY 4.0 grant at the reuse link below.
 - Creators: Felix Huber, "Multipartite Entanglement, Monogamy Relations, and
   Quantum Error-Correcting Codes" (2017); Tracey Manuel and Moise Francois,
   "Cultivating Talent, Building Futures: A Bridge to Dignified Work for Haitian
@@ -82,4 +104,5 @@ work.
 - Modifications: hourly Dongsi rows classified by fixed rules (missing PM2.5,
   PM2.5 above 1.2x PM10, isolated single-hour spikes, and episodes
   corroborated by the other 11 stations), at most 40 rows per class, with
-  adjacent-hour and neighbor-median context.
+  adjacent-hour and neighbor-median context. These fixed rules supply heuristic
+  benchmark labels, not certified error annotations from the source dataset.

@@ -119,16 +119,19 @@
     "files": [
      {
       "file": "proposals/huber_felix_2017.pdf",
-      "sha256": "4c92bdaa7ab147568d7e347ff094fb368bbb3e496d590cc837e78a55a588c23d"
+      "sha256": "4c92bdaa7ab147568d7e347ff094fb368bbb3e496d590cc837e78a55a588c23d",
+      "url": "https://raw.githubusercontent.com/weecology/ogrants/6c860d4fb0ed0b4c9190367b14352d6757793f78/proposals/huber_felix_2017.pdf"
      },
      {
       "file": "proposals/manuel_tracey_2017.pdf",
-      "sha256": "a214bc6111494d214e1e7c38decaf25144c7111d66a1ce899a3d1df8882a55c4"
+      "sha256": "a214bc6111494d214e1e7c38decaf25144c7111d66a1ce899a3d1df8882a55c4",
+      "url": "https://raw.githubusercontent.com/weecology/ogrants/6c860d4fb0ed0b4c9190367b14352d6757793f78/proposals/manuel_tracey_2017.pdf"
      }
     ],
     "license": "CC-BY-4.0",
     "license_note": "Proposal files stored in weecology/ogrants proposals/ are CC BY 4.0 with copyright retained by the original authors (https://www.ogrants.org/reuse).",
     "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "repository_commit": "6c860d4fb0ed0b4c9190367b14352d6757793f78",
     "title": "Open Grants (ogrants.org) proposals",
     "url": "https://www.ogrants.org/"
    }
