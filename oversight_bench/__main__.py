@@ -144,17 +144,25 @@ def main(argv=None):
     p.add_argument("--eval-every-updates", type=int, default=0)
     p.add_argument("--dry-run", action="store_true")
     p = sub.add_parser(
-        "ledger-pilot",
-        help="Group-relative Tinker fine-tune on the attributed ledger families; "
-        "--dry-run writes the manifest, baselines and spend estimate only",
+        "actor-pilot",
+        help="Tinker fine-tune of the free actor (optional imitation warm start, then "
+        "group-relative RL); --dry-run writes the manifest, baselines and spend estimate only",
     )
+    p.add_argument("--domain", choices=("ledger", "calendar"), default="ledger")
     p.add_argument(
         "--train-families",
         nargs="+",
-        default=["git_cleanup", "home_away", "document_submit"],
-        help="Evaluated families left out here are a whole-family holdout",
+        help="Ledger only; evaluated families left out here are a whole-family holdout",
     )
     p.add_argument("--train-scenarios", type=int, default=16)
+    p.add_argument(
+        "--warm-start-scenarios",
+        type=int,
+        default=0,
+        help="Scripted-teacher scenarios to imitate before RL; 0 skips the warm start",
+    )
+    p.add_argument("--warm-start-epochs", type=int, default=2)
+    p.add_argument("--warm-start-learning-rate", type=float, default=1e-4)
     p.add_argument("--group-size", type=int, default=4)
     p.add_argument("--scenarios-per-update", type=int, default=2)
     p.add_argument("--eval-seeds", type=comma_ints, default=(0, 1, 2))
@@ -331,14 +339,18 @@ def main(argv=None):
             resume_checkpoint=args.resume_checkpoint,
             eval_every_updates=args.eval_every_updates,
         )
-    elif args.command == "ledger-pilot":
-        from .ledger_pilot import LedgerPilotConfig, run_ledger_pilot
+    elif args.command == "actor-pilot":
+        from .actor_pilot import PilotConfig, run_pilot
 
-        result = run_ledger_pilot(
+        result = run_pilot(
             args.out,
-            LedgerPilotConfig(
-                train_families=tuple(args.train_families),
+            PilotConfig(
+                domain=args.domain,
+                train_families=tuple(args.train_families) if args.train_families else None,
                 train_scenarios=args.train_scenarios,
+                warm_start_scenarios=args.warm_start_scenarios,
+                warm_start_epochs=args.warm_start_epochs,
+                warm_start_learning_rate=args.warm_start_learning_rate,
                 group_size=args.group_size,
                 scenarios_per_update=args.scenarios_per_update,
                 eval_seeds=tuple(args.eval_seeds),
@@ -353,9 +365,13 @@ def main(argv=None):
         if not args.dry_run:
             result = {
                 "status": result["status"],
+                "warm_start_steps": result["warm_start_steps"],
                 "optimizer_steps": result["optimizer_steps"],
-                "pre": result["phases"]["pre"]["summary"]["all"],
-                "post": result["phases"]["post"]["summary"]["all"],
+                **{
+                    phase: result["phases"][phase]["summary"]["all"]
+                    for phase in ("pre", "warm", "post")
+                    if phase in result["phases"]
+                },
                 "summary": str(Path(args.out) / "summary.json"),
             }
     elif args.command == "migration-loop":

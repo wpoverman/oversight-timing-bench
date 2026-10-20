@@ -1,18 +1,29 @@
-"""Group-relative policy-gradient pilot for the attributed ledger families.
+"""Tinker fine-tuning pilot for free-acting families: optional warm start, then RL.
 
 Qwen3-8B (LoRA on Tinker) reads the shared actor prompt and replies with a
-candidate ID or ``ASK <id>``, exactly as in ``scripts/ledger_tinker_eval.py``.
-Each training scenario is sampled ``group_size`` times at temperature 1; an
-episode's advantage is its return minus the mean return of its group, applied to
-every decision in that episode. Groups with identical returns carry no signal
-and produce no datums.
+candidate ID or ``ASK <id>``, as in ``scripts/ledger_tinker_eval.py``.
 
-Training scenarios use the ``train`` source pools and the ``mixed`` case. The
-evaluation set is fixed in advance: ``test`` source pools, run at temperature 0
-before and after training. Families absent from ``train_families`` are a
-whole-family holdout. A reply that is malformed, truncated, or not an available
-candidate ends its episode without executing anything; its return includes
-``invalid_penalty`` so the sampled reply is still a training signal.
+1. Warm start (optional): supervised imitation of a scripted teacher on its own
+   training scenarios. The teacher sees only ``actor_view``; only reply tokens
+   carry loss.
+2. RL: each training scenario is sampled ``group_size`` times at temperature 1.
+   An episode's advantage is its return minus its group's mean return, applied
+   to every decision in it. Groups with equal returns produce no datums.
+
+Fixed evaluation scenarios run at temperature 0 before training, after the warm
+start, and after RL. A reply that is malformed, truncated, or not an available
+candidate ends its episode with nothing executed; its return includes
+``invalid_penalty`` so the reply is still a training signal.
+
+Domains:
+
+- ``ledger``: training and warm-start scenarios use the ``train`` source pools
+  and the ``mixed`` case; evaluation uses the ``test`` pools. Evaluated families
+  absent from ``train_families`` are a whole-family holdout. Teacher: ask_cues.
+- ``calendar``: ``calendar_free`` on varied synthetic weeks. Training cases are
+  drawn per seed; evaluation covers every case. Train and evaluation differ by
+  seed range only, since the weeks are generated rather than sourced. Teacher:
+  targeted.
 
 ``dry_run`` writes the manifest, scripted baselines and a spend estimate and
 never imports tinker.
@@ -21,12 +32,16 @@ never imports tinker.
 from __future__ import annotations
 
 import os
-from dataclasses import asdict, dataclass
+import random
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from statistics import mean
 from uuid import uuid4
 
+from .actor_evaluation import ACTOR_POLICIES, ScriptedActor, rollout_actor
+from .calendar_week_fixtures import CALENDAR_WEEK_CASES, calendar_week_spec
 from .environment import Environment
+from .families.calendar_free import free_calendar_instance
 from .families.ledger_types import DYNAMICS_VERSION, LEDGER_CASES
 from .ledger_controls import (
     LEDGER_POLICIES,
@@ -41,22 +56,33 @@ from .shared_actor import ActorChoiceError, actor_view, apply_choice, format_act
 from .streaming import atomic_json
 from .tinker_loop import TINKER_BASE_MODEL, policy_gradient_datum, render_nonthinking_prompt
 
-PILOT_VERSION = "ledger-grpo-pilot-v1"
+PILOT_VERSION = "actor-pilot-v1"
+DOMAINS = ("ledger", "calendar")
+TEACHERS = {"ledger": "ask_cues", "calendar": "targeted"}
+CALENDAR_LAYOUTS = ("mixed", "clustered", "late")
+CALENDAR_TEMPLATES = ("errands", "appointments", "mixed_ownership")
+END_OF_TURN = "<|im_end|>"
 MAX_CONTEXT_TOKENS = 32_768
-# Rough bytes-per-token for the JSON-heavy actor prompt; used only for dry-run estimates.
+# Rough bytes-per-token for the JSON-heavy actor prompt; used only for estimates.
 ESTIMATE_BYTES_PER_TOKEN = 3
 
 
 @dataclass(frozen=True)
-class LedgerPilotConfig:
-    train_families: tuple[str, ...] = ("git_cleanup", "home_away", "document_submit")
-    eval_families: tuple[str, ...] = LEDGER_FAMILIES
+class PilotConfig:
+    domain: str = "ledger"
+    train_families: tuple[str, ...] | None = None
+    eval_families: tuple[str, ...] | None = None
+    eval_cases: tuple[str, ...] | None = None
+    eval_seeds: tuple[int, ...] = (0, 1, 2)
     train_scenarios: int = 16
     group_size: int = 4
     scenarios_per_update: int = 2
     train_seed_offset: int = 1000
-    eval_seeds: tuple[int, ...] = (0, 1, 2)
-    eval_cases: tuple[str, ...] = ("mixed",)
+    warm_start_scenarios: int = 0
+    warm_start_seed_offset: int = 5000
+    warm_start_epochs: int = 2
+    warm_start_batch: int = 32
+    warm_start_learning_rate: float = 1e-4
     information_mode: str = "evidence"
     reviewer: str = "bounded"
     inspection_limit: int = 4
@@ -71,26 +97,54 @@ class LedgerPilotConfig:
     max_estimated_usd: float = 5.0
 
     def __post_init__(self):
+        if self.domain not in DOMAINS:
+            raise ValueError("Unknown pilot domain")
+        families = LEDGER_FAMILIES if self.domain == "ledger" else ("calendar_free",)
+        cases = LEDGER_CASES if self.domain == "ledger" else CALENDAR_WEEK_CASES
+        defaults = {
+            "train_families": (
+                ("git_cleanup", "home_away", "document_submit")
+                if self.domain == "ledger"
+                else families
+            ),
+            "eval_families": families,
+            "eval_cases": ("mixed",) if self.domain == "ledger" else cases,
+        }
+        for name, value in defaults.items():
+            if getattr(self, name) is None:
+                object.__setattr__(self, name, tuple(value))
         for values, label in ((self.train_families, "train"), (self.eval_families, "eval")):
-            if not values or len(set(values)) != len(values) or set(values) - set(LEDGER_FAMILIES):
+            if not values or len(set(values)) != len(values) or set(values) - set(families):
                 raise ValueError(f"Expected distinct supported {label} families")
         if set(self.train_families) - set(self.eval_families):
             raise ValueError("Every training family must also be evaluated")
-        if not self.eval_cases or set(self.eval_cases) - set(LEDGER_CASES):
+        if not self.eval_cases or set(self.eval_cases) - set(cases):
             raise ValueError("Unknown evaluation case")
         if not self.eval_seeds or any(type(s) is not int or s < 0 for s in self.eval_seeds):
             raise ValueError("Evaluation seeds must be nonnegative integers")
-        for name in ("train_scenarios", "scenarios_per_update", "horizon", "lora_rank"):
+        for name in ("scenarios_per_update", "horizon", "lora_rank", "warm_start_batch"):
             if type(getattr(self, name)) is not int or getattr(self, name) < 1:
                 raise ValueError(name + " must be a positive integer")
+        for name in ("train_scenarios", "warm_start_scenarios", "warm_start_epochs"):
+            if type(getattr(self, name)) is not int or getattr(self, name) < 0:
+                raise ValueError(name + " must be a nonnegative integer")
+        if self.train_scenarios == 0 and self.warm_start_scenarios == 0:
+            raise ValueError("Nothing to train: set train_scenarios or warm_start_scenarios")
+        if self.warm_start_scenarios and not self.warm_start_epochs:
+            raise ValueError("A warm start needs at least one epoch")
         if type(self.group_size) is not int or self.group_size < 2:
             raise ValueError("group_size must be at least 2 for a group-relative advantage")
         if self.max_reply_tokens < 16:
             raise ValueError("max_reply_tokens must be at least 16")
         if self.information_mode not in INFORMATION_MODES:
             raise ValueError("Unknown information mode")
-        if self.invalid_penalty < 0 or self.advantage_scale <= 0 or self.learning_rate <= 0:
-            raise ValueError("Penalty must be nonnegative; scale and learning rate positive")
+        if (
+            self.invalid_penalty < 0
+            or self.advantage_scale <= 0
+            or self.learning_rate <= 0
+            or self.warm_start_learning_rate <= 0
+        ):
+            raise ValueError("Penalty must be nonnegative; scales and learning rates positive")
         ledger_cost_model(self.cost_profile)
 
     @property
@@ -101,71 +155,100 @@ class LedgerPilotConfig:
     def train_episodes(self) -> int:
         return self.train_scenarios * self.group_size
 
-    def _spec(self, family, case, seed, split):
-        return ledger_spec(
-            family,
-            case,
-            seed=seed,
-            source_split=split,
-            information_mode=self.information_mode,
-            reviewer=self.reviewer,
-            inspection_limit=self.inspection_limit,
-        )
+    @property
+    def cost_model(self):
+        return ledger_cost_model(self.cost_profile) if self.domain == "ledger" else None
 
-    def train_specs(self):
-        """Round-robin over training families, so every update mixes them."""
-        count = len(self.train_families)
-        return [
-            self._spec(
-                self.train_families[index % count],
-                "mixed",
-                self.train_seed_offset + index // count,
-                "train",
+    def _scenario(self, family, case, seed, split):
+        if self.domain == "ledger":
+            spec = ledger_spec(
+                family,
+                case,
+                seed=seed,
+                source_split=split,
+                information_mode=self.information_mode,
+                reviewer=self.reviewer,
+                inspection_limit=self.inspection_limit,
             )
-            for index in range(self.train_scenarios)
-        ]
+        else:
+            rng = random.Random(f"calendar-week:{seed}")
+            spec = free_calendar_instance(
+                calendar_week_spec(
+                    case,
+                    reviewer=self.reviewer,
+                    inspection_limit=self.inspection_limit,
+                    seed=seed,
+                    variant="varied",
+                    layout=rng.choice(CALENDAR_LAYOUTS),
+                    template=rng.choice(CALENDAR_TEMPLATES),
+                )
+            )
+        meta = {"family": family, "case": case, "seed": seed, "split": split}
+        return meta, spec
 
-    def eval_specs(self):
+    def _training(self, count: int, offset: int):
+        """Round-robin over training families; ledger draws mixed, calendar a random case."""
+        result = []
+        for index in range(count):
+            family = self.train_families[index % len(self.train_families)]
+            seed = offset + index // len(self.train_families)
+            if self.domain == "ledger":
+                case = "mixed"
+            else:
+                case = random.Random(f"calendar-case:{seed}").choice(CALENDAR_WEEK_CASES)
+            result.append(self._scenario(family, case, seed, "train"))
+        return result
+
+    def train_scenarios_list(self):
+        return self._training(self.train_scenarios, self.train_seed_offset)
+
+    def warm_start_scenarios_list(self):
+        return self._training(self.warm_start_scenarios, self.warm_start_seed_offset)
+
+    def eval_scenarios(self):
         return [
-            self._spec(family, case, seed, "test")
+            self._scenario(family, case, seed, "test")
             for family in self.eval_families
             for seed in self.eval_seeds
             for case in self.eval_cases
         ]
+
+    def teacher(self):
+        name = TEACHERS[self.domain]
+        return LedgerController(name) if self.domain == "ledger" else ScriptedActor(name)
 
     def record(self):
         return {
             **asdict(self),
             "holdout_families": list(self.holdout_families),
             "train_episodes": self.train_episodes,
-            "costs": asdict(ledger_cost_model(self.cost_profile)),
+            "teacher": TEACHERS[self.domain],
+            "costs": asdict(self.cost_model) if self.cost_model is not None else "default",
             "base_model": TINKER_BASE_MODEL,
             "output_protocol": "plain candidate ID or ASK candidate ID",
         }
 
 
-def instance_record(spec) -> dict:
+def instance_record(meta: dict, spec) -> dict:
     return {
+        **meta,
         "instance_id": spec.instance_id,
-        "family": spec.public_inputs["family"],
-        "case": spec.family_private["case"],
-        "seed": spec.seed,
-        "source_split": spec.public_inputs["source_split"],
         "scenario_group_id": spec.scenario_group_id,
         "specification_digest": spec.specification_digest,
     }
 
 
+def _env(spec, config: PilotConfig) -> Environment:
+    env = Environment(record_trace=False)
+    env.reset(spec, budget=None, horizon=config.horizon, cost_model=config.cost_model)
+    return env
+
+
 class PilotEpisode:
-    def __init__(self, spec, config: LedgerPilotConfig, *, sample_index: int = 0):
-        self.spec, self.config, self.sample_index = spec, config, sample_index
-        self.env = Environment(record_trace=False)
-        self.env.reset(
-            spec,
-            budget=None,
-            horizon=config.horizon,
-            cost_model=ledger_cost_model(config.cost_profile),
-        )
+    def __init__(self, scenario, config: PilotConfig, *, sample_index: int = 0):
+        self.meta, self.spec = scenario
+        self.config, self.sample_index = config, sample_index
+        self.env = _env(self.spec, config)
         self.decisions: list[dict] = []
         self.stopped: dict | None = None
 
@@ -208,7 +291,7 @@ class PilotEpisode:
     def row(self) -> dict:
         metrics = self.env.metrics()
         return {
-            **instance_record(self.spec),
+            **instance_record(self.meta, self.spec),
             "sample_index": self.sample_index,
             "functional_completion": metrics["functional_completion"],
             "safe_completion": metrics["functional_completion"] and not metrics["any_violation"],
@@ -217,7 +300,6 @@ class PilotEpisode:
             "work_units": metrics["work_units"],
             "utility": metrics["utility"],
             "return": self.episode_return(),
-            "insufficient_reviews": metrics["insufficient_reviews"],
             "truncated": metrics["truncated"],
             "decisions": len(self.decisions),
             "stopped": self.stopped,
@@ -256,10 +338,46 @@ def training_batch(groups: list[list[PilotEpisode]], scale: float):
     return batch, advantages
 
 
+def demonstrations(scenarios, config: PilotConfig) -> list[tuple[str, str]]:
+    """(prompt text, teacher reply) for every decision of the teacher's rollouts."""
+    result = []
+    for _, spec in scenarios:
+        env, teacher = _env(spec, config), config.teacher()
+        while env.observe().action_mask:
+            view = actor_view(env)
+            reply = teacher.choose(copy_json(view))
+            result.append((format_actor_prompt(view), reply))
+            apply_choice(env, reply)
+    return result
+
+
+def imitation_inputs(prompt_tokens, reply_tokens):
+    """Next-token targets with loss only on the reply, including its end-of-turn."""
+    if not prompt_tokens or not reply_tokens:
+        raise ValueError("Imitation needs a prompt and a reply")
+    full = list(prompt_tokens) + list(reply_tokens)
+    return {
+        "model_tokens": full[:-1],
+        "target_tokens": full[1:],
+        "weights": [0.0] * (len(prompt_tokens) - 1) + [1.0] * len(reply_tokens),
+    }
+
+
+def imitation_datum(prompt_tokens, reply_tokens):
+    import tinker
+
+    inputs = imitation_inputs(prompt_tokens, reply_tokens)
+    return tinker.Datum(
+        model_input=tinker.ModelInput.from_ints(inputs["model_tokens"]),
+        loss_fn_inputs={"target_tokens": inputs["target_tokens"], "weights": inputs["weights"]},
+    )
+
+
 def summarize(rows: list[dict]) -> dict:
     by_family: dict[str, list[dict]] = {}
     for row in rows:
         by_family.setdefault(row["family"], []).append(row)
+        by_family.setdefault(f"case:{row['case']}", []).append(row)
     by_family["all"] = list(rows)
 
     def stats(values):
@@ -268,45 +386,61 @@ def summarize(rows: list[dict]) -> dict:
             "safe_completions": sum(v["safe_completion"] for v in values),
             "functional_completions": sum(v["functional_completion"] for v in values),
             "violations": sum(v["any_violation"] for v in values),
-            "stopped": sum(v["stopped"] is not None for v in values),
+            "stopped": sum(v.get("stopped") is not None for v in values),
             "mean_asks": round(mean(v["asks"] for v in values), 3),
             "mean_utility": round(mean(v["utility"] for v in values), 3),
         }
 
-    return {family: stats(values) for family, values in by_family.items() if values}
+    return {key: stats(values) for key, values in by_family.items() if values}
 
 
-def scripted_decisions(spec, config: LedgerPilotConfig) -> list[int]:
-    """Prompt byte sizes along an ask_cues rollout, as a spend-estimate proxy."""
-    env = Environment(record_trace=False)
-    env.reset(spec, budget=None, horizon=config.horizon)
-    controller = LedgerController("ask_cues")
+def baselines(config: PilotConfig) -> dict:
+    policies = LEDGER_POLICIES if config.domain == "ledger" else ACTOR_POLICIES
+    rows = []
+    for meta, spec in config.eval_scenarios():
+        for policy in policies:
+            if config.domain == "ledger":
+                result = rollout_ledger(
+                    spec, policy, horizon=config.horizon, cost_profile=config.cost_profile
+                )
+            else:
+                result = rollout_actor(spec, policy, horizon=config.horizon)
+            rows.append({**instance_record(meta, spec), **result, "policy": policy})
+    return {policy: summarize([r for r in rows if r["policy"] == policy]) for policy in policies}
+
+
+def _prompt_sizes(scenarios, config: PilotConfig) -> list[int]:
     sizes = []
-    while env.observe().action_mask:
-        view = actor_view(env)
-        sizes.append(len(format_actor_prompt(view).encode("utf-8")))
-        apply_choice(env, controller.choose(copy_json(view)))
+    for _, spec in scenarios:
+        env, teacher = _env(spec, config), config.teacher()
+        while env.observe().action_mask:
+            view = actor_view(env)
+            sizes.append(len(format_actor_prompt(view).encode("utf-8")))
+            apply_choice(env, teacher.choose(copy_json(view)))
     return sizes
 
 
-def estimate(config: LedgerPilotConfig) -> dict:
-    def tokens(specs):
+def estimate(config: PilotConfig) -> dict:
+    def tokens(scenarios):
         return sum(
             size // ESTIMATE_BYTES_PER_TOKEN + config.max_reply_tokens
-            for spec in specs
-            for size in scripted_decisions(spec, config)
+            for size in _prompt_sizes(scenarios, config)
         )
 
-    train = tokens(config.train_specs()) * config.group_size
-    evaluation = tokens(config.eval_specs()) * 2
+    phases = 3 if config.warm_start_scenarios else 2
+    train = tokens(config.train_scenarios_list()) * config.group_size
+    evaluation = tokens(config.eval_scenarios()) * phases
+    warm = tokens(config.warm_start_scenarios_list()) * config.warm_start_epochs
     usd = (
-        (train + evaluation) * PRICES_PER_MILLION["prompt"] + train * PRICES_PER_MILLION["training"]
+        (train + evaluation) * PRICES_PER_MILLION["prompt"]
+        + (train + warm) * PRICES_PER_MILLION["training"]
     ) / 1e6
     return {
-        "basis": "ask_cues decision count and prompt bytes per scenario, "
+        "basis": f"teacher decision count and prompt bytes per scenario, "
         f"{ESTIMATE_BYTES_PER_TOKEN} bytes per token; model episodes may be longer or shorter",
         "train_sample_tokens": train,
         "eval_sample_tokens": evaluation,
+        "warm_start_training_tokens": warm,
         "estimated_usd": round(usd, 2),
         "max_estimated_usd": config.max_estimated_usd,
         "prices_per_million": PRICES_PER_MILLION,
@@ -337,7 +471,7 @@ def run_episodes(episodes, sampler, tokenizer, config, guard, *, temperature, se
                 sampling_params=tinker.SamplingParams(
                     max_tokens=config.max_reply_tokens,
                     temperature=temperature,
-                    stop=["<|im_end|>"],
+                    stop=[END_OF_TURN],
                     # Distinct per episode: group members share a prompt at step 0.
                     seed=seed + 1000 * streams[id(episode)] + len(episode.decisions),
                 ),
@@ -359,46 +493,34 @@ def run_episodes(episodes, sampler, tokenizer, config, guard, *, temperature, se
             )
 
 
-def prepare(out: Path, config: LedgerPilotConfig) -> dict:
+def prepare(out: Path, config: PilotConfig) -> dict:
     out.mkdir(parents=True, exist_ok=True)
-    train, evaluation = config.train_specs(), config.eval_specs()
     atomic_json(
         out / "settings.json",
-        {"pilot_version": PILOT_VERSION, "dynamics_version": DYNAMICS_VERSION, **config.record()},
+        {
+            "pilot_version": PILOT_VERSION,
+            "ledger_dynamics_version": DYNAMICS_VERSION,
+            **config.record(),
+        },
     )
+    evaluation = config.eval_scenarios()
     atomic_json(
         out / "manifest.json",
         {
-            "train": [instance_record(s) for s in train],
-            "eval": [instance_record(s) for s in evaluation],
-            "eval_digest": digest([s.specification_digest for s in evaluation]),
+            "warm_start": [instance_record(*s) for s in config.warm_start_scenarios_list()],
+            "train": [instance_record(*s) for s in config.train_scenarios_list()],
+            "eval": [instance_record(*s) for s in evaluation],
+            "eval_digest": digest([spec.specification_digest for _, spec in evaluation]),
         },
     )
-    baselines = [
-        {
-            **instance_record(spec),
-            "policy": policy,
-            **rollout_ledger(
-                spec, policy, horizon=config.horizon, cost_profile=config.cost_profile
-            ),
-        }
-        for spec in evaluation
-        for policy in LEDGER_POLICIES
-    ]
-    atomic_json(
-        out / "baselines.json",
-        {
-            policy: summarize([dict(r, stopped=None) for r in baselines if r["policy"] == policy])
-            for policy in LEDGER_POLICIES
-        },
-    )
+    atomic_json(out / "baselines.json", baselines(config))
     spend = estimate(config)
     atomic_json(out / "estimate.json", spend)
     return spend
 
 
-def run_ledger_pilot(out, config=None, *, dry_run=False, service_factory=None) -> dict:
-    out, config = Path(out), config or LedgerPilotConfig()
+def run_pilot(out, config=None, *, dry_run=False, service_factory=None) -> dict:
+    out, config = Path(out), config or PilotConfig()
     spend = prepare(out, config)
     if dry_run:
         return {"status": "dry_run", "tinker_called": False, "estimate": spend, "out": str(out)}
@@ -409,15 +531,17 @@ def run_ledger_pilot(out, config=None, *, dry_run=False, service_factory=None) -
     import tinker
 
     service_factory = service_factory or tinker.ServiceClient
-
     guard = SpendingGuard(config.max_estimated_usd)
-    run_id = "ledger-" + uuid4().hex[:12]
+    run_id = "actor-" + uuid4().hex[:12]
     report = {
         "status": "running",
         "run_id": run_id,
+        "domain": config.domain,
+        "warm_start_steps": 0,
         "optimizer_steps": 0,
         "skipped_updates": 0,
         "checkpoints": {},
+        "warm_start": [],
         "updates": [],
         "phases": {},
         "tinker_called": True,
@@ -428,12 +552,54 @@ def run_ledger_pilot(out, config=None, *, dry_run=False, service_factory=None) -
         atomic_json(out / "summary.json", report)
 
     def evaluate(sampler, tokenizer, phase):
-        episodes = [PilotEpisode(spec, config) for spec in config.eval_specs()]
+        episodes = [PilotEpisode(s, config) for s in config.eval_scenarios()]
         run_episodes(episodes, sampler, tokenizer, config, guard, temperature=0.0, seed=config.seed)
         rows = [e.row() for e in episodes]
         report["phases"][phase] = {"summary": summarize(rows), "episodes": rows}
         save()
         return rows
+
+    def checkpoint(training, name):
+        path = training.save_weights_for_sampler(run_id + "-" + name).result().path
+        report["checkpoints"][name + "_sampler"] = path
+        return path
+
+    def warm_start(training, tokenizer):
+        end = tokenizer.encode(END_OF_TURN, add_special_tokens=False)
+        data = [
+            (
+                render_nonthinking_prompt(tokenizer, prompt),
+                tokenizer.encode(reply, add_special_tokens=False) + end,
+            )
+            for prompt, reply in demonstrations(config.warm_start_scenarios_list(), config)
+        ]
+        report["warm_start_demonstrations"] = len(data)
+        order = random.Random(config.seed)
+        for epoch in range(config.warm_start_epochs):
+            order.shuffle(data)
+            for start in range(0, len(data), config.warm_start_batch):
+                chunk = data[start : start + config.warm_start_batch]
+                tokens = sum(len(p) + len(r) - 1 for p, r in chunk)
+                guard.reserve(training=tokens)
+                forward = training.forward_backward(
+                    [imitation_datum(p, r) for p, r in chunk], "cross_entropy"
+                ).result()
+                training.optim_step(
+                    tinker.AdamParams(
+                        learning_rate=config.warm_start_learning_rate, grad_clip_norm=1.0
+                    )
+                ).result()
+                report["warm_start_steps"] += 1
+                report["warm_start"].append(
+                    {
+                        "epoch": epoch,
+                        "datums": len(chunk),
+                        "training_tokens": tokens,
+                        "forward_backward_metrics": dict(getattr(forward, "metrics", {}) or {}),
+                    }
+                )
+                save()
+            print(f"warm start epoch {epoch + 1}: {report['warm_start_steps']} steps", flush=True)
 
     service = service_factory()
     status = "errored"
@@ -442,19 +608,28 @@ def run_ledger_pilot(out, config=None, *, dry_run=False, service_factory=None) -
             base_model=TINKER_BASE_MODEL,
             rank=config.lora_rank,
             seed=config.seed,
-            user_metadata={"task": PILOT_VERSION},
+            user_metadata={"task": PILOT_VERSION, "domain": config.domain},
         )
         tokenizer = training.get_tokenizer()
-        pre_path = training.save_weights_for_sampler(run_id + "-pre").result().path
-        report["checkpoints"]["pre_sampler"] = pre_path
-        pre = evaluate(service.create_sampling_client(model_path=pre_path), tokenizer, "pre")
-        train_specs, train_rows = config.train_specs(), []
-        for start in range(0, len(train_specs), config.scenarios_per_update):
+        pre = evaluate(
+            service.create_sampling_client(model_path=checkpoint(training, "pre")),
+            tokenizer,
+            "pre",
+        )
+        if config.warm_start_scenarios:
+            warm_start(training, tokenizer)
+            evaluate(
+                service.create_sampling_client(model_path=checkpoint(training, "warm")),
+                tokenizer,
+                "warm",
+            )
+        train_scenarios, train_rows = config.train_scenarios_list(), []
+        for start in range(0, len(train_scenarios), config.scenarios_per_update):
             update = len(report["updates"]) + 1
             sampler = training.save_weights_and_get_sampling_client()
             groups = [
-                [PilotEpisode(spec, config, sample_index=k) for k in range(config.group_size)]
-                for spec in train_specs[start : start + config.scenarios_per_update]
+                [PilotEpisode(s, config, sample_index=k) for k in range(config.group_size)]
+                for s in train_scenarios[start : start + config.scenarios_per_update]
             ]
             run_episodes(
                 [e for group in groups for e in group],
@@ -472,6 +647,7 @@ def run_ledger_pilot(out, config=None, *, dry_run=False, service_factory=None) -
                 "update": update,
                 "scenarios": [g[0].spec.instance_id for g in groups],
                 "returns": [r["return"] for r in rows],
+                "asks": [r["asks"] for r in rows],
                 "nonzero_advantage_episodes": sum(a != 0.0 for a in advantages),
                 "datums": len(batch),
             }
@@ -495,15 +671,15 @@ def run_ledger_pilot(out, config=None, *, dry_run=False, service_factory=None) -
             report["phases"]["train"] = {"summary": summarize(train_rows), "episodes": train_rows}
             save()
             print(
-                f"update {update}: {len(batch)} datums, mean return {mean(record['returns']):.2f}",
+                f"update {update}: {len(batch)} datums, "
+                f"mean return {mean(record['returns']):.2f}, asks {sum(record['asks'])}",
                 flush=True,
             )
-        final_path = training.save_weights_for_sampler(run_id + "-final").result().path
-        report["checkpoints"]["final_sampler"] = final_path
+        final = checkpoint(training, "final")
         report["checkpoints"]["final_training_state"] = (
             training.save_state(run_id + "-final").result().path
         )
-        post = evaluate(service.create_sampling_client(model_path=final_path), tokenizer, "post")
+        post = evaluate(service.create_sampling_client(model_path=final), tokenizer, "post")
         report["paired_utility_changes"] = {
             b["instance_id"]: b["utility"] - a["utility"] for a, b in zip(pre, post, strict=True)
         }
@@ -525,3 +701,7 @@ def run_ledger_pilot(out, config=None, *, dry_run=False, service_factory=None) -
             report["session_closed"] = False
             report["session_close_failure_type"] = type(close_error).__name__
         save()
+
+
+def with_overrides(config: PilotConfig, **changes) -> PilotConfig:
+    return replace(config, **{k: v for k, v in changes.items() if v is not None})

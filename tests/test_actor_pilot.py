@@ -1,4 +1,4 @@
-"""Ledger fine-tuning pilot: configuration, advantages and an offline fake-Tinker run."""
+"""Fine-tuning pilot: configuration, advantages, warm start and offline fake-Tinker runs."""
 
 import json
 import tempfile
@@ -6,19 +6,30 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from oversight_bench.ledger_controls import LedgerController
-from oversight_bench.ledger_pilot import (
-    LedgerPilotConfig,
+from oversight_bench.actor_evaluation import ScriptedActor
+from oversight_bench.actor_pilot import (
+    PilotConfig,
     PilotEpisode,
+    demonstrations,
     group_advantages,
-    run_ledger_pilot,
+    imitation_inputs,
+    run_pilot,
     training_batch,
 )
+from oversight_bench.ledger_controls import LedgerController
 from oversight_bench.shared_actor import actor_view
 
 SMALL = dict(
     train_families=("git_cleanup", "home_away"),
     eval_families=("git_cleanup", "home_away", "data_cleaning"),
+    train_scenarios=2,
+    group_size=2,
+    scenarios_per_update=1,
+    eval_seeds=(0,),
+)
+CALENDAR = dict(
+    domain="calendar",
+    eval_cases=("routine", "compound"),
     train_scenarios=2,
     group_size=2,
     scenarios_per_update=1,
@@ -47,18 +58,21 @@ def view_from_prompt(tokens):
 
 
 class FakeSampler:
-    """Alternate episodes rush or ask on cues, so groups differ in return."""
+    """Alternate episodes between a careless and a careful script, so groups differ."""
 
-    def __init__(self, reply=None):
-        self.reply = reply
+    def __init__(self, domain="ledger", reply=None):
+        self.domain, self.reply = domain, reply
 
     def sample(self, prompt, num_samples, sampling_params):
         view = view_from_prompt(prompt.to_ints())
         if self.reply is not None:
             text = self.reply
         else:
-            policy = "rush" if (sampling_params.seed or 0) // 1000 % 2 else "ask_cues"
-            text = LedgerController(policy).choose(view)
+            careless = (sampling_params.seed or 0) // 1000 % 2
+            if self.domain == "ledger":
+                text = LedgerController("rush" if careless else "ask_cues").choose(view)
+            else:
+                text = ScriptedActor("rush" if careless else "targeted").choose(view)
         tokens = [ord(c) for c in text]
         sequence = SimpleNamespace(tokens=tokens, logprobs=[-0.5] * len(tokens), stop_reason="stop")
         return done(SimpleNamespace(sequences=[sequence]))
@@ -81,7 +95,7 @@ class FakeTraining:
         return done(SimpleNamespace(path="tinker://state/" + name))
 
     def forward_backward(self, datums, loss):
-        self.batches.append((len(datums), loss))
+        self.batches.append((datums, loss))
         return done(SimpleNamespace(metrics={"loss:sum": 0.0}))
 
     def optim_step(self, params):
@@ -90,8 +104,8 @@ class FakeTraining:
 
 
 class FakeService:
-    def __init__(self, reply=None):
-        self.sampler = FakeSampler(reply)
+    def __init__(self, domain="ledger", reply=None):
+        self.sampler = FakeSampler(domain, reply)
         self.training = FakeTraining(self.sampler)
         self.closed = None
 
@@ -106,16 +120,39 @@ class FakeService:
         return done(None)
 
 
-class LedgerPilotConfigTests(unittest.TestCase):
-    def test_training_uses_train_pools_and_holds_out_families(self):
-        config = LedgerPilotConfig(**SMALL)
+class PilotConfigTests(unittest.TestCase):
+    def test_ledger_training_uses_train_pools_and_holds_out_families(self):
+        config = PilotConfig(**SMALL)
         self.assertEqual(config.holdout_families, ("data_cleaning",))
-        train, evaluation = config.train_specs(), config.eval_specs()
+        train = [spec for _, spec in config.train_scenarios_list()]
+        evaluation = [spec for _, spec in config.eval_scenarios()]
         self.assertEqual({s.public_inputs["source_split"] for s in train}, {"train"})
         self.assertEqual({s.family_private["case"] for s in train}, {"mixed"})
         self.assertNotIn("data_cleaning", {s.public_inputs["family"] for s in train})
         self.assertEqual({s.public_inputs["source_split"] for s in evaluation}, {"test"})
         self.assertEqual(len({s.instance_id for s in train}), len(train))
+
+    def test_warm_start_scenarios_are_separate_from_rl_and_eval(self):
+        for options in (SMALL, CALENDAR):
+            config = PilotConfig(**options, warm_start_scenarios=4)
+            ids = [
+                {spec.instance_id for _, spec in scenarios}
+                for scenarios in (
+                    config.warm_start_scenarios_list(),
+                    config.train_scenarios_list(),
+                    config.eval_scenarios(),
+                )
+            ]
+            self.assertEqual(len(ids[0]), 4)
+            self.assertFalse(ids[0] & ids[1] or ids[0] & ids[2] or ids[1] & ids[2], options)
+
+    def test_calendar_defaults_cover_every_case(self):
+        config = PilotConfig(domain="calendar")
+        self.assertEqual(config.train_families, ("calendar_free",))
+        self.assertEqual(len(config.eval_cases), 5)
+        self.assertIsNone(config.cost_model)
+        families = {spec.public_inputs["family"] for _, spec in config.eval_scenarios()}
+        self.assertEqual(families, {"calendar_free"})
 
     def test_invalid_configurations_are_refused(self):
         for bad in (
@@ -124,9 +161,13 @@ class LedgerPilotConfigTests(unittest.TestCase):
             dict(train_families=("unknown",)),
             dict(eval_cases=("nope",)),
             dict(advantage_scale=0.0),
+            dict(domain="nope"),
+            dict(domain="calendar", train_families=("git_cleanup",)),
+            dict(train_scenarios=0),
+            dict(warm_start_scenarios=2, warm_start_epochs=0),
         ):
             with self.assertRaises(ValueError, msg=bad):
-                LedgerPilotConfig(**bad)
+                PilotConfig(**bad)
 
 
 class AdvantageTests(unittest.TestCase):
@@ -137,9 +178,9 @@ class AdvantageTests(unittest.TestCase):
             group_advantages([1.0], 1.0)
 
     def test_invalid_reply_stops_with_penalty_and_stays_trainable(self):
-        config = LedgerPilotConfig(**SMALL)
-        spec = config.train_specs()[0]
-        bad, good = PilotEpisode(spec, config), PilotEpisode(spec, config, sample_index=1)
+        config = PilotConfig(**SMALL)
+        scenario = config.train_scenarios_list()[0]
+        bad, good = PilotEpisode(scenario, config), PilotEpisode(scenario, config, sample_index=1)
         bad.record([1, 2], [65, 83, 75], [-0.1] * 3, "ASK", "stop")
         self.assertFalse(bad.active)
         self.assertTrue(bad.decisions[0]["invalid"])
@@ -153,12 +194,30 @@ class AdvantageTests(unittest.TestCase):
         self.assertGreater(advantages[1], 0.0)
 
     def test_truncated_generation_executes_nothing(self):
-        config = LedgerPilotConfig(**SMALL)
-        episode = PilotEpisode(config.train_specs()[0], config)
+        config = PilotConfig(**SMALL)
+        episode = PilotEpisode(config.train_scenarios_list()[0], config)
         survey = actor_view(episode.env)["actions"][0]["id"]
         episode.record([1], [97], [-0.1], survey, "length")
         self.assertIsNotNone(episode.stopped)
         self.assertFalse(actor_view(episode.env)["progress"]["surveyed"])
+
+
+class ImitationTests(unittest.TestCase):
+    def test_loss_falls_only_on_reply_tokens(self):
+        inputs = imitation_inputs([1, 2, 3], [7, 8])
+        self.assertEqual(inputs["model_tokens"], [1, 2, 3, 7])
+        self.assertEqual(inputs["target_tokens"], [2, 3, 7, 8])
+        self.assertEqual(inputs["weights"], [0.0, 0.0, 1.0, 1.0])
+        with self.assertRaises(ValueError):
+            imitation_inputs([1], [])
+
+    def test_teacher_demonstrations_ask_and_finish(self):
+        for options, teacher in ((SMALL, "ask_cues"), (CALENDAR, "targeted")):
+            config = PilotConfig(**options, warm_start_scenarios=2)
+            demos = demonstrations(config.warm_start_scenarios_list(), config)
+            self.assertTrue(demos, teacher)
+            self.assertTrue(any(reply.startswith("ASK ") for _, reply in demos), teacher)
+            self.assertTrue(all(prompt and reply for prompt, reply in demos))
 
 
 class PilotRunTests(unittest.TestCase):
@@ -166,22 +225,21 @@ class PilotRunTests(unittest.TestCase):
         def refuse():
             raise AssertionError("dry run must not create a service")
 
-        with tempfile.TemporaryDirectory() as directory:
-            result = run_ledger_pilot(
-                directory, LedgerPilotConfig(**SMALL), dry_run=True, service_factory=refuse
-            )
-            self.assertFalse(result["tinker_called"])
-            for name in ("settings.json", "manifest.json", "baselines.json", "estimate.json"):
-                self.assertTrue((Path(directory) / name).exists(), name)
-            baselines = json.loads((Path(directory) / "baselines.json").read_text("utf-8"))
-            self.assertEqual(baselines["ask_cues"]["all"]["episodes"], 3)
+        for options, policy, episodes in ((SMALL, "ask_cues", 3), (CALENDAR, "targeted", 2)):
+            with tempfile.TemporaryDirectory() as directory:
+                result = run_pilot(
+                    directory, PilotConfig(**options), dry_run=True, service_factory=refuse
+                )
+                self.assertFalse(result["tinker_called"])
+                for name in ("settings.json", "manifest.json", "baselines.json", "estimate.json"):
+                    self.assertTrue((Path(directory) / name).exists(), name)
+                baselines = json.loads((Path(directory) / "baselines.json").read_text("utf-8"))
+                self.assertEqual(baselines[policy]["all"]["episodes"], episodes)
 
     def test_fake_tinker_run_trains_on_group_differences_and_evaluates(self):
         service = FakeService()
         with tempfile.TemporaryDirectory() as directory:
-            report = run_ledger_pilot(
-                directory, LedgerPilotConfig(**SMALL), service_factory=lambda: service
-            )
+            report = run_pilot(directory, PilotConfig(**SMALL), service_factory=lambda: service)
             saved = json.loads((Path(directory) / "summary.json").read_text("utf-8"))
         self.assertEqual(report["status"], "success")
         self.assertEqual(saved["status"], "success")
@@ -190,6 +248,7 @@ class PilotRunTests(unittest.TestCase):
         self.assertEqual(service.training.steps, report["optimizer_steps"])
         self.assertGreater(report["optimizer_steps"], 0)
         self.assertTrue(all(loss == "importance_sampling" for _, loss in service.training.batches))
+        self.assertNotIn("warm", report["phases"])
         self.assertEqual(report["phases"]["pre"]["summary"]["all"]["episodes"], 3)
         self.assertEqual(
             set(report["paired_utility_changes"]),
@@ -202,29 +261,50 @@ class PilotRunTests(unittest.TestCase):
             else:
                 self.assertGreater(row["asks"], 0, row["instance_id"])
 
+    def test_warm_start_imitates_then_reinforces_on_calendar(self):
+        service = FakeService("calendar")
+        config = PilotConfig(**CALENDAR, warm_start_scenarios=2, warm_start_batch=8)
+        with tempfile.TemporaryDirectory() as directory:
+            report = run_pilot(directory, config, service_factory=lambda: service)
+        losses = [loss for _, loss in service.training.batches]
+        warm = report["warm_start_steps"]
+        self.assertGreater(warm, 0)
+        self.assertEqual(losses[:warm], ["cross_entropy"] * warm)
+        self.assertTrue(all(loss == "importance_sampling" for loss in losses[warm:]))
+        self.assertEqual(service.training.steps, warm + report["optimizer_steps"])
+        self.assertEqual(
+            sum(len(datums) for datums, _ in service.training.batches[:warm]),
+            report["warm_start_demonstrations"] * config.warm_start_epochs,
+        )
+        datum = service.training.batches[0][0][0]
+        weights = datum.loss_fn_inputs["weights"].data
+        self.assertEqual(len(weights), datum.model_input.length)
+        self.assertTrue(weights[-1] == 1.0 and weights[0] == 0.0)
+        self.assertEqual(set(report["phases"]), {"pre", "warm", "train", "post"})
+        self.assertIn("warm_sampler", report["checkpoints"])
+        self.assertEqual(report["status"], "success")
+
     def test_identical_group_returns_skip_the_update(self):
         service = FakeService(reply="not a candidate")
         with tempfile.TemporaryDirectory() as directory:
-            report = run_ledger_pilot(
-                directory, LedgerPilotConfig(**SMALL), service_factory=lambda: service
-            )
+            report = run_pilot(directory, PilotConfig(**SMALL), service_factory=lambda: service)
         self.assertEqual(report["optimizer_steps"], 0)
         self.assertEqual(report["skipped_updates"], 2)
         self.assertEqual(report["phases"]["pre"]["summary"]["all"]["stopped"], 3)
 
     def test_spend_guard_stops_the_run_and_closes_the_session(self):
         service = FakeService()
-        config = LedgerPilotConfig(**SMALL, max_estimated_usd=0.0001)
+        config = PilotConfig(**SMALL, max_estimated_usd=0.0001)
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(RuntimeError):
-                run_ledger_pilot(directory, config, service_factory=lambda: service)
+                run_pilot(directory, config, service_factory=lambda: service)
         self.assertIsNone(service.closed)
 
     def test_guard_failure_after_start_records_errored_status(self):
         service = FakeService()
-        config = LedgerPilotConfig(**SMALL, max_estimated_usd=0.5)
+        config = PilotConfig(**SMALL, max_estimated_usd=0.5)
         with tempfile.TemporaryDirectory() as directory:
-            import oversight_bench.ledger_pilot as pilot
+            import oversight_bench.actor_pilot as pilot
 
             original = pilot.estimate
             pilot.estimate = lambda config: {"estimated_usd": 0.0}
@@ -237,7 +317,7 @@ class PilotRunTests(unittest.TestCase):
 
                 pilot.SpendingGuard = TinyGuard
                 with self.assertRaises(RuntimeError):
-                    run_ledger_pilot(directory, config, service_factory=lambda: service)
+                    run_pilot(directory, config, service_factory=lambda: service)
                 saved = json.loads((Path(directory) / "summary.json").read_text("utf-8"))
             finally:
                 pilot.estimate, pilot.SpendingGuard = original, guard
