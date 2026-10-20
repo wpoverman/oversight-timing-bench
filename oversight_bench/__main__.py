@@ -144,6 +144,29 @@ def main(argv=None):
     p.add_argument("--eval-every-updates", type=int, default=0)
     p.add_argument("--dry-run", action="store_true")
     p = sub.add_parser(
+        "ledger-pilot",
+        help="Group-relative Tinker fine-tune on the attributed ledger families; "
+        "--dry-run writes the manifest, baselines and spend estimate only",
+    )
+    p.add_argument(
+        "--train-families",
+        nargs="+",
+        default=["git_cleanup", "home_away", "document_submit"],
+        help="Evaluated families left out here are a whole-family holdout",
+    )
+    p.add_argument("--train-scenarios", type=int, default=16)
+    p.add_argument("--group-size", type=int, default=4)
+    p.add_argument("--scenarios-per-update", type=int, default=2)
+    p.add_argument("--eval-seeds", type=comma_ints, default=(0, 1, 2))
+    p.add_argument(
+        "--information-mode", choices=("oracle", "owner", "evidence"), default="evidence"
+    )
+    p.add_argument("--learning-rate", type=float, default=1e-5)
+    p.add_argument("--invalid-penalty", type=float, default=5.0)
+    p.add_argument("--seed", type=int, default=20261019)
+    p.add_argument("--max-estimated-usd", type=float, default=5.0)
+    p.add_argument("--dry-run", action="store_true")
+    p = sub.add_parser(
         "migration-act",
         help="Agent names a migration tool or ASK. scripted is offline; local and tinker are one episode",
     )
@@ -308,6 +331,33 @@ def main(argv=None):
             resume_checkpoint=args.resume_checkpoint,
             eval_every_updates=args.eval_every_updates,
         )
+    elif args.command == "ledger-pilot":
+        from .ledger_pilot import LedgerPilotConfig, run_ledger_pilot
+
+        result = run_ledger_pilot(
+            args.out,
+            LedgerPilotConfig(
+                train_families=tuple(args.train_families),
+                train_scenarios=args.train_scenarios,
+                group_size=args.group_size,
+                scenarios_per_update=args.scenarios_per_update,
+                eval_seeds=tuple(args.eval_seeds),
+                information_mode=args.information_mode,
+                learning_rate=args.learning_rate,
+                invalid_penalty=args.invalid_penalty,
+                seed=args.seed,
+                max_estimated_usd=args.max_estimated_usd,
+            ),
+            dry_run=args.dry_run,
+        )
+        if not args.dry_run:
+            result = {
+                "status": result["status"],
+                "optimizer_steps": result["optimizer_steps"],
+                "pre": result["phases"]["pre"]["summary"]["all"],
+                "post": result["phases"]["post"]["summary"]["all"],
+                "summary": str(Path(args.out) / "summary.json"),
+            }
     elif args.command == "migration-loop":
         from .tinker_loop import train
 
