@@ -248,7 +248,7 @@ def provenance():
         "commit": git("rev-parse", "HEAD"),
         "working_tree_status": git("status", "--porcelain"),
         "source_hashes": {
-            str(path.relative_to(ROOT)): sha256(path.read_bytes()).hexdigest()
+            path.relative_to(ROOT).as_posix(): sha256(path.read_bytes()).hexdigest()
             for path in sorted(sources)
         },
     }

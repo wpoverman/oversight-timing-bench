@@ -132,7 +132,9 @@ class AttributedSourceTests(unittest.TestCase):
 
     def test_expected_digests_match_committed_provenance(self):
         def manifest(name):
-            return json.loads((builder.OUT / name).read_text())["source"]["datasets"]
+            return json.loads((builder.OUT / name).read_text(encoding="utf-8"))["source"][
+                "datasets"
+            ]
 
         refit, casas = manifest("home_appliances.json")
         for entry in refit["files"]:
