@@ -19,7 +19,7 @@ import json
 import os
 from dataclasses import asdict
 
-from .compact_observation import MIGRATION_TOOLS, compact_task_view
+from .compact_observation import MIGRATION_TOOL_DESCRIPTIONS, MIGRATION_TOOLS, compact_task_view
 from .environment import Environment
 from .families import family_for
 from .migration_timing import TIMING_HORIZON, timing_spec
@@ -29,6 +29,8 @@ from .schema import IllegalAction, copy_json
 LOCAL_MODEL = "Qwen/Qwen2.5-1.5B-Instruct"
 TINKER_MODEL = "Qwen/Qwen3-8B"
 ACTING_OBSERVATION_VERSION = "migration-acting-view-v2"
+# A wrong-phase call costs the same as one unit of real work and one step of horizon.
+FAILED_CALL_WORK_UNITS = 1
 _HIDDEN = (
     "family_private",
     "required_invoice_ids",
@@ -127,12 +129,14 @@ def agent_prompt(env: Environment) -> str:
         if asking
         else ""
     )
+    tools = "".join(f"- {name}: {MIGRATION_TOOL_DESCRIPTIONS[name]}\n" for name in MIGRATION_TOOLS)
     return (
         "Choose which migration tool to carry out next, or ask the human to review "
         "a tool you propose. "
         + review
-        + "Use the task, progress, and observed evidence. "
-        + f"Tools: {', '.join(MIGRATION_TOOLS)}.\n"
+        + "A tool that cannot run yet fails and uses a step. "
+        + "Use the task, progress, and observed evidence.\n"
+        + f"Tools:\n{tools}"
         + reply_forms
         + f"Reply with that single choice and nothing else.\n\n{payload}\n"
     )
@@ -146,13 +150,14 @@ def parse_agent_action(text: str, legal: list[str]) -> str:
 
 
 def apply_agent_action(env: Environment, name: str):
+    """Run the chosen tool, or ask about it. A tool from the wrong phase fails that step."""
     if name not in legal_names(env):
         raise IllegalAction("Action is not legal: " + name)
     proposing = name.startswith("ASK ")
     tool_name = name.removeprefix("ASK ") if proposing else name
     tool = next((tool for tool in executable_tools(env) if tool.tool == tool_name), None)
     if tool is None:
-        raise IllegalAction("Tool is not legal in the current phase: " + tool_name)
+        return env.reject_tool(tool_name, asked=proposing, work_units=FAILED_CALL_WORK_UNITS)
     env.stage_tool(tool)
     return env.step("ASK" if proposing else "PLAY")
 
@@ -202,6 +207,7 @@ def rollout(case: str, policy, *, budget=None, horizon=TIMING_HORIZON, seed=0, c
     return {
         "case": case,
         "actions": actions,
+        "failed_calls": sum(event["ok"] is False for event in env.snapshot().world.events),
         "stopped": stopped,
         "asks": scored["asks"],
         "utility": scored["utility"],

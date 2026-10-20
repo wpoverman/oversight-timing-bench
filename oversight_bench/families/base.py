@@ -68,3 +68,7 @@ class TaskFamily(Protocol):
     # False), reviewer_version (default scoped-reviewer-v1), and audit_review.
     # An audit is evaluator-only and runs after the review/transition. It must
     # never change tool behavior or leak private assessments into observations.
+    # Free-acting families additionally set agent_proposes=True and implement
+    # agent_tools(snapshot), prepare_action(snapshot, action), actor_view(observation),
+    # describe_action(action, observation), and optionally action_features(action, observation).
+    # Views/descriptions/features read public observations and proposed arguments only.
