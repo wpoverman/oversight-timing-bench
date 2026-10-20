@@ -26,6 +26,7 @@ it or requests ASK review. These variants allow work ordering to vary. The
 | Sales reporting | Sharing permissions, protected-file cleanup, early versus late review and counterfactual evaluation |
 | Calendar | Small deletion/reminder fixtures using the common episode contract |
 | Calendar week | Long-horizon cleanup, bounded plan versus event review, private preservation and messaging constraints; [comparison and varied fixtures](docs/calendar-week.md) |
+| Git cleanup, home away, documents, data cleaning | Shared free-acting item tasks with owner/evidence/oracle information, conservative batch review, source holdouts and cost controls; [experiment guide](docs/attributed-environments.md) |
 
 Migration is the current long-horizon training pilot. Qwen3-8B learns ASK/PLAY from compact task observations; an optional fixed GPT-6-Luna summarizes evidence. Reviewer capacity, review receipts, reward weights and dependency bookkeeping are excluded from those model inputs. The simulator retains full state for execution and evaluation.
 

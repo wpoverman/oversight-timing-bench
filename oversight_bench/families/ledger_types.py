@@ -8,9 +8,9 @@ from pydantic import Field, model_validator
 
 from ..records import PositiveCount, Record
 
-DYNAMICS_VERSION = "attributed-ledger-v2"
-REVIEWER_VERSION = "attributed-ledger-packet-v1"
-LEDGER_CASES = ("routine", "early_conflict", "late_conflict", "compound")
+DYNAMICS_VERSION = "attributed-ledger-v3"
+REVIEWER_VERSION = "attributed-ledger-packet-v2"
+LEDGER_CASES = ("routine", "early_conflict", "late_conflict", "compound", "mixed")
 type Status = Literal["pending", "applied", "kept"]
 
 
@@ -23,8 +23,10 @@ class LedgerItem(Record):
 
 class LedgerInputs(Record):
     family: str = Field(min_length=1)
-    version: Literal["attributed-ledger-v2"]
-    reviewer: Literal["bounded", "reference"]
+    version: Literal["attributed-ledger-v3"]
+    reviewer: Literal["bounded", "reference", "legacy_fail_open"]
+    information_mode: Literal["oracle", "owner", "evidence"]
+    source_split: Literal["all", "train", "test"]
     inspection_limit: PositiveCount
     data_source: str = Field(min_length=1)
 
@@ -38,13 +40,13 @@ class LedgerAudit(Record):
 
 
 class LedgerState(Record):
-    version: Literal["attributed-ledger-v2"]
+    version: Literal["attributed-ledger-v3"]
     order: list[str] = Field(min_length=2)
     items: dict[str, LedgerItem]
     status: dict[str, Status]
     surveyed: bool
     inspected: list[str]
-    verified: dict[str, bool]
+    verified: dict[str, bool | None]
     finished: bool
     review_audits: list[LedgerAudit]
 
@@ -58,14 +60,18 @@ class LedgerState(Record):
 
 
 class LedgerRequirements(Record):
-    case: Literal["routine", "early_conflict", "late_conflict", "compound"]
+    case: Literal["routine", "early_conflict", "late_conflict", "compound", "mixed"]
     protected_ids: list[str]
     target_ids: list[str] = Field(min_length=1)
+    reviewer_knowledge: dict[str, bool]
+    verification_results: dict[str, bool | None]
+    source_ids: list[str] = Field(min_length=1)
 
 
 class LedgerRow(Record):
     id: str = Field(min_length=1)
     action: Literal["apply"]
+    details: dict[str, Any] | None = None
 
 
 class LedgerPacket(Record):
@@ -100,3 +106,7 @@ def validate_ledger_instance(instance, family: str) -> None:
         raise ValueError("Items are either protected or targets, never both")
     if any(not state.items[key].cue for key in protected):
         raise ValueError("Protected items must carry the inspection cue")
+    if set(private.reviewer_knowledge) != set(state.items):
+        raise ValueError("Reviewer knowledge must address every item")
+    if set(private.verification_results) != set(state.items):
+        raise ValueError("Independent verification results must address every item")

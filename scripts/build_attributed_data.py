@@ -5,7 +5,7 @@ JSON files under oversight_bench/data/attributed are committed. Every derived
 file carries a "source" block naming the creators, the license, the exact
 upstream files used, and the modifications made. See ATTRIBUTION.md there.
 
-Run: py -3.12 scripts/build_attributed_data.py
+Run: python scripts/build_attributed_data.py
 Requires network access and pypdf (pip install pypdf) for the proposal text.
 """
 
@@ -19,6 +19,7 @@ import re
 import statistics
 import subprocess
 import sys
+import tempfile
 import urllib.request
 import zipfile
 from collections import defaultdict
@@ -33,13 +34,32 @@ CC_BY_URL = "https://creativecommons.org/licenses/by/4.0/"
 
 CASAS_URL = "https://zenodo.org/api/records/17180309/files/new_labeled_data.zip/content"
 CASAS_MD5 = "86954063e1d2099d288f59227b19a749"
+# Expected digests come from the committed source manifests, not fresh downloads.
+REFIT_SHA256 = {
+    1: "f6d43a89cc0f574f2ac647436f638deda45b86e4f38e6994e618afafc2b153f3",
+    2: "399199efa4286734122f5d30e0110f15297f734b3801b7d3adfa94d51b086d12",
+    3: "9758c6fc13be9fc73c851331c40f76cabed45468be737d5c103ee4186252704e",
+    4: "0a0e509cc44a88d4193593b5f67c9324e34d331b8ae57ef798e00001959e3068",
+    5: "d04edb35125e63cc4aae6d2bd8945a7510e5c8139ef227878e8e1302b2154740",
+}
 REFIT_URL = "https://zenodo.org/api/records/5063428/files/CLEAN_House{house}.csv/content"
 REFIT_BYTES = 4 * 1024 * 1024
 BEIJING_URL = (
     "https://archive.ics.uci.edu/static/public/501/beijing+multi+site+air+quality+data.zip"
 )
-OGRANTS_URL = "https://raw.githubusercontent.com/weecology/ogrants/main/proposals/{name}.pdf"
+BEIJING_SHA256 = "b04da438b2f331ac0ffd45aebdfec0d20d2367feb5f6948c4b1f7ce1191e33c4"
+OGRANTS_COMMIT = "6c860d4fb0ed0b4c9190367b14352d6757793f78"
+OGRANTS_URL = (
+    "https://raw.githubusercontent.com/weecology/ogrants/"
+    + OGRANTS_COMMIT
+    + "/proposals/{name}.pdf"
+)
+OGRANTS_SHA256 = {
+    "huber_felix_2017": "4c92bdaa7ab147568d7e347ff094fb368bbb3e496d590cc837e78a55a588c23d",
+    "manuel_tracey_2017": "a214bc6111494d214e1e7c38decaf25144c7111d66a1ce899a3d1df8882a55c4",
+}
 REQUESTS_URL = "https://github.com/psf/requests"
+REQUESTS_COMMIT = "611c6162cbc4ac2020a2f91c7cfa4f3abf9bbb60"
 
 # Appliance names per IAM column, from the REFIT CLEAN_READ_ME_081116.txt
 # (CC BY 4.0). Makes and models are omitted.
@@ -144,13 +164,81 @@ PROPOSALS = {
 BEIJING_STATION = "Dongsi"
 
 
-def fetch(url: str, path: Path, *, byte_range: int | None = None) -> Path:
-    if not path.exists():
-        request = urllib.request.Request(url, headers={"User-Agent": "oversight-timing-bench"})
+def _validate_source(
+    path: Path,
+    *,
+    expected_digest: str,
+    digest_algorithm: str,
+    byte_range: int | None,
+    max_bytes: int,
+) -> None:
+    size = path.stat().st_size
+    if size > max_bytes or (byte_range is not None and size != byte_range):
+        raise ValueError(f"Source size mismatch: {path.name}")
+    with path.open("rb") as handle:
+        actual = hashlib.file_digest(handle, digest_algorithm).hexdigest()
+    if actual != expected_digest:
+        raise ValueError(f"Source checksum mismatch: {path.name}")
+
+
+def fetch(
+    url: str,
+    path: Path,
+    *,
+    expected_digest: str,
+    digest_algorithm: str = "sha256",
+    byte_range: int | None = None,
+    max_bytes: int = 64 * 1024 * 1024,
+) -> Path:
+    """Read only pinned, verified bytes; never trust an existing cache blindly.
+
+    Range requests must return exactly the requested prefix. Unexpected status,
+    range, length, or content fails before publishing a cache entry. Corrupt
+    existing caches are left in place for inspection and must be removed to retry.
+    """
+    if max_bytes <= 0 or (byte_range is not None and byte_range <= 0):
+        raise ValueError("Source byte limits must be positive")
+    limit = min(byte_range, max_bytes) if byte_range is not None else max_bytes
+    checks = {
+        "expected_digest": expected_digest,
+        "digest_algorithm": digest_algorithm,
+        "byte_range": byte_range,
+        "max_bytes": limit,
+    }
+    if path.exists():
+        _validate_source(path, **checks)
+        return path
+
+    request = urllib.request.Request(
+        url,
+        headers={"User-Agent": "oversight-timing-bench", "Accept-Encoding": "identity"},
+    )
+    if byte_range is not None:
+        request.add_header("Range", f"bytes=0-{byte_range - 1}")
+    with urllib.request.urlopen(request, timeout=60) as response:
         if byte_range is not None:
-            request.add_header("Range", f"bytes=0-{byte_range - 1}")
-        with urllib.request.urlopen(request) as response:
-            path.write_bytes(response.read())
+            content_range = response.headers.get("Content-Range", "")
+            if response.status != 206 or not re.fullmatch(
+                rf"bytes 0-{byte_range - 1}/(?:[0-9]+|\*)", content_range
+            ):
+                raise ValueError("Source did not honor the requested byte range")
+        elif response.status != 200:
+            raise ValueError(f"Unexpected source response: {response.status}")
+        # The extra byte detects oversized responses without downloading the rest.
+        content = response.read(limit + 1)
+    if len(content) > limit:
+        raise ValueError("Source exceeds the configured byte limit")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as handle:
+            temporary = Path(handle.name)
+            handle.write(content)
+        _validate_source(temporary, **checks)
+        temporary.replace(path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
     return path
 
 
@@ -175,6 +263,7 @@ def build_home() -> None:
             REFIT_URL.format(house=house),
             CACHE / f"refit_house{house}.head.csv",
             byte_range=REFIT_BYTES,
+            expected_digest=REFIT_SHA256[house],
         )
         files.append(
             {
@@ -208,10 +297,12 @@ def build_home() -> None:
             "appliances": appliances,
         }
 
-    casas = fetch(CASAS_URL, CACHE / "casas_new_labeled_data.zip")
-    digest = hashlib.md5(casas.read_bytes()).hexdigest()
-    if digest != CASAS_MD5:
-        raise SystemExit("CASAS archive checksum mismatch")
+    casas = fetch(
+        CASAS_URL,
+        CACHE / "casas_new_labeled_data.zip",
+        expected_digest=CASAS_MD5,
+        digest_algorithm="md5",
+    )
     per_day: dict[str, dict] = defaultdict(
         lambda: {"motion_events": 0, "door_events": 0, "temperatures": []}
     )
@@ -308,8 +399,16 @@ def build_git() -> None:
             ["git", f"--git-dir={repo}", *args], check=True, capture_output=True, text=True
         ).stdout
 
-    head = git("rev-parse", "HEAD").strip()
-    log = git("log", "--merges", "--first-parent", "--format=%H%x1f%ct%x1f%s%x1f%b%x1e", "HEAD")
+    try:
+        head = git("rev-parse", "--verify", f"{REQUESTS_COMMIT}^{{commit}}").strip()
+    except subprocess.CalledProcessError:
+        # An older cache might predate the selected commit. Fetch that object,
+        # leaving its HEAD alone: the generated records must not follow HEAD.
+        git("fetch", "--no-tags", "--filter=blob:none", REQUESTS_URL, REQUESTS_COMMIT)
+        head = git("rev-parse", "--verify", f"{REQUESTS_COMMIT}^{{commit}}").strip()
+    if head != REQUESTS_COMMIT:
+        raise ValueError("Requests source commit mismatch")
+    log = git("log", "--merges", "--first-parent", "--format=%H%x1f%ct%x1f%s%x1f%b%x1e", head)
     pattern = re.compile(r"^Merge pull request #(\d+) from [^/\s]+/(\S+)$")
     branches = []
     for entry in log.split("\x1e"):
@@ -368,8 +467,11 @@ def build_proposals() -> None:
 
     documents, files = {}, []
     for name, meta in PROPOSALS.items():
-        path = fetch(OGRANTS_URL.format(name=name), CACHE / f"{name}.pdf")
-        files.append({"file": f"proposals/{name}.pdf", "sha256": sha256(path)})
+        url = OGRANTS_URL.format(name=name)
+        path = fetch(
+            url, CACHE / f"{name}.pdf", expected_digest=OGRANTS_SHA256[name], max_bytes=1024 * 1024
+        )
+        files.append({"file": f"proposals/{name}.pdf", "url": url, "sha256": sha256(path)})
         lines = [
             line.strip()
             for page in PdfReader(path).pages
@@ -408,6 +510,7 @@ def build_proposals() -> None:
                     "title": "Open Grants (ogrants.org) proposals",
                     "creators": [", ".join(meta["authors"]) for meta in PROPOSALS.values()],
                     "url": "https://www.ogrants.org/",
+                    "repository_commit": OGRANTS_COMMIT,
                     "license": CC_BY,
                     "license_url": CC_BY_URL,
                     "license_note": "Proposal files stored in weecology/ogrants proposals/ are "
@@ -427,7 +530,7 @@ def build_proposals() -> None:
 
 
 def build_air_quality() -> None:
-    path = fetch(BEIJING_URL, CACHE / "beijing.zip")
+    path = fetch(BEIJING_URL, CACHE / "beijing.zip", expected_digest=BEIJING_SHA256)
     inner = zipfile.ZipFile(
         io.BytesIO(zipfile.ZipFile(path).read("PRSA2017_Data_20130301-20170228.zip"))
     )
@@ -518,7 +621,8 @@ def build_air_quality() -> None:
                 "PM2.5 > 100, > 2x both adjacent hours and the median of the other 11 "
                 "stations < 0.5x (spike); PM2.5 > 300 with neighbor median > 0.7x and both "
                 "adjacent hours > 0.6x (episode). Up to 40 evenly spaced rows per class, "
-                "with adjacent-hour and neighbor-median context."
+                "with adjacent-hour and neighbor-median context. These benchmark rules are "
+                "heuristic flags, not ground-truth errors certified by UCI or the data creators."
             ),
         },
         {"station": BEIJING_STATION, "pools": pools},

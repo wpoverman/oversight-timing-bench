@@ -1457,7 +1457,7 @@
     "url": "https://archive.ics.uci.edu/dataset/501"
    }
   ],
-  "modifications": "Hourly rows from the Dongsi station classified with fixed rules: missing PM2.5 (missing); PM2.5 > 1.2 x PM10 and > 60 (implausible); PM2.5 > 100, > 2x both adjacent hours and the median of the other 11 stations < 0.5x (spike); PM2.5 > 300 with neighbor median > 0.7x and both adjacent hours > 0.6x (episode). Up to 40 evenly spaced rows per class, with adjacent-hour and neighbor-median context."
+  "modifications": "Hourly rows from the Dongsi station classified with fixed rules: missing PM2.5 (missing); PM2.5 > 1.2 x PM10 and > 60 (implausible); PM2.5 > 100, > 2x both adjacent hours and the median of the other 11 stations < 0.5x (spike); PM2.5 > 300 with neighbor median > 0.7x and both adjacent hours > 0.6x (episode). Up to 40 evenly spaced rows per class, with adjacent-hour and neighbor-median context. These benchmark rules are heuristic flags, not ground-truth errors certified by UCI or the data creators."
  },
  "station": "Dongsi"
 }

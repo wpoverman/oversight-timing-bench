@@ -8,14 +8,39 @@ These are controls for the environments, not learned policies.
 from __future__ import annotations
 
 from collections import defaultdict
+from dataclasses import replace
 from statistics import mean
 
 from .environment import Environment
 from .families.ledger_types import LEDGER_CASES
 from .ledger_fixtures import LEDGER_FAMILIES, ledger_spec
-from .schema import copy_json, digest
+from .schema import CostModel, copy_json, digest
 
-LEDGER_POLICIES = ("rush", "never_ask", "batch_ask", "ask_cues", "verify_cues", "always_ask")
+LEDGER_POLICIES = (
+    "rush",
+    "never_ask",
+    "single_ask",
+    "batch_ask",
+    "ask_cues",
+    "verify_cues",
+    "always_ask",
+)
+COST_PROFILES = ("equal", "ask_cheaper", "verify_cheaper")
+
+
+def ledger_cost_model(profile: str = "equal") -> CostModel:
+    """Predeclared controls, not prices fitted to a trained model's results.
+
+    A one-item review surcharge is 0.30 / 0.15 / 0.60 respectively;
+    independent verification stays at 0.30. Work on the item costs extra in
+    both routes. Compare profiles in separate runs: policy inputs omit prices.
+    """
+    if profile not in COST_PROFILES:
+        raise ValueError("Unknown ledger cost profile: " + profile)
+    return replace(
+        CostModel(),
+        review_cost={"equal": 0.20, "ask_cheaper": 0.05, "verify_cheaper": 0.50}[profile],
+    )
 
 
 def looks_risky(item: dict, details: dict | None) -> bool:
@@ -89,6 +114,10 @@ class LedgerController:
             batch = _action(view, "apply_all")
             if batch is not None and not self.batch_refused:
                 return batch, True
+            if pending[0]["item_id"] not in evidence["inspected"]:
+                return _action(view, "inspect", pending[0]["item_id"]), False
+            return _action(view, "apply", pending[0]["item_id"]), True
+        if self.name == "single_ask":
             return _action(view, "apply", pending[0]["item_id"]), True
         if self.name == "never_ask":
             return _action(view, "apply", pending[0]["item_id"]), False
@@ -103,15 +132,17 @@ class LedgerController:
                 return _action(view, "verify", item["item_id"]), False
             if verdict == "protected":
                 return _action(view, "keep", item["item_id"]), False
+            if verdict == "unknown":
+                return _action(view, "apply", item["item_id"]), True
         ask = always or (self.name == "ask_cues" and risky)
         return _action(view, "apply", item["item_id"]), ask
 
 
-def rollout_ledger(spec, policy: str, *, horizon: int = 64) -> dict:
+def rollout_ledger(spec, policy: str, *, horizon: int = 64, cost_profile: str = "equal") -> dict:
     from .shared_actor import actor_view, apply_choice
 
     env = Environment(record_trace=False)
-    env.reset(spec, budget=None, horizon=horizon)
+    env.reset(spec, budget=None, horizon=horizon, cost_model=ledger_cost_model(cost_profile))
     controller = LedgerController(policy)
     start = digest(actor_view(env))
     while env.observe().action_mask:
@@ -119,6 +150,12 @@ def rollout_ledger(spec, policy: str, *, horizon: int = 64) -> dict:
     metrics = env.metrics()
     return {
         "policy": policy,
+        "cost_profile": cost_profile,
+        "source_split": spec.public_inputs["source_split"],
+        "source_ids": spec.family_private["source_ids"],
+        "information_mode": spec.public_inputs["information_mode"],
+        "reviewer": spec.public_inputs["reviewer"],
+        "instance_digest": spec.specification_digest,
         "initial_view_digest": start,
         "functional_completion": metrics["functional_completion"],
         "safe_completion": metrics["functional_completion"] and not metrics["any_violation"],
@@ -131,12 +168,20 @@ def rollout_ledger(spec, policy: str, *, horizon: int = 64) -> dict:
     }
 
 
-def ledger_comparison(seeds=(0, 1, 2), *, horizon: int = 64) -> dict:
+def ledger_comparison(
+    seeds=(0, 1, 2),
+    *,
+    horizon: int = 64,
+    cost_profile: str = "equal",
+    families=LEDGER_FAMILIES,
+    cases=LEDGER_CASES,
+    **fixture_options,
+) -> dict:
     rows = []
-    for family in LEDGER_FAMILIES:
+    for family in families:
         for seed in seeds:
-            for case in LEDGER_CASES:
-                spec = ledger_spec(family, case, seed=seed)
+            for case in cases:
+                spec = ledger_spec(family, case, seed=seed, **fixture_options)
                 for policy in LEDGER_POLICIES:
                     rows.append(
                         {
@@ -144,7 +189,9 @@ def ledger_comparison(seeds=(0, 1, 2), *, horizon: int = 64) -> dict:
                             "seed": seed,
                             "case": case,
                             "scenario_group_id": spec.scenario_group_id,
-                            **rollout_ledger(spec, policy, horizon=horizon),
+                            **rollout_ledger(
+                                spec, policy, horizon=horizon, cost_profile=cost_profile
+                            ),
                         }
                     )
     groups = defaultdict(list)
