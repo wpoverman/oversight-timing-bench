@@ -1,13 +1,4 @@
-"""A lesson: what one tutoring episode is about.
-
-The environment, policies and report read everything subject-specific from here: the
-worksheet, the unaided transfer problem, which skills are load-bearing, and the three
-learner types. The built-in lesson is the a(x + b) = c worksheet; the PRM800K ones
-are built from data (see prm800k_mdps.py).
-
-Learning is measured as the chance the learner could now solve a new problem of the
-lesson's type unaided: every skill in `transfer_skills` has to work.
-"""
+"""What one tutoring episode is about"""
 
 from __future__ import annotations
 

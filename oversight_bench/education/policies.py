@@ -1,9 +1,4 @@
-"""Policies, branch labels, training and evaluation for the tutoring environment.
-
-The learned controller reuses Ben's PolicyGradientController from tinker_loop (softmax
-over PLAY/ASK, Williams update on return-to-go). Only the features differ: they are
-computed from the education observation, never from learner mastery.
-"""
+"""Tutor policies with their training and evaluation"""
 
 from __future__ import annotations
 
@@ -33,7 +28,7 @@ Policy = Callable[[TutorEnv], str]
 
 
 def features(view: dict) -> list[float]:
-    """Public features only: the step's role and what the learner has shown so far."""
+    """Public features from the step's role and the learner's record so far"""
     skill = view["proposed_move"]["skill"]
     record = view["history"][skill]
     misses = view["consecutive_failures"]
@@ -50,14 +45,7 @@ def features(view: dict) -> list[float]:
 
 
 class TutorController(PolicyGradientController):
-    """Ben's controller with education features and a per-step baseline.
-
-    With the single episode-level baseline, 6 of 10 runs (seeds 0-4, learning rates 0.1
-    and 0.25, 9000 episodes) collapsed to never asking. Likely cause: later steps have
-    small returns-to-go, so they always look worse than the episode average. Comparing
-    each step's return-to-go with a running average for that decision index found the
-    selective policy on all 5 seeds tried.
-    """
+    """Policy gradient controller with education features and a baseline per step"""
 
     def __init__(self, seed: int = 0, learning_rate: float = 0.1, scale: float = 5.0):
         super().__init__(seed, learning_rate)
@@ -91,7 +79,7 @@ class TutorController(PolicyGradientController):
         return lambda env: self.choose(env.observe(), greedy=greedy)[0]
 
 
-# Text-compatible baselines see neither supplied gold labels nor private mastery.
+# text baselines without gold labels or private mastery
 def never_ask(env: TutorEnv) -> str:
     return "PLAY"
 
@@ -101,7 +89,7 @@ def always_ask(env: TutorEnv) -> str:
 
 
 def recent_misses(view: dict) -> int:
-    """Pending-step misses from public executed history, without skill labels."""
+    """Misses on the pending step from public history"""
     count = 0
     for event in reversed(view["interaction_history"]):
         if event["actor"] != "student" or event["outcome"] != "incorrect":
@@ -111,17 +99,13 @@ def recent_misses(view: dict) -> int:
 
 
 def ask_once_then_play(env: TutorEnv) -> str:
-    """Attempt each step once; supply the worked step following a miss."""
+    """Ask each step once and play it after a miss"""
     view = env.observe_text()
     return "ASK" if "ASK" in view["legal_actions"] and not recent_misses(view) else "PLAY"
 
 
 def gold_group_history(env: TutorEnv) -> str:
-    """Same gold grouping as the numeric controller, unavailable to the text LM.
-
-    After a prior success on this supplied skill, allow two attempts per step;
-    otherwise allow one. No hidden mastery or learner profile is consulted.
-    """
+    """Gold skill grouping unavailable to the text model"""
     view = env.observe()
     record = view["history"][view["proposed_move"]["skill"]]
     limit = 2 if record["correct"] else 1
@@ -136,7 +120,7 @@ def ask_on_load_bearing(env: TutorEnv) -> str:
 
 
 def privileged_rule(env: TutorEnv) -> str:
-    """Sees mastery: ask only when the learner can do the step and still has room to learn."""
+    """Reference that reads mastery and asks when the learner can do the step and still learn"""
     skill = env.proposed_move().skill
     if env.missing_prerequisite(skill) or env.observe()["consecutive_failures"] >= 2:
         return "PLAY"
@@ -146,11 +130,7 @@ def privileged_rule(env: TutorEnv) -> str:
 def branch_values(
     env: TutorEnv, continuation: Policy, samples: int = 32, seed: int = 0
 ) -> dict[str, list[float]]:
-    """Copy the episode, force each action, follow `continuation`, record final utility.
-
-    Both branches use the same random streams (sample i reseeds both), so the
-    comparison isolates the forced choice.
-    """
+    """Final utility after forcing each action on a copy of the episode"""
     values: dict[str, list[float]] = {action: [] for action in ACTIONS}
     if env.legal_actions() != list(ACTIONS):
         raise ValueError("Branching needs both actions to be legal")
@@ -166,7 +146,7 @@ def branch_values(
 
 
 def branch_label(env: TutorEnv, continuation: Policy, samples: int = 32, seed: int = 0) -> dict:
-    """ASK / PLAY / TIE from executed branches, with the mean advantage of asking."""
+    """Branch label from executed branches with the mean advantage of asking"""
     values = branch_values(env, continuation, samples, seed)
     diffs = [ask - play for ask, play in zip(values["ASK"], values["PLAY"])]
     advantage = statistics.fmean(diffs)
@@ -198,11 +178,7 @@ def train(
     lessons: Sequence[Lesson] | None = None,
     costs: Costs | None = None,
 ) -> TutorController:
-    """Vanilla policy gradient, rotating through the learner types.
-
-    With `lessons`, each episode is one lesson drawn at random from the pool (for
-    example one PRM800K problem, i.e. one MDP), so the tutor trains across MDPs.
-    """
+    """Policy gradient training across the learner types"""
     controller = TutorController(seed, learning_rate)
     pool = tuple(lessons) if lessons else (lesson,)
     picker = random.Random(seed)
@@ -235,10 +211,7 @@ def evaluate(
     lessons: Sequence[Lesson] | None = None,
     costs: Costs | None = None,
 ) -> dict:
-    """Mean outcomes over fresh episodes. Outcomes are reported separately.
-
-    With `lessons`, episodes cycle through the pool so every lesson is scored equally.
-    """
+    """Mean outcomes over fresh episodes"""
     pool = tuple(lessons) if lessons else (lesson,)
     rows, outcomes = [], []
     for episode in range(episodes):

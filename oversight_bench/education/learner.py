@@ -1,18 +1,4 @@
-"""A simulated learner: the limited human in the education environment.
-
-The learner cannot be trusted to solve the problem, but can do a step whose skill it
-has, with probability equal to its mastery of that skill. A failed attempt lands on a
-pitfall node, so the tutor sees a misconception rather than an answer. Mastery moves
-with experience, BKT-style:
-
-- a successful attempt teaches the most (practice),
-- a failed attempt with feedback teaches a little (productive failure),
-- watching the tutor do the step teaches a little, unless the learner lacks the
-  prerequisite, in which case the worked example is the main way it learns
-  (expertise reversal: novices learn more from examples, experts from practice).
-
-Everything here is private to the evaluator. The tutor never sees mastery.
-"""
+"""Simulated learner whose private mastery grows with practice and worked examples"""
 
 from __future__ import annotations
 
@@ -28,7 +14,7 @@ GUESS = 0.05  # chance of a correct attempt on a skill whose prerequisite is mis
 class LearnerProfile:
     name: str
     mastery: dict[str, float]
-    # skills whose prerequisite the learner lacks: attempts almost always fail
+    # skills whose prerequisite the learner lacks so attempts almost always fail
     missing_prerequisite: frozenset[str] = frozenset()
     practice_gain: float = 0.35
     feedback_gain: float = 0.05
@@ -38,18 +24,17 @@ class LearnerProfile:
 
 
 PROFILES = {
-    # ready: has the prerequisites, has not yet mastered the lesson's skills
+    # has the prerequisites but not the lesson's skills
     "ready": LearnerProfile(
         "ready", {DISTRIBUTE: 0.45, UNDO_ADDITION: 0.55, UNDO_MULTIPLICATION: 0.95}
     ),
-    # missing prerequisite: same starting numbers as far as anyone can see from outside,
-    # but cannot yet distribute; practice frustrates, worked examples teach
+    # looks the same from outside but cannot distribute yet so worked examples teach
     "missing_prereq": LearnerProfile(
         "missing_prereq",
         {DISTRIBUTE: 0.05, UNDO_ADDITION: 0.55, UNDO_MULTIPLICATION: 0.95},
         missing_prerequisite=frozenset({DISTRIBUTE}),
     ),
-    # mastered: practice adds almost nothing, so asking mostly costs time
+    # practice adds almost nothing so asking mostly costs time
     "mastered": LearnerProfile(
         "mastered", {DISTRIBUTE: 0.97, UNDO_ADDITION: 0.97, UNDO_MULTIPLICATION: 0.98}
     ),
@@ -71,7 +56,7 @@ class Learner:
         return self.mastery[skill]
 
     def choose_move(self, moves: list[Move], rng: random.Random) -> Move:
-        """Pick which valid move to try. Only matters at a fork (e.g. divide first)."""
+        """Valid move to try when the path forks"""
         if len(moves) == 1:
             return moves[0]
         alternative = [move for move in moves if not move.on_tutor_path]
@@ -81,7 +66,7 @@ class Learner:
         return planned[0] if planned else moves[0]
 
     def attempt(self, move: Move, rng: random.Random) -> tuple[bool, str]:
-        """Try a move. Returns (correct, resulting state) and updates mastery."""
+        """Attempt a move and update mastery"""
         correct = rng.random() < self.p_correct(move.skill)
         if correct:
             self._learn(move.skill, self.profile.practice_gain)
@@ -97,14 +82,14 @@ class Learner:
         return False, "unrecognized"
 
     def watch(self, move: Move) -> None:
-        """The tutor does the step in front of the learner."""
+        """Learner watches the tutor do the step"""
         if move.skill in self.profile.missing_prerequisite:
             self._learn_prerequisite(move.skill)
         else:
             self._learn(move.skill, self.profile.watch_gain)
 
     def transfer_probability(self, skills: tuple[str, ...]) -> float:
-        """Chance of solving a transfer problem unaided: every skill must work."""
+        """Chance of solving a transfer problem unaided"""
         probability = 1.0
         for skill in skills:
             probability *= self.p_correct(skill)
@@ -116,7 +101,7 @@ class Learner:
         self.mastery[skill] += rate * (1.0 - self.mastery[skill])
 
     def _learn_prerequisite(self, skill: str) -> None:
-        # Enough worked examples fill in the prerequisite; mastery starts growing then.
+        # enough worked examples fill in the prerequisite
         self.mastery[skill] += self.profile.worked_example_gain * (1.0 - self.mastery[skill])
         if self.mastery[skill] >= 0.3:
             self.profile = replace(
@@ -127,11 +112,7 @@ class Learner:
 def standard_profiles(
     skills: tuple[str, ...], load_bearing: frozenset[str], missing: str
 ) -> dict[str, LearnerProfile]:
-    """The same three learner types for any lesson.
-
-    Routine skills start near mastery. `missing` is the load-bearing skill whose
-    prerequisite the missing_prereq learner lacks.
-    """
+    """The same three learner types for any lesson"""
     if missing not in load_bearing:
         raise ValueError("The missing prerequisite should be a load-bearing skill")
 

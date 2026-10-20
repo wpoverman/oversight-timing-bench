@@ -1,18 +1,4 @@
-"""Index a PRM800K checkout so the whole dataset can be browsed as spreadsheets.
-
-PRM800K (github.com/openai/prm800k) stores its labels in four JSON Lines files, one
-graded solution per line: prm800k/data/phase{1,2}_{train,test}.jsonl. The problems are
-from MATH, and prm800k/math_splits/{train,test}.jsonl give each problem's subject,
-difficulty level and split. The data files are Git LFS objects, so the clone needs
-`git lfs install` first.
-
-    python -m oversight_bench.education.prm800k_index path/to/prm800k --out prm800k_index
-    python -m oversight_bench.education.prm800k_index path/to/prm800k --show test/algebra/1.json
-
-The first command writes problems.csv (one row per problem) and solutions.csv (one row
-per graded solution) and prints counts by subject and level. The second prints one
-problem's graded solutions step by step, with every candidate's rating.
-"""
+"""Spreadsheet index of a PRM800K checkout"""
 
 from __future__ import annotations
 
@@ -33,7 +19,7 @@ def problem_key(text: str) -> str:
 
 
 def require_downloaded(path: Path) -> None:
-    """Without `git lfs pull`, a clone holds small pointer files instead of the data."""
+    """Stop on Git LFS pointer files in place of the data"""
     with path.open("rb") as handle:
         if handle.read(40).startswith(b"version https://git-lfs"):
             clone = path.parents[2]
@@ -43,7 +29,7 @@ def require_downloaded(path: Path) -> None:
 
 
 def load_splits(root: Path) -> dict[str, dict]:
-    """MATH problems by text, with unique_id, subject, level and split."""
+    """MATH problems by text with id subject level and split"""
     problems = {}
     for split in ("train", "test"):
         path = root / "prm800k" / "math_splits" / f"{split}.jsonl"
@@ -76,7 +62,7 @@ def data_files(root: Path) -> list[Path]:
 
 
 def candidates(step: dict) -> list[dict]:
-    """A solution that ends in give_up has a last step with no candidates."""
+    """Candidates at a step with none on a give up step"""
     return step["completions"] or []
 
 

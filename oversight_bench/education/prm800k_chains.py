@@ -1,26 +1,4 @@
-"""Build one tutor chain per PRM800K problem, split into train and test problems.
-
-It covers every problem that has a correct phase 1 solution
-(see docs/archive/education-scaling-plan.md):
-
-- one path per problem: the earliest phase 1 record (by timestamp) that ends in
-  `solution`, from either phase 1 file;
-- the candidates graders rated wrong (-1) at a step become that step's pitfalls;
-- a step whose own text graders rated wrong is dropped, as with problem C's step 7;
-- the split is MATH's own train/test split (prm800k/math_splits), so every chain of
-  a problem lands on the same side.
-
-Load-bearing labels are left as None for now: the automatic rule (decision 5) did not
-match the hand labels, and language-model labels are still to come. A step's skill is
-its problem's subject.
-
-    python -m oversight_bench.education.prm800k_chains path/to/prm800k
-
-writes data/prm800k_chains_train.json, data/prm800k_chains_test.json,
-prm800k_chains.csv (one row per problem) and prm800k_chains_steps.csv (one row per
-step), for browsing. `--levels 1` keeps only MATH level 1 problems and adds `_L1` to
-every file name.
-"""
+"""One tutor chain per PRM800K problem split into train and test"""
 
 from __future__ import annotations
 
@@ -39,10 +17,10 @@ PHASE1_FILES = ("phase1_train", "phase1_test")
 
 
 def _kept_text(step: dict) -> tuple[str, int | None]:
-    """The text the solution continued with, and the rating graders gave it."""
+    """Text the solution continued with and its grader rating"""
     if step["chosen_completion"] is None:
         human = step["human_completion"]
-        # graders sometimes re-rated a grader-written step later (problem C's step 7)
+        # graders sometimes rated their own step again later
         rating = human.get("corrected_rating")
         return human["text"], human.get("rating") if rating is None else rating
     chosen = step["completions"][step["chosen_completion"]]

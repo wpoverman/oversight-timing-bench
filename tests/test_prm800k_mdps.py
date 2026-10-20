@@ -32,7 +32,7 @@ class MdpSetTest(unittest.TestCase):
                 problems = {split: prm800k_mdps.load(split) for split in ("train", "test")}
                 prm800k_mdps.write_sheet(problems, sheet)
                 rows = list(csv.DictReader(sheet.open(encoding="utf-8")))
-                for row in rows:  # label the first step of every problem load-bearing
+                for row in rows:  # first step of every problem is key
                     row["load_bearing"] = "y" if row["step"] == "1" else "n"
                 with sheet.open("w", newline="", encoding="utf-8") as handle:
                     writer = csv.DictWriter(handle, fieldnames=list(rows[0]))

@@ -1,16 +1,4 @@
-"""Solution graphs for equations of the form a(x + b) = c.
-
-Each problem is a small procedural graph (Lu et al., arXiv:2609.09153): nodes are
-problem states written as equations, moves are labeled with the skill they use, and
-each move lists the pitfall states a learner reaches through a specific misconception.
-Two valid paths reach the goal:
-
-    distribute first:  a(x+b)=c -> ax+ab=c -> ax=c-ab -> x=s
-    divide first:      a(x+b)=c -> x+b=c/a  ----------> x=s
-
-Grading an attempt means locating it in the graph: a valid node on either path is
-correct, a pitfall node names the misconception, anything else is unrecognized.
-"""
+"""Solution graphs for a(x + b) = c problems with skills and pitfalls on each move"""
 
 from __future__ import annotations
 
@@ -27,15 +15,13 @@ class Move:
     source: str
     target: str
     skill: str
-    # pitfall state -> misconception it reveals
+    # pitfall state to the misconception it reveals
     pitfalls: dict[str, str] = field(default_factory=dict)
     # False for moves on an alternative valid path the tutor does not plan to take
     on_tutor_path: bool = True
-    # Per-step label. None means the lesson decides from the skill (Lesson.load_bearing).
+    # step label or None to use the lesson's skill label
     load_bearing: bool | None = None
-    # Optional causal error model for the synthetic diagnostic suite. These
-    # responses occur only while this skill's prerequisite is missing. The
-    # original lessons leave this empty and retain their original behavior.
+    # errors seen only while the prerequisite is missing
     prerequisite_pitfalls: dict[str, str] = field(default_factory=dict)
 
 
@@ -46,14 +32,14 @@ class Problem:
     start: str
     goal: str
     moves: tuple[Move, ...]
-    # Public mathematical text, separate from internal node IDs used for lookup.
+    # public math text apart from the node ids
     node_text: dict[str, str] = field(default_factory=dict)
 
     def display(self, node: str) -> str:
         return self.node_text.get(node, node)
 
     def tutor_path_skills(self) -> tuple[str, ...]:
-        """Skills used along the tutor's planned path, in order."""
+        """Skills along the tutor's planned path in order"""
         skills, node = [], self.start
         while node != self.goal:
             moves = self.moves_from(node)
@@ -66,7 +52,7 @@ class Problem:
         return [move for move in self.moves if move.source == node]
 
     def locate(self, state: str) -> tuple[str, str | None]:
-        """("valid", node), ("pitfall", misconception), or ("unknown", None)."""
+        """Whether a state is valid or a pitfall or unknown"""
         if state in self.nodes:
             return "valid", state
         for move in self.moves:
@@ -82,7 +68,7 @@ def _signed(value: int) -> str:
 
 
 def make_problem(a: int, b: int, solution: int) -> Problem:
-    """Build the graph for a(x + b) = c with an integer solution."""
+    """Graph for a(x + b) = c with an integer solution"""
     if a < 2:
         raise ValueError("a must be at least 2 so distributing is a real step")
     c = a * (solution + b)
@@ -96,7 +82,7 @@ def make_problem(a: int, b: int, solution: int) -> Problem:
             start,
             distributed,
             DISTRIBUTE,
-            # only the first term multiplied: the classic partial distribution
+            # only the first term multiplied
             {f"{a}x {_signed(b)} = {c}": "partial_distribution"},
         ),
         Move(start, divided, UNDO_MULTIPLICATION, on_tutor_path=False),
@@ -124,8 +110,8 @@ def make_problem(a: int, b: int, solution: int) -> Problem:
     )
 
 
-# One worksheet: three problems of the same type, then an unaided transfer problem.
+# three worksheet problems then an unaided transfer problem
 WORKSHEET = (make_problem(3, 2, 4), make_problem(2, -1, 6), make_problem(4, 3, 4))
 TRANSFER = make_problem(5, -2, 3)
-# What the lesson is about (load-bearing); dividing at the end is routine arithmetic.
+# key skills of the lesson with the final division routine
 LOAD_BEARING = frozenset({DISTRIBUTE, UNDO_ADDITION})

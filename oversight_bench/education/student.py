@@ -1,21 +1,21 @@
-"""LLM student with buggy fraction habits
-
-uv run --extra llm python -m oversight_bench.education.student
-"""
+"""Student played by a small local model, with mistakes of its own"""
 
 from __future__ import annotations
 
-import random
+import argparse
+import re
 from dataclasses import dataclass
 
 from . import prm800k_mdps
-from .habits import FRACTION_HABITS, apply_habits
-from .llm import ask
+from .llm import LOCAL, ask
 
 TUTOR, STUDENT = "tutor", "student"
-MODEL = "gpt-4.1-nano-2025-04-14"
-TEMPERATURE = 0.3
+
+# numbered work lines the model sometimes writes itself
+WORK_LABEL = r"\s*\d+\.\s*\((?:you|tutor)\)\s*"
+TEMPERATURE = 0.8
 MAX_TOKENS = 150
+SOLUTION_TOKENS = 500
 
 
 @dataclass(frozen=True)
@@ -28,12 +28,15 @@ class Example:
 @dataclass(frozen=True)
 class Persona:
     name: str
+    who: str
     strengths: str
-    habits: tuple[str, ...]
     examples: tuple[Example, ...]
+    model: str
+    backend: str = LOCAL
+    temperature: float = TEMPERATURE
 
 
-# examples teach the format and the habits module adds the mistakes
+# examples teach the format
 FORMAT_EXAMPLES = (
     Example(
         "What is 2/3 + 1/4?",
@@ -48,15 +51,32 @@ FORMAT_EXAMPLES = (
     ),
 )
 
-FRACTIONS = Persona(
-    name="fractions",
-    strengths=(
-        "You are fine with whole number arithmetic, and you can solve simple equations "
-        "like x + 5 = 12 or 3x = 21. Fractions confuse you."
-    ),
-    habits=FRACTION_HABITS,
-    examples=FORMAT_EXAMPLES,
-)
+# small local models from weakest to strongest
+LOCAL_MODELS = ("tinyllama", "qwen2.5:0.5b", "llama3.2:1b", "qwen2.5:1.5b")
+
+
+def local_student(model: str) -> Persona:
+    return Persona(
+        name=model,
+        who="You are a middle school student who finds math hard.",
+        strengths="You know basic arithmetic and try your best on each step.",
+        examples=FORMAT_EXAMPLES,
+        model=model,
+    )
+
+
+PERSONAS = {model: local_student(model) for model in LOCAL_MODELS}
+DEFAULT = PERSONAS["qwen2.5:1.5b"]
+
+
+def _work(steps_so_far: list[tuple[str, str]] | tuple[tuple[str, str], ...]) -> str:
+    # work so far with who did each step
+    if not steps_so_far:
+        return "(nothing yet)"
+    return "\n".join(
+        f"{number}. ({'you' if who == STUDENT else 'tutor'}) {text}"
+        for number, (who, text) in enumerate(steps_so_far, start=1)
+    )
 
 
 def _turn(
@@ -64,15 +84,6 @@ def _turn(
     steps_so_far: list[tuple[str, str]] | tuple[tuple[str, str], ...],
     last_try: str | None = None,
 ) -> str:
-    # work so far with who did each step
-    if steps_so_far:
-        work = "\n".join(
-            f"{number}. ({'you' if who == STUDENT else 'tutor'}) {text}"
-            for number, (who, text) in enumerate(steps_so_far, start=1)
-        )
-    else:
-        work = "(nothing yet)"
-
     # retry after a step marked wrong
     retry = ""
     if last_try is not None:
@@ -82,9 +93,36 @@ def _turn(
 {problem}
 
 Work so far
-{work}{retry}
+{_work(steps_so_far)}{retry}
 
 Write your next step."""
+
+
+def _system(persona: Persona, problem: dict, task: str) -> str:
+    return f"""You are playing a student in a math tutoring session. Stay in character.
+
+Who you are
+{persona.who} This problem is from {problem["subject"]}.
+
+What you can do
+{persona.strengths}
+
+How to answer
+{task} Write math as plain text like 2/5 and 3 x 4, not LaTeX. Don't mention that you \
+are playing a role."""
+
+
+STEP_TASK = (
+    "Write only the next step of the solution, in one or two sentences, the way you would "
+    "write it in your notebook. Work out every calculation in the step and write it as "
+    '"calculation = result", rather than only setting it up. You may reuse any method the '
+    "tutor showed. Don't solve the whole problem."
+)
+
+SOLUTION_TASK = (
+    "Solve the whole problem on your own, one short step per line. End with a last line "
+    'that says "Answer: " and your final answer.'
+)
 
 
 def student_messages(
@@ -93,24 +131,8 @@ def student_messages(
     steps_so_far: list[tuple[str, str]],
     last_try: str | None = None,
 ) -> list[dict]:
-    system = f"""You are playing a student in a math tutoring session. Stay in character.
-
-Who you are
-You are a high school student in the bottom quarter of your class in {problem["subject"]}. \\
-You try hard, but math often confuses you.
-
-What you can do
-{persona.strengths}
-
-How to answer
-Write only the next step of the solution, in one or two sentences, the way you would \\
-write it in your notebook. Work out every calculation in the step and write it as \\
-"calculation = result", rather than only setting it up. Write math as plain text like \\
-2/5 and 3 x 4, not LaTeX. You may reuse any method the tutor showed. Don't solve the \\
-whole problem and don't mention that you are playing a role."""
-
     # earlier answers that show the format
-    messages = [{"role": "system", "content": system}]
+    messages = [{"role": "system", "content": _system(persona, problem, STEP_TASK)}]
     for example in persona.examples:
         messages.append({"role": "user", "content": _turn(example.problem, example.steps)})
         messages.append({"role": "assistant", "content": example.reply})
@@ -124,17 +146,53 @@ def student_step(
     steps_so_far: list[tuple[str, str]],
     last_try: str | None = None,
     trial: int = 0,
-    strengths: dict[str, float] | None = None,
-    rng: random.Random | None = None,
-) -> tuple[str, str, str | None]:
-    # honest attempt then the persona's habits applied
+) -> str:
+    # first paragraph of the reply is the step
     messages = student_messages(persona, problem, steps_so_far, last_try)
-    attempt = ask(messages, MODEL, TEMPERATURE, trial, MAX_TOKENS)
-    final, habit = apply_habits(attempt, persona.habits, strengths, rng)
-    return attempt, final, habit
+    reply = ask(messages, persona.model, persona.temperature, trial, MAX_TOKENS, persona.backend)
+    step = reply.split("\n\n")[0]
+
+    # stop where the model starts writing more numbered work lines
+    step = re.sub(f"^{WORK_LABEL}", "", step)
+    return re.split(WORK_LABEL, step)[0].strip()
 
 
-# fraction steps and controls with any student work already done
+def solution_messages(
+    persona: Persona,
+    problem: dict,
+    earlier: tuple[str, list[tuple[str, str]]] | None = None,
+) -> list[dict]:
+    # an earlier tutoring session when there is one
+    session = ""
+    if earlier is not None:
+        earlier_problem, earlier_work = earlier
+        session = f"""Earlier today your tutor worked through this problem with you
+{earlier_problem}
+
+{_work(earlier_work)}
+
+"""
+    prompt = f"""{session}Now solve this problem on your own
+{problem["problem"]}"""
+    return [
+        {"role": "system", "content": _system(persona, problem, SOLUTION_TASK)},
+        {"role": "user", "content": prompt},
+    ]
+
+
+def solve_alone(
+    persona: Persona,
+    problem: dict,
+    earlier: tuple[str, list[tuple[str, str]]] | None = None,
+    trial: int = 0,
+) -> str:
+    messages = solution_messages(persona, problem, earlier)
+    return ask(
+        messages, persona.model, persona.temperature, trial, SOLUTION_TOKENS, persona.backend
+    )
+
+
+# hard and easy steps with any student work already done
 CHECKS = (
     ("train/algebra/2231.json", 0, None),
     ("train/prealgebra/245.json", 1, None),
@@ -145,7 +203,14 @@ CHECKS = (
 )
 
 
+def chosen_persona() -> Persona:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--student", choices=sorted(PERSONAS), default=DEFAULT.name)
+    return PERSONAS[parser.parse_known_args()[0].student]
+
+
 def main() -> None:
+    persona = chosen_persona()
     problems = {problem["id"]: problem for problem in prm800k_mdps.load("train")}
     for problem_id, done, prior in CHECKS:
         problem = problems[problem_id]
@@ -157,10 +222,7 @@ def main() -> None:
             print(f"  student did  {prior}")
         print(f"  reference  {problem['steps'][done]['text']}")
         for trial in range(5):
-            attempt, final, habit = student_step(FRACTIONS, problem, steps, trial=trial)
-            print(f"  trial {trial}    {final}")
-            if habit:
-                print(f"     {habit}    {attempt}")
+            print(f"  trial {trial}    {student_step(persona, problem, steps, trial=trial)}")
         print()
 
 

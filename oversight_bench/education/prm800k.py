@@ -1,19 +1,4 @@
-"""Turn one PRM800K solution into a solution graph (Lightman et al., 2023; MIT license).
-
-PRM800K has step-by-step solutions to MATH problems. At each step, human graders
-rated several model-written candidates as good (+1), neutral (0) or wrong (-1), and
-the solution continues along the chosen candidate (or a grader's own step). That maps
-onto a solution graph:
-
-- the accepted path becomes the tutor's path, one move per step,
-- the candidates rated wrong at a step become that move's pitfalls (what a learner's
-  miss looks like),
-- neutral and alternative good candidates are dropped, since PRM800K does not continue
-  them, so each problem has a single path.
-
-PRM800K has no skill or importance labels. Each step carries its own `skill` and
-`load_bearing` label (see prm800k_mdps.py).
-"""
+"""Solution graph from one PRM800K solution, Lightman et al 2023 under the MIT license"""
 
 from __future__ import annotations
 

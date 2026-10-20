@@ -1,22 +1,4 @@
-"""Toy tutoring environment: at each step, does the tutor do the step or hand it over?
-
-One episode is a lesson's worksheet (by default three a(x + b) = c problems). At every
-decision the tutor has a proposed next move (on its planned path) and chooses:
-
-- PLAY: the tutor does the move in front of the learner.
-- ASK: the learner tries the next step. It may take either valid path, succeed, or land
-  on a pitfall that reveals a misconception. A failed step stays pending. After
-  `max_misses` misses in a row on one step, ASK is masked out and the tutor must take
-  over (decided by Elliot, Oct 7).
-
-The surface matches the migration environment's (reset / observe / step / metrics with
-telescoping rewards), so the same policy-gradient loop can drive it. It is a separate
-schema: learner state, solution graphs and learning outcomes are education concepts and
-do not go through the Track A family registry.
-
-The policy sees only `observe()`. Learner mastery, the profile name and the transfer
-problem are evaluator data.
-"""
+"""Tutoring environment where the tutor does each step or hands it to the learner"""
 
 from __future__ import annotations
 
@@ -34,20 +16,19 @@ MAX_MISSES = 3  # misses in a row on one step before the tutor must take over
 
 @dataclass(frozen=True)
 class Costs:
-    """Toy units, like the migration environment's. Placeholders until the team decides."""
+    """Placeholder costs in toy units"""
 
     solved_bonus: float = 1.0  # per worksheet problem finished
     learning_weight: float = 20.0  # per unit gain in P(solve transfer problem unaided)
     ask_cost: float = 0.25  # learner time per attempt
     frustration_unit: float = 1.0  # per consecutive miss after the first, on one step
     work_cost: float = 0.02  # tutor effort per step it does
-    # Doing a load-bearing step costs this instead of work_cost (None = same as work_cost)
+    # cost of doing a key step in place of work_cost
     load_bearing_play_cost: float | None = None
     miss_cost: float = 0.0  # per missed attempt, on top of ask_cost and frustration
 
 
-# Will, Oct 8: the tutor doing a step should cost more than handing it over, and a miss
-# should cost something, or the tutor just does every step. Placeholder values.
+# doing a step costs more than handing it over and a miss costs something
 HAND_OVER_COSTS = Costs(ask_cost=0.1, work_cost=0.25, load_bearing_play_cost=1.0, miss_cost=0.25)
 
 
@@ -69,7 +50,7 @@ class _State:
     problem_index: int = 0
     node: str = ""
     consecutive_failures: int = 0
-    last_attempt: str | None = None  # "correct", a misconception name, or "unrecognized"
+    last_attempt: str | None = None  # correct or a misconception name or unrecognized
     decisions: int = 0
     asks: int = 0
     plays: int = 0
@@ -108,7 +89,7 @@ class TutorEnv:
         return self
 
     def clone(self) -> TutorEnv:
-        """Independent copy, including the random stream, for branching."""
+        """Independent copy with its own random stream for branching"""
         other = TutorEnv()
         other._state = copy.deepcopy(self._state)
         return other
@@ -121,8 +102,7 @@ class TutorEnv:
     def proposed_move(self) -> Move:
         s = self._state
         moves = s.lesson.problems[s.problem_index].moves_from(s.node)
-        # The tutor follows its planned path; after the learner takes an alternative
-        # valid path, it follows the learner's path instead.
+        # planned path unless the learner took another valid path
         planned = [move for move in moves if move.on_tutor_path]
         return planned[0] if planned else moves[0]
 
@@ -134,7 +114,7 @@ class TutorEnv:
         return list(ACTIONS)
 
     def observe(self) -> dict:
-        """Public observation: everything the policy may condition on."""
+        """Public observation for the policy"""
         s = self._state
         if self.done:
             return {"legal_choices": [], "action_mask": []}
@@ -156,13 +136,7 @@ class TutorEnv:
         }
 
     def observe_text(self) -> dict:
-        """A language-policy view, without gold skills, importance or private mastery.
-
-        Expose only the current planned step and events that already happened.
-        The planned step is visible to the tutor; ASK lets the student attempt it
-        rather than having the tutor supply that worked step. The student remains
-        the existing simulator. This view does not change its learning dynamics.
-        """
+        """Text policy view without gold skills or private mastery"""
         s = self._state
         if self.done:
             return {"episode_finished": True, "legal_actions": []}
@@ -171,8 +145,7 @@ class TutorEnv:
         for event in s.trace:
             earlier = s.lesson.problems[event["problem"]]
             attempted = event["action"] == "ASK"
-            # Some PRM steps have no recorded wrong candidate. Do not invent a
-            # mathematical response when the simulator returns its sentinel.
+            # no invented response when a step has no recorded wrong candidate
             missing = attempted and not event["correct"] and event["result"] == "unrecognized"
             history.append(
                 {
@@ -252,7 +225,7 @@ class TutorEnv:
         return StepResult(self.metrics()["utility"] - before, self.done, event)
 
     def metrics(self) -> dict:
-        """Evaluator view. Outcomes stay separate; utility is one placeholder weighting."""
+        """Evaluator view with separate outcomes and a placeholder utility"""
         s = self._state
         c = s.costs
         transfer = s.learner.transfer_probability(s.lesson.transfer_skills)
@@ -285,7 +258,7 @@ class TutorEnv:
         }
 
     def private_mastery(self) -> dict[str, float]:
-        """For the privileged reference policy and for analysis only."""
+        """Private mastery for the reference policy and analysis"""
         return dict(self._state.learner.mastery)
 
     def missing_prerequisite(self, skill: str) -> bool:

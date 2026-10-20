@@ -1,22 +1,4 @@
-"""About 40 PRM800K problems as tutor MDPs, split into train and held-out test.
-
-Will (Oct 8): turn ~40 benchmark problems into MDPs, RL-train on 20-30 of them and test
-on the 10-20 held out. This takes the level 1 chains from prm800k_chains.py, keeps the
-problems where graders marked at least one wrong candidate (so a miss looks like a real
-mistake), and splits them by problem with a fixed seed: 10 test, the rest train.
-
-Each problem is one MDP. Its steps are the states (with the miss count and the
-learner's record), ASK and PLAY are the actions, and which steps are load-bearing sets
-what PLAY costs there (env.HAND_OVER_COSTS) and how shaky the simulated learner is.
-
-    python -m oversight_bench.education.prm800k_mdps select           # data + labeling sheet
-    python -m oversight_bench.education.prm800k_mdps apply SHEET.csv  # read labels back
-    python -m oversight_bench.education.prm800k_mdps run --out REPORT.md  # train and test
-
-The learner model needs skills. Here a step's skill is its label: `key` for
-load-bearing steps and `routine` otherwise, so the simulated learner is shaky exactly
-where the labels say the thinking happens.
-"""
+"""Level 1 PRM800K problems as tutor MDPs split into train and test"""
 
 from __future__ import annotations
 
@@ -74,7 +56,7 @@ def load(split: str) -> list[dict]:
 
 
 def write_sheet(problems: dict[str, list[dict]], sheet: Path) -> None:
-    """One row per step. Fill `load_bearing` with y or n."""
+    """Labeling sheet with one row per step"""
     fields = ["split", "id", "step", "load_bearing", "step_text", "a_wrong_answer", "problem"]
     with sheet.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields)
@@ -97,7 +79,7 @@ def write_sheet(problems: dict[str, list[dict]], sheet: Path) -> None:
 
 
 def apply_labels(sheet: Path) -> int:
-    """Copy y/n labels from the sheet into the data. Returns how many steps are unlabeled."""
+    """Copy labels from the sheet into the data and count unlabeled steps"""
     labels = {}
     with sheet.open(newline="", encoding="utf-8") as handle:
         for row in csv.DictReader(handle):
@@ -119,7 +101,7 @@ def apply_labels(sheet: Path) -> int:
 
 
 def lessons(split: str) -> tuple[Lesson, ...]:
-    """One single-problem lesson (one MDP) per problem. Needs labels applied."""
+    """One lesson per labeled problem"""
     profiles = standard_profiles(SKILLS, frozenset({KEY}), KEY)
     out = []
     for entry in load(split):
@@ -132,7 +114,7 @@ def lessons(split: str) -> tuple[Lesson, ...]:
                 skills=SKILLS,
                 load_bearing=frozenset({KEY}),
                 profiles=profiles,
-                # same slack as the built-in lesson: 24 decisions for 9 steps
+                # same slack as the worksheet lesson
                 horizon=round(len(entry["steps"]) * 24 / 9),
                 transfer_skills=SKILLS,
                 transfer_description=f"A problem like {entry['id']}, solved unaided",
@@ -147,7 +129,7 @@ POLICIES = (*PUBLIC_POLICIES, *GOLD_POLICIES, "privileged_rule")
 
 
 def run(episodes: int = 9000, seed: int = 0, eval_episodes: int = 300) -> dict:
-    """Train the local tutor on the train MDPs, then score it and the fixed rules on both."""
+    """Train the local tutor and score it with the fixed rules"""
     from . import policies
 
     pools = {split: lessons(split) for split in ("train", "test")}
