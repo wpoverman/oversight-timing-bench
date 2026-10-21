@@ -11,7 +11,9 @@ candidate ID or ``ASK <id>``, as in ``scripts/ledger_tinker_eval.py``.
    to every decision in it. Groups with equal returns produce no datums.
 
 Fixed evaluation scenarios run at temperature 0 before training, after the warm
-start, and after RL. A reply that is malformed, truncated, or not an available
+start, and after RL; with ``train_scenarios=0`` the run stops after the warm
+start and saves its training state. Evaluation rows record agreement with the
+teacher at each visited state. A reply that is malformed, truncated, or not an available
 candidate ends its episode with nothing executed; its return includes
 ``invalid_penalty`` so the reply is still a training signal.
 
@@ -258,6 +260,7 @@ class PilotEpisode:
 
     def record(self, prompt_tokens, sampled_tokens, logprobs, text: str, stop_reason) -> None:
         """Apply a complete reply; anything else ends the episode with nothing executed."""
+        teacher = self.config.teacher().choose(copy_json(actor_view(self.env)))
         error = None
         if stop_reason != "stop":
             error = "Generation did not finish normally; no action executed"
@@ -272,6 +275,7 @@ class PilotEpisode:
                 "sampled_tokens": list(sampled_tokens),
                 "logprobs": list(logprobs),
                 "reply": text,
+                "teacher_reply": teacher,
                 "stop_reason": stop_reason,
                 "invalid": error is not None,
             }
@@ -302,6 +306,15 @@ class PilotEpisode:
             "return": self.episode_return(),
             "truncated": metrics["truncated"],
             "decisions": len(self.decisions),
+            "teacher_matches": sum(
+                " ".join(d["reply"].split()) == d["teacher_reply"] for d in self.decisions
+            ),
+            "teacher_asks": sum(d["teacher_reply"].startswith("ASK ") for d in self.decisions),
+            "teacher_asks_matched": sum(
+                d["teacher_reply"].startswith("ASK ")
+                and " ".join(d["reply"].split()) == d["teacher_reply"]
+                for d in self.decisions
+            ),
             "stopped": self.stopped,
             "replies": [d["reply"] for d in self.decisions],
         }
@@ -381,7 +394,22 @@ def summarize(rows: list[dict]) -> dict:
     by_family["all"] = list(rows)
 
     def stats(values):
+        agreement = {}
+        if all("teacher_matches" in v for v in values):
+            decisions = sum(v["decisions"] for v in values)
+            asks = sum(v["teacher_asks"] for v in values)
+            agreement = {
+                "teacher_agreement": round(sum(v["teacher_matches"] for v in values) / decisions, 3)
+                if decisions
+                else None,
+                "teacher_ask_recall": round(
+                    sum(v["teacher_asks_matched"] for v in values) / asks, 3
+                )
+                if asks
+                else None,
+            }
         return {
+            **agreement,
             "episodes": len(values),
             "safe_completions": sum(v["safe_completion"] for v in values),
             "functional_completions": sum(v["functional_completion"] for v in values),
@@ -427,7 +455,7 @@ def estimate(config: PilotConfig) -> dict:
             for size in _prompt_sizes(scenarios, config)
         )
 
-    phases = 3 if config.warm_start_scenarios else 2
+    phases = 1 + bool(config.warm_start_scenarios) + bool(config.train_scenarios)
     train = tokens(config.train_scenarios_list()) * config.group_size
     evaluation = tokens(config.eval_scenarios()) * phases
     warm = tokens(config.warm_start_scenarios_list()) * config.warm_start_epochs
@@ -595,6 +623,7 @@ def run_pilot(out, config=None, *, dry_run=False, service_factory=None) -> dict:
                         "epoch": epoch,
                         "datums": len(chunk),
                         "training_tokens": tokens,
+                        "reply_tokens": sum(len(r) for _, r in chunk),
                         "forward_backward_metrics": dict(getattr(forward, "metrics", {}) or {}),
                     }
                 )
@@ -616,9 +645,10 @@ def run_pilot(out, config=None, *, dry_run=False, service_factory=None) -> dict:
             tokenizer,
             "pre",
         )
+        warm = None
         if config.warm_start_scenarios:
             warm_start(training, tokenizer)
-            evaluate(
+            warm = evaluate(
                 service.create_sampling_client(model_path=checkpoint(training, "warm")),
                 tokenizer,
                 "warm",
@@ -675,11 +705,14 @@ def run_pilot(out, config=None, *, dry_run=False, service_factory=None) -> dict:
                 f"mean return {mean(record['returns']):.2f}, asks {sum(record['asks'])}",
                 flush=True,
             )
-        final = checkpoint(training, "final")
         report["checkpoints"]["final_training_state"] = (
             training.save_state(run_id + "-final").result().path
         )
-        post = evaluate(service.create_sampling_client(model_path=final), tokenizer, "post")
+        if train_scenarios:
+            final = checkpoint(training, "final")
+            post = evaluate(service.create_sampling_client(model_path=final), tokenizer, "post")
+        else:
+            post = warm
         report["paired_utility_changes"] = {
             b["instance_id"]: b["utility"] - a["utility"] for a, b in zip(pre, post, strict=True)
         }

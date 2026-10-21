@@ -60,15 +60,15 @@ def view_from_prompt(tokens):
 class FakeSampler:
     """Alternate episodes between a careless and a careful script, so groups differ."""
 
-    def __init__(self, domain="ledger", reply=None):
-        self.domain, self.reply = domain, reply
+    def __init__(self, domain="ledger", reply=None, careful=False):
+        self.domain, self.reply, self.careful = domain, reply, careful
 
     def sample(self, prompt, num_samples, sampling_params):
         view = view_from_prompt(prompt.to_ints())
         if self.reply is not None:
             text = self.reply
         else:
-            careless = (sampling_params.seed or 0) // 1000 % 2
+            careless = not self.careful and (sampling_params.seed or 0) // 1000 % 2
             if self.domain == "ledger":
                 text = LedgerController("rush" if careless else "ask_cues").choose(view)
             else:
@@ -104,8 +104,8 @@ class FakeTraining:
 
 
 class FakeService:
-    def __init__(self, domain="ledger", reply=None):
-        self.sampler = FakeSampler(domain, reply)
+    def __init__(self, domain="ledger", reply=None, careful=False):
+        self.sampler = FakeSampler(domain, reply, careful)
         self.training = FakeTraining(self.sampler)
         self.closed = None
 
@@ -163,7 +163,7 @@ class PilotConfigTests(unittest.TestCase):
             dict(advantage_scale=0.0),
             dict(domain="nope"),
             dict(domain="calendar", train_families=("git_cleanup",)),
-            dict(train_scenarios=0),
+            dict(train_scenarios=0, warm_start_scenarios=0),
             dict(warm_start_scenarios=2, warm_start_epochs=0),
         ):
             with self.assertRaises(ValueError, msg=bad):
@@ -283,6 +283,20 @@ class PilotRunTests(unittest.TestCase):
         self.assertEqual(set(report["phases"]), {"pre", "warm", "train", "post"})
         self.assertIn("warm_sampler", report["checkpoints"])
         self.assertEqual(report["status"], "success")
+
+    def test_warm_start_only_skips_rl_and_scores_teacher_agreement(self):
+        service = FakeService(careful=True)
+        config = PilotConfig(**{**SMALL, "train_scenarios": 0}, warm_start_scenarios=1)
+        with tempfile.TemporaryDirectory() as directory:
+            report = run_pilot(directory, config, service_factory=lambda: service)
+        self.assertEqual(set(report["phases"]), {"pre", "warm"})
+        self.assertEqual(report["optimizer_steps"], 0)
+        self.assertIn("final_training_state", report["checkpoints"])
+        self.assertNotIn("final_sampler", report["checkpoints"])
+        self.assertTrue(all(loss == "cross_entropy" for _, loss in service.training.batches))
+        summary = report["phases"]["warm"]["summary"]["all"]
+        self.assertEqual(summary["teacher_agreement"], 1.0)
+        self.assertEqual(summary["teacher_ask_recall"], 1.0)
 
     def test_identical_group_returns_skip_the_update(self):
         service = FakeService(reply="not a candidate")
