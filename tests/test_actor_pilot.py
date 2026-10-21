@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from oversight_bench.actor_evaluation import ScriptedActor
 from oversight_bench.actor_pilot import (
@@ -39,6 +40,26 @@ CALENDAR = dict(
 
 def done(value):
     return SimpleNamespace(result=lambda: value)
+
+
+class FakeModelInput:
+    def __init__(self, tokens):
+        self.tokens = list(tokens)
+
+    @classmethod
+    def from_ints(cls, tokens):
+        return cls(tokens)
+
+    def to_ints(self):
+        return list(self.tokens)
+
+
+FAKE_TINKER = SimpleNamespace(
+    ModelInput=FakeModelInput,
+    Datum=lambda **kwargs: SimpleNamespace(**kwargs),
+    SamplingParams=lambda **kwargs: SimpleNamespace(**kwargs),
+    AdamParams=lambda **kwargs: SimpleNamespace(**kwargs),
+)
 
 
 class CharTokenizer:
@@ -221,6 +242,11 @@ class ImitationTests(unittest.TestCase):
 
 
 class PilotRunTests(unittest.TestCase):
+    def setUp(self):
+        sdk = patch.dict("sys.modules", {"tinker": FAKE_TINKER})
+        sdk.start()
+        self.addCleanup(sdk.stop)
+
     def test_dry_run_writes_plan_without_contacting_tinker(self):
         def refuse():
             raise AssertionError("dry run must not create a service")
@@ -277,8 +303,8 @@ class PilotRunTests(unittest.TestCase):
             report["warm_start_demonstrations"] * config.warm_start_epochs,
         )
         datum = service.training.batches[0][0][0]
-        weights = datum.loss_fn_inputs["weights"].data
-        self.assertEqual(len(weights), datum.model_input.length)
+        weights = datum.loss_fn_inputs["weights"]
+        self.assertEqual(len(weights), len(datum.model_input.to_ints()))
         self.assertTrue(weights[-1] == 1.0 and weights[0] == 0.0)
         self.assertEqual(set(report["phases"]), {"pre", "warm", "train", "post"})
         self.assertIn("warm_sampler", report["checkpoints"])
