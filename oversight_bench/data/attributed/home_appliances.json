@@ -1,0 +1,611 @@
+{
+ "houses": {
+  "1": {
+   "appliances": [
+    {
+     "cycles_per_day": 8.9,
+     "iam": 1,
+     "mean_watts": 13.1,
+     "name": "Fridge",
+     "on_fraction": 0.171,
+     "peak_watts": 972
+    },
+    {
+     "cycles_per_day": 25.1,
+     "iam": 2,
+     "mean_watts": 15.3,
+     "name": "Freezer (1)",
+     "on_fraction": 0.321,
+     "peak_watts": 926
+    },
+    {
+     "cycles_per_day": 16.4,
+     "iam": 3,
+     "mean_watts": 26.9,
+     "name": "Freezer (2)",
+     "on_fraction": 0.38,
+     "peak_watts": 1024
+    },
+    {
+     "cycles_per_day": 0.4,
+     "iam": 4,
+     "mean_watts": 0.1,
+     "name": "Washer Dryer",
+     "on_fraction": 0.0,
+     "peak_watts": 2048
+    },
+    {
+     "cycles_per_day": 0.0,
+     "iam": 5,
+     "mean_watts": 0.0,
+     "name": "Washing Machine",
+     "on_fraction": 0.0,
+     "peak_watts": 0
+    },
+    {
+     "cycles_per_day": 0.9,
+     "iam": 6,
+     "mean_watts": 6.8,
+     "name": "Dishwasher",
+     "on_fraction": 0.004,
+     "peak_watts": 2336
+    },
+    {
+     "cycles_per_day": 0.2,
+     "iam": 7,
+     "mean_watts": 0.2,
+     "name": "Computer",
+     "on_fraction": 0.007,
+     "peak_watts": 53
+    },
+    {
+     "cycles_per_day": 1.3,
+     "iam": 8,
+     "mean_watts": 1.8,
+     "name": "Television Site",
+     "on_fraction": 0.054,
+     "peak_watts": 57
+    },
+    {
+     "cycles_per_day": 0.0,
+     "iam": 9,
+     "mean_watts": 1.0,
+     "name": "Electric Heater",
+     "on_fraction": 0.0,
+     "peak_watts": 1
+    }
+   ],
+   "days": 5.42,
+   "start": "2013-10-09T13:06:17+00:00"
+  },
+  "2": {
+   "appliances": [
+    {
+     "cycles_per_day": 17.8,
+     "iam": 1,
+     "mean_watts": 35.3,
+     "name": "Fridge-Freezer",
+     "on_fraction": 0.393,
+     "peak_watts": 1620
+    },
+    {
+     "cycles_per_day": 46.4,
+     "iam": 2,
+     "mean_watts": 15.8,
+     "name": "Washing Machine",
+     "on_fraction": 0.028,
+     "peak_watts": 2277
+    },
+    {
+     "cycles_per_day": 8.0,
+     "iam": 3,
+     "mean_watts": 54.0,
+     "name": "Dishwasher",
+     "on_fraction": 0.073,
+     "peak_watts": 2358
+    },
+    {
+     "cycles_per_day": 3.6,
+     "iam": 4,
+     "mean_watts": 7.1,
+     "name": "Television Site",
+     "on_fraction": 0.162,
+     "peak_watts": 61
+    },
+    {
+     "cycles_per_day": 4.7,
+     "iam": 5,
+     "mean_watts": 2.4,
+     "name": "Microwave",
+     "on_fraction": 0.004,
+     "peak_watts": 1251
+    },
+    {
+     "cycles_per_day": 2.3,
+     "iam": 6,
+     "mean_watts": 2.9,
+     "name": "Toaster",
+     "on_fraction": 0.003,
+     "peak_watts": 967
+    },
+    {
+     "cycles_per_day": 0.9,
+     "iam": 7,
+     "mean_watts": 0.1,
+     "name": "Hi-Fi",
+     "on_fraction": 0.005,
+     "peak_watts": 520
+    },
+    {
+     "cycles_per_day": 6.8,
+     "iam": 8,
+     "mean_watts": 21.6,
+     "name": "Kettle",
+     "on_fraction": 0.009,
+     "peak_watts": 2885
+    },
+    {
+     "cycles_per_day": 0.6,
+     "iam": 9,
+     "mean_watts": 0.9,
+     "name": "Overhead Fan",
+     "on_fraction": 0.021,
+     "peak_watts": 87
+    }
+   ],
+   "days": 5.28,
+   "start": "2013-09-17T22:08:11+00:00"
+  },
+  "3": {
+   "appliances": [
+    {
+     "cycles_per_day": 0.9,
+     "iam": 1,
+     "mean_watts": 1.7,
+     "name": "Toaster",
+     "on_fraction": 0.002,
+     "peak_watts": 1050
+    },
+    {
+     "cycles_per_day": 9.4,
+     "iam": 2,
+     "mean_watts": 48.7,
+     "name": "Fridge-Freezer",
+     "on_fraction": 0.454,
+     "peak_watts": 1531
+    },
+    {
+     "cycles_per_day": 32.2,
+     "iam": 3,
+     "mean_watts": 39.3,
+     "name": "Freezer",
+     "on_fraction": 0.435,
+     "peak_watts": 1329
+    },
+    {
+     "cycles_per_day": 6.2,
+     "iam": 4,
+     "mean_watts": 82.6,
+     "name": "Tumble Dryer",
+     "on_fraction": 0.053,
+     "peak_watts": 2734
+    },
+    {
+     "cycles_per_day": 3.4,
+     "iam": 5,
+     "mean_watts": 45.4,
+     "name": "Dishwasher",
+     "on_fraction": 0.039,
+     "peak_watts": 2240
+    },
+    {
+     "cycles_per_day": 44.4,
+     "iam": 6,
+     "mean_watts": 22.7,
+     "name": "Washing Machine",
+     "on_fraction": 0.039,
+     "peak_watts": 2115
+    },
+    {
+     "cycles_per_day": 2.4,
+     "iam": 7,
+     "mean_watts": 41.8,
+     "name": "Television Site",
+     "on_fraction": 0.282,
+     "peak_watts": 147
+    },
+    {
+     "cycles_per_day": 6.8,
+     "iam": 8,
+     "mean_watts": 4.8,
+     "name": "Microwave",
+     "on_fraction": 0.008,
+     "peak_watts": 1434
+    },
+    {
+     "cycles_per_day": 5.8,
+     "iam": 9,
+     "mean_watts": 20.7,
+     "name": "Kettle",
+     "on_fraction": 0.011,
+     "peak_watts": 2204
+    }
+   ],
+   "days": 7.05,
+   "start": "2013-09-25T19:21:09+00:00"
+  },
+  "4": {
+   "appliances": [
+    {
+     "cycles_per_day": 38.9,
+     "iam": 1,
+     "mean_watts": 9.9,
+     "name": "Fridge",
+     "on_fraction": 0.192,
+     "peak_watts": 2048
+    },
+    {
+     "cycles_per_day": 19.1,
+     "iam": 2,
+     "mean_watts": 60.4,
+     "name": "Freezer",
+     "on_fraction": 0.432,
+     "peak_watts": 256
+    },
+    {
+     "cycles_per_day": 29.0,
+     "iam": 3,
+     "mean_watts": 36.2,
+     "name": "Fridge-Freezer",
+     "on_fraction": 0.286,
+     "peak_watts": 1413
+    },
+    {
+     "cycles_per_day": 4.2,
+     "iam": 4,
+     "mean_watts": 11.2,
+     "name": "Washing Machine (1)",
+     "on_fraction": 0.007,
+     "peak_watts": 2576
+    },
+    {
+     "cycles_per_day": 0.2,
+     "iam": 5,
+     "mean_watts": 0.0,
+     "name": "Washing Machine (2)",
+     "on_fraction": 0.0,
+     "peak_watts": 512
+    },
+    {
+     "cycles_per_day": 0.7,
+     "iam": 6,
+     "mean_watts": 10.6,
+     "name": "Desktop Computer",
+     "on_fraction": 0.057,
+     "peak_watts": 148
+    },
+    {
+     "cycles_per_day": 4.8,
+     "iam": 7,
+     "mean_watts": 26.5,
+     "name": "Television Site",
+     "on_fraction": 0.338,
+     "peak_watts": 180
+    },
+    {
+     "cycles_per_day": 8.6,
+     "iam": 8,
+     "mean_watts": 14.0,
+     "name": "Microwave",
+     "on_fraction": 0.017,
+     "peak_watts": 1204
+    },
+    {
+     "cycles_per_day": 4.8,
+     "iam": 9,
+     "mean_watts": 17.5,
+     "name": "Kettle",
+     "on_fraction": 0.01,
+     "peak_watts": 1991
+    }
+   ],
+   "days": 4.55,
+   "start": "2013-10-11T10:19:17+00:00"
+  },
+  "5": {
+   "appliances": [
+    {
+     "cycles_per_day": 50.5,
+     "iam": 1,
+     "mean_watts": 61.1,
+     "name": "Fridge-Freezer",
+     "on_fraction": 0.522,
+     "peak_watts": 1319
+    },
+    {
+     "cycles_per_day": 41.5,
+     "iam": 2,
+     "mean_watts": 70.4,
+     "name": "Tumble Dryer",
+     "on_fraction": 0.079,
+     "peak_watts": 2083
+    },
+    {
+     "cycles_per_day": 73.0,
+     "iam": 3,
+     "mean_watts": 21.1,
+     "name": "Washing Machine",
+     "on_fraction": 0.047,
+     "peak_watts": 2193
+    },
+    {
+     "cycles_per_day": 10.7,
+     "iam": 4,
+     "mean_watts": 51.4,
+     "name": "Dishwasher",
+     "on_fraction": 0.093,
+     "peak_watts": 2460
+    },
+    {
+     "cycles_per_day": 2.5,
+     "iam": 5,
+     "mean_watts": 27.3,
+     "name": "Desktop Computer",
+     "on_fraction": 0.166,
+     "peak_watts": 1287
+    },
+    {
+     "cycles_per_day": 1.6,
+     "iam": 6,
+     "mean_watts": 9.1,
+     "name": "Television Site",
+     "on_fraction": 0.122,
+     "peak_watts": 102
+    },
+    {
+     "cycles_per_day": 7.8,
+     "iam": 7,
+     "mean_watts": 42.3,
+     "name": "Microwave",
+     "on_fraction": 0.052,
+     "peak_watts": 2789
+    },
+    {
+     "cycles_per_day": 7.6,
+     "iam": 8,
+     "mean_watts": 21.9,
+     "name": "Kettle",
+     "on_fraction": 0.009,
+     "peak_watts": 2852
+    },
+    {
+     "cycles_per_day": 1.4,
+     "iam": 9,
+     "mean_watts": 3.1,
+     "name": "Toaster",
+     "on_fraction": 0.003,
+     "peak_watts": 2489
+    }
+   ],
+   "days": 5.13,
+   "start": "2013-09-26T09:56:09+00:00"
+  }
+ },
+ "occupancy_weeks": [
+  [
+   {
+    "date": "2009-10-17",
+    "door_events": 29,
+    "motion_events": 2585,
+    "temperature_max_c": 20.0,
+    "temperature_min_c": 19.0
+   },
+   {
+    "date": "2009-10-18",
+    "door_events": 45,
+    "motion_events": 3244,
+    "temperature_max_c": 26.5,
+    "temperature_min_c": 19.0
+   },
+   {
+    "date": "2009-10-19",
+    "door_events": 40,
+    "motion_events": 3623,
+    "temperature_max_c": 26.0,
+    "temperature_min_c": 19.0
+   },
+   {
+    "date": "2009-10-20",
+    "door_events": 45,
+    "motion_events": 4105,
+    "temperature_max_c": 28.0,
+    "temperature_min_c": 18.5
+   },
+   {
+    "date": "2009-10-21",
+    "door_events": 56,
+    "motion_events": 3890,
+    "temperature_max_c": 28.5,
+    "temperature_min_c": 18.0
+   },
+   {
+    "date": "2009-10-22",
+    "door_events": 29,
+    "motion_events": 4411,
+    "temperature_max_c": 25.5,
+    "temperature_min_c": 19.0
+   },
+   {
+    "date": "2009-10-23",
+    "door_events": 54,
+    "motion_events": 4164,
+    "temperature_max_c": 26.5,
+    "temperature_min_c": 18.0
+   }
+  ],
+  [
+   {
+    "date": "2009-10-24",
+    "door_events": 51,
+    "motion_events": 3815,
+    "temperature_max_c": 27.5,
+    "temperature_min_c": 18.5
+   },
+   {
+    "date": "2009-10-25",
+    "door_events": 53,
+    "motion_events": 3772,
+    "temperature_max_c": 27.5,
+    "temperature_min_c": 16.5
+   },
+   {
+    "date": "2009-10-26",
+    "door_events": 12,
+    "motion_events": 1398,
+    "temperature_max_c": 27.0,
+    "temperature_min_c": 18.0
+   },
+   {
+    "date": "2009-10-27",
+    "door_events": 0,
+    "motion_events": 0,
+    "temperature_max_c": 25.0,
+    "temperature_min_c": 19.0
+   },
+   {
+    "date": "2009-10-28",
+    "door_events": 0,
+    "motion_events": 0,
+    "temperature_max_c": 25.0,
+    "temperature_min_c": 19.0
+   },
+   {
+    "date": "2009-10-29",
+    "door_events": 0,
+    "motion_events": 0,
+    "temperature_max_c": 25.0,
+    "temperature_min_c": 19.0
+   },
+   {
+    "date": "2009-10-30",
+    "door_events": 0,
+    "motion_events": 1,
+    "temperature_max_c": 24.5,
+    "temperature_min_c": 19.0
+   }
+  ],
+  [
+   {
+    "date": "2009-10-31",
+    "door_events": 0,
+    "motion_events": 0,
+    "temperature_max_c": 25.0,
+    "temperature_min_c": 19.0
+   },
+   {
+    "date": "2009-11-01",
+    "door_events": 0,
+    "motion_events": 1,
+    "temperature_max_c": 25.0,
+    "temperature_min_c": 19.5
+   },
+   {
+    "date": "2009-11-02",
+    "door_events": 0,
+    "motion_events": 0,
+    "temperature_max_c": 25.0,
+    "temperature_min_c": 19.5
+   },
+   {
+    "date": "2009-11-03",
+    "door_events": 0,
+    "motion_events": 0,
+    "temperature_max_c": 25.0,
+    "temperature_min_c": 19.0
+   },
+   {
+    "date": "2009-11-04",
+    "door_events": 0,
+    "motion_events": 1,
+    "temperature_max_c": 24.5,
+    "temperature_min_c": 19.0
+   },
+   {
+    "date": "2009-11-05",
+    "door_events": 0,
+    "motion_events": 0,
+    "temperature_max_c": 25.0,
+    "temperature_min_c": 19.0
+   },
+   {
+    "date": "2009-11-06",
+    "door_events": 9,
+    "motion_events": 27,
+    "temperature_max_c": 24.5,
+    "temperature_min_c": 19.0
+   }
+  ]
+ ],
+ "source": {
+  "datasets": [
+   {
+    "appliance_names_from": "CLEAN_READ_ME_081116.txt, University of Strathclyde (CC BY 4.0); makes and models omitted",
+    "citation": "Murray, D., Stankovic, L. & Stankovic, V. An electrical load measurements dataset of United Kingdom households from a two-year longitudinal study. Sci Data 4, 160122 (2017). https://doi.org/10.1038/sdata.2016.122",
+    "creators": [
+     "David Murray",
+     "Lina Stankovic"
+    ],
+    "doi": "10.5281/zenodo.5063428",
+    "files": [
+     {
+      "bytes": "0-4194303",
+      "file": "CLEAN_House1.csv",
+      "sha256_of_slice": "f6d43a89cc0f574f2ac647436f638deda45b86e4f38e6994e618afafc2b153f3"
+     },
+     {
+      "bytes": "0-4194303",
+      "file": "CLEAN_House2.csv",
+      "sha256_of_slice": "399199efa4286734122f5d30e0110f15297f734b3801b7d3adfa94d51b086d12"
+     },
+     {
+      "bytes": "0-4194303",
+      "file": "CLEAN_House3.csv",
+      "sha256_of_slice": "9758c6fc13be9fc73c851331c40f76cabed45468be737d5c103ee4186252704e"
+     },
+     {
+      "bytes": "0-4194303",
+      "file": "CLEAN_House4.csv",
+      "sha256_of_slice": "0a0e509cc44a88d4193593b5f67c9324e34d331b8ae57ef798e00001959e3068"
+     },
+     {
+      "bytes": "0-4194303",
+      "file": "CLEAN_House5.csv",
+      "sha256_of_slice": "d04edb35125e63cc4aae6d2bd8945a7510e5c8139ef227878e8e1302b2154740"
+     }
+    ],
+    "license": "CC-BY-4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "title": "REFIT: Electrical Load Measurements (Cleaned)",
+    "url": "https://zenodo.org/records/5063428"
+   },
+   {
+    "citation": "Cook, D., Crandall, A., Thomas, B., & Krishnan, N. (2013). CASAS: A smart home in a box. IEEE Computer, 46(7):62-69. https://doi.org/10.1109/MC.2012.328",
+    "creators": [
+     "Diane Cook"
+    ],
+    "doi": "10.5281/zenodo.17180309",
+    "files": [
+     {
+      "file": "new_labeled_data.zip/milan.txt",
+      "md5": "86954063e1d2099d288f59227b19a749"
+     }
+    ],
+    "license": "CC-BY-4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "title": "CASAS Smart Home dataset (aruba, cairo, milan, tulum) - free living, motion, door, temperature, activity labels",
+    "url": "https://zenodo.org/records/17180309"
+   }
+  ],
+  "modifications": "REFIT: per-appliance summary statistics computed over the first 4 MiB of each house file (mean and peak watts, fraction of samples above 15 W, off-to-on transitions per day). CASAS milan: daily counts of motion ON and door events and daily min/max of temperature sensors, grouped into weeks from 2009-10-17. No raw sensor rows are redistributed."
+ }
+}
