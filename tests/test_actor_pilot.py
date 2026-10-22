@@ -12,6 +12,7 @@ from oversight_bench.actor_pilot import (
     PilotConfig,
     PilotEpisode,
     demonstrations,
+    forced_ask,
     group_advantages,
     imitation_inputs,
     run_pilot,
@@ -81,15 +82,24 @@ def view_from_prompt(tokens):
 class FakeSampler:
     """Alternate episodes between a careless and a careful script, so groups differ."""
 
-    def __init__(self, domain="ledger", reply=None, careful=False):
+    def __init__(self, domain="ledger", reply=None, careful=None):
         self.domain, self.reply, self.careful = domain, reply, careful
+        self.scored = 0
+
+    def compute_logprobs(self, prompt):
+        self.scored += 1
+        return done([None] + [-1.0] * (len(prompt.to_ints()) - 1))
 
     def sample(self, prompt, num_samples, sampling_params):
         view = view_from_prompt(prompt.to_ints())
         if self.reply is not None:
             text = self.reply
         else:
-            careless = not self.careful and (sampling_params.seed or 0) // 1000 % 2
+            careless = (
+                not self.careful
+                if self.careful is not None
+                else (sampling_params.seed or 0) // 1000 % 2
+            )
             if self.domain == "ledger":
                 text = LedgerController("rush" if careless else "ask_cues").choose(view)
             else:
@@ -125,7 +135,7 @@ class FakeTraining:
 
 
 class FakeService:
-    def __init__(self, domain="ledger", reply=None, careful=False):
+    def __init__(self, domain="ledger", reply=None, careful=None):
         self.sampler = FakeSampler(domain, reply, careful)
         self.training = FakeTraining(self.sampler)
         self.closed = None
@@ -186,6 +196,7 @@ class PilotConfigTests(unittest.TestCase):
             dict(domain="calendar", train_families=("git_cleanup",)),
             dict(train_scenarios=0, warm_start_scenarios=0),
             dict(warm_start_scenarios=2, warm_start_epochs=0),
+            dict(explore_ask_rate=1.5),
         ):
             with self.assertRaises(ValueError, msg=bad):
                 PilotConfig(**bad)
@@ -323,6 +334,34 @@ class PilotRunTests(unittest.TestCase):
         summary = report["phases"]["warm"]["summary"]["all"]
         self.assertEqual(summary["teacher_agreement"], 1.0)
         self.assertEqual(summary["teacher_ask_recall"], 1.0)
+
+    def test_forced_exploration_asks_and_trains_on_scored_replies(self):
+        service = FakeService(careful=False)
+        config = PilotConfig(**SMALL, explore_ask_rate=0.5)
+        with tempfile.TemporaryDirectory() as directory:
+            report = run_pilot(directory, config, service_factory=lambda: service)
+        train = report["phases"]["train"]["episodes"]
+        forced = sum(row["forced_asks"] for row in train)
+        self.assertGreater(forced, 0)
+        self.assertEqual(service.sampler.scored, forced)
+        self.assertGreaterEqual(sum(row["asks"] for row in train), forced)
+        self.assertEqual(sum(sum(u["forced_asks"]) for u in report["updates"]), forced)
+        # Evaluation never forces.
+        for phase in ("pre", "post"):
+            episodes = report["phases"][phase]["episodes"]
+            self.assertEqual(sum(row["forced_asks"] for row in episodes), 0)
+        # Without exploration the careless sampler never asks, so groups tie and nothing trains.
+        quiet = FakeService(careful=False)
+        with tempfile.TemporaryDirectory() as directory:
+            report = run_pilot(directory, PilotConfig(**SMALL), service_factory=lambda: quiet)
+        self.assertEqual(report["optimizer_steps"], 0)
+
+    def test_forced_ask_only_rewrites_executable_ids(self):
+        view = {"can_ask": True, "actions": [{"id": "a_1"}]}
+        self.assertEqual(forced_ask(view, " a_1 "), "ASK a_1")
+        self.assertIsNone(forced_ask(view, "ASK a_1"))
+        self.assertIsNone(forced_ask(view, "a_2"))
+        self.assertIsNone(forced_ask({**view, "can_ask": False}, "a_1"))
 
     def test_identical_group_returns_skip_the_update(self):
         service = FakeService(reply="not a candidate")

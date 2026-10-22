@@ -9,6 +9,8 @@ candidate ID or ``ASK <id>``, as in ``scripts/ledger_tinker_eval.py``.
 2. RL: each training scenario is sampled ``group_size`` times at temperature 1.
    An episode's advantage is its return minus its group's mean return, applied
    to every decision in it. Groups with equal returns produce no datums.
+   ``explore_ask_rate`` forces a fixed fraction of executing replies into asks
+   about the same candidate, so groups contain asking episodes to compare.
 
 Fixed evaluation scenarios run at temperature 0 before training, after the warm
 start, and after RL; with ``train_scenarios=0`` the run stops after the warm
@@ -92,6 +94,7 @@ class PilotConfig:
     horizon: int = 64
     max_reply_tokens: int = 32
     learning_rate: float = 1e-5
+    explore_ask_rate: float = 0.0
     lora_rank: int = 32
     seed: int = 20261019
     invalid_penalty: float = 5.0
@@ -138,6 +141,8 @@ class PilotConfig:
             raise ValueError("group_size must be at least 2 for a group-relative advantage")
         if self.max_reply_tokens < 16:
             raise ValueError("max_reply_tokens must be at least 16")
+        if not 0.0 <= self.explore_ask_rate <= 1.0:
+            raise ValueError("explore_ask_rate must be between 0 and 1")
         if self.information_mode not in INFORMATION_MODES:
             raise ValueError("Unknown information mode")
         if (
@@ -258,7 +263,9 @@ class PilotEpisode:
     def active(self) -> bool:
         return self.stopped is None and bool(self.env.observe().action_mask)
 
-    def record(self, prompt_tokens, sampled_tokens, logprobs, text: str, stop_reason) -> None:
+    def record(
+        self, prompt_tokens, sampled_tokens, logprobs, text: str, stop_reason, *, forced=False
+    ) -> None:
         """Apply a complete reply; anything else ends the episode with nothing executed."""
         teacher = self.config.teacher().choose(copy_json(actor_view(self.env)))
         error = None
@@ -276,6 +283,7 @@ class PilotEpisode:
                 "logprobs": list(logprobs),
                 "reply": text,
                 "teacher_reply": teacher,
+                "forced": forced,
                 "stop_reason": stop_reason,
                 "invalid": error is not None,
             }
@@ -306,6 +314,7 @@ class PilotEpisode:
             "return": self.episode_return(),
             "truncated": metrics["truncated"],
             "decisions": len(self.decisions),
+            "forced_asks": sum(d["forced"] for d in self.decisions),
             "teacher_matches": sum(
                 " ".join(d["reply"].split()) == d["teacher_reply"] for d in self.decisions
             ),
@@ -475,9 +484,27 @@ def estimate(config: PilotConfig) -> dict:
     }
 
 
-def run_episodes(episodes, sampler, tokenizer, config, guard, *, temperature, seed):
-    """Advance every live episode one decision per round, sampling in parallel."""
+def forced_ask(view: dict, reply: str) -> str | None:
+    """``ASK <id>`` for a reply that executes a candidate while asking is allowed."""
+    choice = " ".join(reply.split())
+    if not view["can_ask"] or choice not in {action["id"] for action in view["actions"]}:
+        return None
+    return "ASK " + choice
+
+
+def run_episodes(
+    episodes, sampler, tokenizer, config, guard, *, temperature, seed, explore_rate=0.0
+):
+    """Advance every live episode one decision per round, sampling in parallel.
+
+    With ``explore_rate`` > 0, that fraction of replies that would execute a
+    candidate while asking is allowed are replaced by asking about the same
+    candidate. The replacement is scored under the current sampler, so its
+    importance ratio is 1 and its group-relative advantage applies as usual.
+    """
     import tinker
+
+    end = tokenizer.encode(END_OF_TURN, add_special_tokens=False)
 
     # Seeds follow each episode's fixed position, not its place among live episodes.
     streams = {id(e): index for index, e in enumerate(episodes)}
@@ -506,19 +533,40 @@ def run_episodes(episodes, sampler, tokenizer, config, guard, *, temperature, se
             )
             for episode, prompt in zip(live, prompts, strict=True)
         ]
+        replies = []
         for episode, prompt, future in zip(live, prompts, futures, strict=True):
             result = future.result()
             if len(result.sequences) != 1:
                 raise RuntimeError("Expected exactly one sampled sequence")
             sequence = result.sequences[0]
             tokens = list(sequence.tokens)
-            episode.record(
-                prompt,
-                tokens,
-                list(sequence.logprobs or []),
-                tokenizer.decode(tokens, skip_special_tokens=True),
-                sequence.stop_reason,
-            )
+            text = tokenizer.decode(tokens, skip_special_tokens=True)
+            reply = [tokens, list(sequence.logprobs or []), text, sequence.stop_reason, None]
+            forced = forced_ask(actor_view(episode.env), text) if explore_rate else None
+            draw = random.Random(f"{seed}:{streams[id(episode)]}:{len(episode.decisions)}")
+            if forced is not None and sequence.stop_reason == "stop":
+                if draw.random() < explore_rate:
+                    forced_tokens = tokenizer.encode(forced, add_special_tokens=False) + end
+                    guard.reserve(prompt=len(prompt) + len(forced_tokens))
+                    reply[4] = (
+                        forced,
+                        forced_tokens,
+                        sampler.compute_logprobs(
+                            tinker.ModelInput.from_ints(list(prompt) + forced_tokens)
+                        ),
+                    )
+            replies.append(reply)
+        for episode, prompt, reply in zip(live, prompts, replies, strict=True):
+            tokens, logprobs, text, stop_reason, forced = reply
+            if forced is not None:
+                forced_text, forced_tokens, future = forced
+                scored = list(future.result())[-len(forced_tokens) :]
+                # Unscorable tokens would make the ratio meaningless; keep the model's own reply.
+                if all(value is not None for value in scored):
+                    tokens, logprobs, text, stop_reason = forced_tokens, scored, forced_text, "stop"
+                else:
+                    forced = None
+            episode.record(prompt, tokens, logprobs, text, stop_reason, forced=forced is not None)
 
 
 def prepare(out: Path, config: PilotConfig) -> dict:
@@ -669,6 +717,7 @@ def run_pilot(out, config=None, *, dry_run=False, service_factory=None) -> dict:
                 guard,
                 temperature=1.0,
                 seed=config.seed + 100_000 * update,
+                explore_rate=config.explore_ask_rate,
             )
             batch, advantages = training_batch(groups, config.advantage_scale)
             rows = [e.row() for group in groups for e in group]
@@ -678,6 +727,7 @@ def run_pilot(out, config=None, *, dry_run=False, service_factory=None) -> dict:
                 "scenarios": [g[0].spec.instance_id for g in groups],
                 "returns": [r["return"] for r in rows],
                 "asks": [r["asks"] for r in rows],
+                "forced_asks": [r["forced_asks"] for r in rows],
                 "nonzero_advantage_episodes": sum(a != 0.0 for a in advantages),
                 "datums": len(batch),
             }
@@ -702,7 +752,8 @@ def run_pilot(out, config=None, *, dry_run=False, service_factory=None) -> dict:
             save()
             print(
                 f"update {update}: {len(batch)} datums, "
-                f"mean return {mean(record['returns']):.2f}, asks {sum(record['asks'])}",
+                f"mean return {mean(record['returns']):.2f}, asks {sum(record['asks'])} "
+                f"({sum(record['forced_asks'])} forced)",
                 flush=True,
             )
         report["checkpoints"]["final_training_state"] = (

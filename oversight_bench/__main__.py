@@ -162,6 +162,12 @@ def main(argv=None):
         help="Scripted-teacher scenarios to imitate before RL; 0 skips the warm start",
     )
     p.add_argument("--warm-start-epochs", type=int, default=2)
+    p.add_argument(
+        "--explore-ask-rate",
+        type=float,
+        default=0.0,
+        help="During RL, fraction of executing replies forced into ASK about the same candidate",
+    )
     p.add_argument("--warm-start-learning-rate", type=float, default=1e-4)
     p.add_argument("--group-size", type=int, default=4)
     p.add_argument("--scenarios-per-update", type=int, default=2)
@@ -351,6 +357,7 @@ def main(argv=None):
                 warm_start_scenarios=args.warm_start_scenarios,
                 warm_start_epochs=args.warm_start_epochs,
                 warm_start_learning_rate=args.warm_start_learning_rate,
+                explore_ask_rate=args.explore_ask_rate,
                 group_size=args.group_size,
                 scenarios_per_update=args.scenarios_per_update,
                 eval_seeds=tuple(args.eval_seeds),
