@@ -13,7 +13,8 @@ candidate ID or ``ASK <id>``, as in ``scripts/ledger_tinker_eval.py``.
    about the same candidate, so groups contain asking episodes to compare.
 
 Fixed evaluation scenarios run at temperature 0 before training, after the warm
-start, and after RL; with ``train_scenarios=0`` the run stops after the warm
+start, and after RL. ``init_state`` starts from a saved training state (for
+example a previous warm start) instead of the base model; with ``train_scenarios=0`` the run stops after the warm
 start and saves its training state. Evaluation rows record agreement with the
 teacher at each visited state. A reply that is malformed, truncated, or not an available
 candidate ends its episode with nothing executed; its return includes
@@ -95,6 +96,7 @@ class PilotConfig:
     max_reply_tokens: int = 32
     learning_rate: float = 1e-5
     explore_ask_rate: float = 0.0
+    init_state: str | None = None
     lora_rank: int = 32
     seed: int = 20261019
     invalid_penalty: float = 5.0
@@ -141,6 +143,8 @@ class PilotConfig:
             raise ValueError("group_size must be at least 2 for a group-relative advantage")
         if self.max_reply_tokens < 16:
             raise ValueError("max_reply_tokens must be at least 16")
+        if self.init_state is not None and not self.init_state.startswith("tinker://"):
+            raise ValueError("init_state must be a tinker:// training-state path")
         if not 0.0 <= self.explore_ask_rate <= 1.0:
             raise ValueError("explore_ask_rate must be between 0 and 1")
         if self.information_mode not in INFORMATION_MODES:
@@ -681,12 +685,19 @@ def run_pilot(out, config=None, *, dry_run=False, service_factory=None) -> dict:
     service = service_factory()
     status = "errored"
     try:
-        training = service.create_lora_training_client(
-            base_model=TINKER_BASE_MODEL,
-            rank=config.lora_rank,
-            seed=config.seed,
-            user_metadata={"task": PILOT_VERSION, "domain": config.domain},
-        )
+        metadata = {"task": PILOT_VERSION, "domain": config.domain}
+        if config.init_state:
+            # Weights only; the optimizer starts fresh for this run's learning rate.
+            training = service.create_training_client_from_state(
+                config.init_state, user_metadata=metadata
+            )
+        else:
+            training = service.create_lora_training_client(
+                base_model=TINKER_BASE_MODEL,
+                rank=config.lora_rank,
+                seed=config.seed,
+                user_metadata=metadata,
+            )
         tokenizer = training.get_tokenizer()
         pre = evaluate(
             service.create_sampling_client(model_path=checkpoint(training, "pre")),

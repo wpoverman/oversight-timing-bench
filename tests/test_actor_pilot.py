@@ -143,6 +143,10 @@ class FakeService:
     def create_lora_training_client(self, **kwargs):
         return self.training
 
+    def create_training_client_from_state(self, path, **kwargs):
+        self.loaded = path
+        return self.training
+
     def create_sampling_client(self, model_path):
         return self.sampler
 
@@ -197,6 +201,7 @@ class PilotConfigTests(unittest.TestCase):
             dict(train_scenarios=0, warm_start_scenarios=0),
             dict(warm_start_scenarios=2, warm_start_epochs=0),
             dict(explore_ask_rate=1.5),
+            dict(init_state="C:/weights"),
         ):
             with self.assertRaises(ValueError, msg=bad):
                 PilotConfig(**bad)
@@ -350,11 +355,22 @@ class PilotRunTests(unittest.TestCase):
         for phase in ("pre", "post"):
             episodes = report["phases"][phase]["episodes"]
             self.assertEqual(sum(row["forced_asks"] for row in episodes), 0)
+        self.assertIsNone(getattr(service, "loaded", None))
         # Without exploration the careless sampler never asks, so groups tie and nothing trains.
         quiet = FakeService(careful=False)
         with tempfile.TemporaryDirectory() as directory:
             report = run_pilot(directory, PilotConfig(**SMALL), service_factory=lambda: quiet)
         self.assertEqual(report["optimizer_steps"], 0)
+
+    def test_init_state_resumes_from_saved_weights(self):
+        service = FakeService()
+        config = PilotConfig(**SMALL, init_state="tinker://run/weights/warm")
+        with tempfile.TemporaryDirectory() as directory:
+            report = run_pilot(directory, config, service_factory=lambda: service)
+            settings = json.loads((Path(directory) / "settings.json").read_text("utf-8"))
+        self.assertEqual(service.loaded, "tinker://run/weights/warm")
+        self.assertEqual(settings["init_state"], "tinker://run/weights/warm")
+        self.assertEqual(report["status"], "success")
 
     def test_forced_ask_only_rewrites_executable_ids(self):
         view = {"can_ask": True, "actions": [{"id": "a_1"}]}
