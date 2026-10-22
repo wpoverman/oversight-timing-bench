@@ -163,6 +163,12 @@ def main(argv=None):
     )
     p.add_argument("--warm-start-epochs", type=int, default=2)
     p.add_argument(
+        "--train-seed-offset",
+        type=int,
+        default=1000,
+        help="First RL training seed; raise it when continuing a run on fresh scenarios",
+    )
+    p.add_argument(
         "--init-state",
         help="tinker:// training-state path to start from, e.g. a previous run's final state",
     )
@@ -363,6 +369,7 @@ def main(argv=None):
                 warm_start_learning_rate=args.warm_start_learning_rate,
                 explore_ask_rate=args.explore_ask_rate,
                 init_state=args.init_state,
+                train_seed_offset=args.train_seed_offset,
                 group_size=args.group_size,
                 scenarios_per_update=args.scenarios_per_update,
                 eval_seeds=tuple(args.eval_seeds),
