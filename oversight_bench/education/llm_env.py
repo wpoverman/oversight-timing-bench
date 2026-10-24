@@ -6,7 +6,7 @@ import argparse
 from dataclasses import dataclass, field
 
 from . import hard_set, prm800k_mdps
-from .env import Costs, StepResult
+from .env import StepResult
 from .judge import judge
 from .learning import learning_gain
 from .student import DEFAULT, STUDENT, TUTOR, Persona, chosen_persona, student_step
@@ -14,10 +14,36 @@ from .student import DEFAULT, STUDENT, TUTOR, Persona, chosen_persona, student_s
 ACTIONS = ("PLAY", "ASK")
 MAX_MISSES = 3
 
-LLM_COSTS = Costs(ask_cost=0.1, work_cost=0.25, miss_cost=0.25)
 
-# PLAY on the most important step costs this much extra
-IMPORTANCE_COST = 0.75
+@dataclass(frozen=True)
+class Scoring:
+    # costs on a routine step and on a key step with teacher scores in between
+    ask: tuple[float, float]
+    play: tuple[float, float]
+    miss: float = 0.25
+    frustration_unit: float = 1.0
+    solved_bonus: float = 1.0
+
+    def ask_cost(self, weight: float) -> float:
+        return self.ask[0] + (self.ask[1] - self.ask[0]) * weight
+
+    def play_cost(self, weight: float) -> float:
+        return self.play[0] + (self.play[1] - self.play[0]) * weight
+
+
+# play is expected on routine steps and ask on key steps
+LABELED = Scoring(ask=(0.25, 0.0), play=(0.0, 1.0))
+
+# the earlier flat ask cost with extra cost for playing a key step
+FLAT = Scoring(ask=(0.1, 0.1), play=(0.25, 1.0))
+
+SCORINGS = {"labeled": LABELED, "flat": FLAT}
+
+
+def chosen_scoring() -> Scoring:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--scoring", choices=sorted(SCORINGS), default="labeled")
+    return SCORINGS[parser.parse_known_args()[0].scoring]
 
 
 def importance(step: dict) -> float:
@@ -32,7 +58,7 @@ class _State:
     problem: dict
     persona: Persona
     trial: int
-    costs: Costs
+    scoring: Scoring
     horizon: int
     measure_learning: bool
     work: list[tuple[str, str]] = field(default_factory=list)
@@ -41,8 +67,12 @@ class _State:
     last_try: str | None = None
     decisions: int = 0
     asks: int = 0
+    ask_cost: float = 0.0
     plays: int = 0
     play_cost: float = 0.0
+    # first choice on each step against the labels with misses left out
+    decided: set[int] = field(default_factory=set)
+    label_cost: float = 0.0
     misses: int = 0
     frustration: float = 0.0
     truncated: bool = False
@@ -58,14 +88,14 @@ class LLMTutorEnv:
         problem: dict,
         persona: Persona = DEFAULT,
         trial: int = 0,
-        costs: Costs = LLM_COSTS,
+        scoring: Scoring | None = None,
         measure_learning: bool = False,
     ) -> LLMTutorEnv:
         self._state = _State(
             problem=problem,
             persona=persona,
             trial=trial,
-            costs=costs,
+            scoring=scoring or chosen_scoring(),
             horizon=3 * len(problem["steps"]) + 3,
             measure_learning=measure_learning,
         )
@@ -111,11 +141,15 @@ class LLMTutorEnv:
         reference = self.steps[s.next_index]
         event = {"decision": s.decisions, "step": s.next_index, "action": action}
         s.decisions += 1
+        weight = importance(s.problem["steps"][s.next_index]) / 10
+        if s.next_index not in s.decided:
+            s.decided.add(s.next_index)
+            cost = LABELED.play_cost if action == "PLAY" else LABELED.ask_cost
+            s.label_cost += cost(weight)
 
         if action == "PLAY":
             # doing an important step takes practice away from the student
-            weight = importance(s.problem["steps"][s.next_index]) / 10
-            s.play_cost += s.costs.work_cost + IMPORTANCE_COST * weight
+            s.play_cost += s.scoring.play_cost(weight)
             s.work.append((TUTOR, reference))
             s.plays += 1
             s.next_index += 1
@@ -128,6 +162,8 @@ class LLMTutorEnv:
             verdict = judge(s.problem, s.work, remaining, attempt, s.trial)
             correct, covered = verdict.correct, verdict.covered
             s.asks += 1
+            # trying a routine step spends the student's time
+            s.ask_cost += s.scoring.ask_cost(weight)
             event.update(text=attempt, correct=correct, covered=covered)
             if correct:
                 # a skip moves past every covered step and a partial step moves none
@@ -138,7 +174,7 @@ class LLMTutorEnv:
             else:
                 s.misses += 1
                 s.consecutive_failures += 1
-                s.frustration += s.costs.frustration_unit * (s.consecutive_failures - 1)
+                s.frustration += s.scoring.frustration_unit * (s.consecutive_failures - 1)
                 s.last_try = attempt
 
         if not self.done and s.decisions >= s.horizon:
@@ -151,17 +187,13 @@ class LLMTutorEnv:
 
     def metrics(self) -> dict:
         s = self._state
-        c = s.costs
+        c = s.scoring
         solved = s.next_index >= len(self.steps)
-        utility = (
-            c.solved_bonus * solved
-            - c.ask_cost * s.asks
-            - s.frustration
-            - s.play_cost
-            - c.miss_cost * s.misses
-        )
+        costs = s.ask_cost + s.play_cost + c.miss * s.misses + s.frustration
+        utility = c.solved_bonus * solved - costs
         return {
             "utility": utility,
+            "tutor_score": 1.0 - s.label_cost,
             "solved": solved,
             "learning": s.learning,
             "alone": s.alone,

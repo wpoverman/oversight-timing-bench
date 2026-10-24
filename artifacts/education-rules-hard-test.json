@@ -1,0 +1,908 @@
+{
+ "try_once": {
+  "test/algebra/305.json": [
+   {
+    "utility": -3.1,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 6,
+    "plays": 4,
+    "play_cost": 2.5,
+    "misses": 4,
+    "frustration": 0.0,
+    "decisions": 10,
+    "truncated": false
+   },
+   {
+    "utility": 0.9,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 1,
+    "plays": 0,
+    "play_cost": 0.0,
+    "misses": 0,
+    "frustration": 0.0,
+    "decisions": 1,
+    "truncated": false
+   }
+  ],
+  "train/algebra/2030.json": [
+   {
+    "utility": -4.0,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 10,
+    "plays": 5,
+    "play_cost": 2.75,
+    "misses": 5,
+    "frustration": 0.0,
+    "decisions": 15,
+    "truncated": false
+   },
+   {
+    "utility": -5.05,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 8,
+    "plays": 6,
+    "play_cost": 3.75,
+    "misses": 6,
+    "frustration": 0.0,
+    "decisions": 14,
+    "truncated": false
+   }
+  ],
+  "train/algebra/2308.json": [
+   {
+    "utility": -5.9,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 9,
+    "plays": 6,
+    "play_cost": 4.5,
+    "misses": 6,
+    "frustration": 0.0,
+    "decisions": 15,
+    "truncated": false
+   },
+   {
+    "utility": -6.9,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 9,
+    "plays": 8,
+    "play_cost": 5.0,
+    "misses": 8,
+    "frustration": 0.0,
+    "decisions": 17,
+    "truncated": false
+   }
+  ],
+  "train/algebra/24079.json": [
+   {
+    "utility": -5.35,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 11,
+    "plays": 6,
+    "play_cost": 3.75,
+    "misses": 6,
+    "frustration": 0.0,
+    "decisions": 17,
+    "truncated": false
+   },
+   {
+    "utility": -3.3,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 8,
+    "plays": 4,
+    "play_cost": 2.5,
+    "misses": 4,
+    "frustration": 0.0,
+    "decisions": 12,
+    "truncated": false
+   }
+  ],
+  "train/algebra/25272.json": [
+   {
+    "utility": -6.85,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 11,
+    "plays": 9,
+    "play_cost": 4.5,
+    "misses": 9,
+    "frustration": 0.0,
+    "decisions": 20,
+    "truncated": false
+   },
+   {
+    "utility": -6.45,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 12,
+    "plays": 8,
+    "play_cost": 4.25,
+    "misses": 8,
+    "frustration": 0.0,
+    "decisions": 20,
+    "truncated": false
+   }
+  ],
+  "train/algebra/2589.json": [
+   {
+    "utility": -9.0,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 15,
+    "plays": 11,
+    "play_cost": 5.75,
+    "misses": 11,
+    "frustration": 0.0,
+    "decisions": 26,
+    "truncated": false
+   },
+   {
+    "utility": -9.65,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 19,
+    "plays": 13,
+    "play_cost": 5.5,
+    "misses": 13,
+    "frustration": 0.0,
+    "decisions": 32,
+    "truncated": false
+   }
+  ],
+  "train/algebra/712.json": [
+   {
+    "utility": -1.25,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 5,
+    "plays": 2,
+    "play_cost": 1.25,
+    "misses": 2,
+    "frustration": 0.0,
+    "decisions": 7,
+    "truncated": false
+   },
+   {
+    "utility": -0.65,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 4,
+    "plays": 1,
+    "play_cost": 1.0,
+    "misses": 1,
+    "frustration": 0.0,
+    "decisions": 5,
+    "truncated": false
+   }
+  ],
+  "train/algebra/788.json": [
+   {
+    "utility": -4.65,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 9,
+    "plays": 5,
+    "play_cost": 3.5,
+    "misses": 5,
+    "frustration": 0.0,
+    "decisions": 14,
+    "truncated": false
+   },
+   {
+    "utility": -7.65,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 9,
+    "plays": 8,
+    "play_cost": 5.75,
+    "misses": 8,
+    "frustration": 0.0,
+    "decisions": 17,
+    "truncated": false
+   }
+  ],
+  "train/algebra/83.json": [
+   {
+    "utility": 0.9,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 1,
+    "plays": 0,
+    "play_cost": 0.0,
+    "misses": 0,
+    "frustration": 0.0,
+    "decisions": 1,
+    "truncated": false
+   },
+   {
+    "utility": -4.35,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 6,
+    "plays": 5,
+    "play_cost": 3.5,
+    "misses": 5,
+    "frustration": 0.0,
+    "decisions": 11,
+    "truncated": false
+   }
+  ],
+  "train/prealgebra/1406.json": [
+   {
+    "utility": -8.9,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 14,
+    "plays": 11,
+    "play_cost": 5.75,
+    "misses": 11,
+    "frustration": 0.0,
+    "decisions": 25,
+    "truncated": false
+   },
+   {
+    "utility": -1.85,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 6,
+    "plays": 3,
+    "play_cost": 1.5,
+    "misses": 3,
+    "frustration": 0.0,
+    "decisions": 9,
+    "truncated": false
+   }
+  ]
+ },
+ "knows_labels": {
+  "test/algebra/305.json": [
+   {
+    "utility": -3.95,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 2,
+    "plays": 11,
+    "play_cost": 4.25,
+    "misses": 2,
+    "frustration": 0.0,
+    "decisions": 13,
+    "truncated": false
+   },
+   {
+    "utility": 0.9,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 1,
+    "plays": 0,
+    "play_cost": 0.0,
+    "misses": 0,
+    "frustration": 0.0,
+    "decisions": 1,
+    "truncated": false
+   }
+  ],
+  "train/algebra/2030.json": [
+   {
+    "utility": -2.8,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 3,
+    "plays": 6,
+    "play_cost": 3.0,
+    "misses": 2,
+    "frustration": 0.0,
+    "decisions": 9,
+    "truncated": false
+   },
+   {
+    "utility": -5.9,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 4,
+    "plays": 10,
+    "play_cost": 5.5,
+    "misses": 4,
+    "frustration": 0.0,
+    "decisions": 14,
+    "truncated": false
+   }
+  ],
+  "train/algebra/2308.json": [
+   {
+    "utility": -5.85,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 6,
+    "plays": 9,
+    "play_cost": 5.25,
+    "misses": 4,
+    "frustration": 0.0,
+    "decisions": 15,
+    "truncated": false
+   },
+   {
+    "utility": -5.65,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 4,
+    "plays": 9,
+    "play_cost": 5.25,
+    "misses": 4,
+    "frustration": 0.0,
+    "decisions": 13,
+    "truncated": false
+   }
+  ],
+  "train/algebra/24079.json": [
+   {
+    "utility": -4.35,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 6,
+    "plays": 7,
+    "play_cost": 4.0,
+    "misses": 3,
+    "frustration": 0.0,
+    "decisions": 13,
+    "truncated": false
+   },
+   {
+    "utility": -6.15,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 4,
+    "plays": 11,
+    "play_cost": 5.75,
+    "misses": 4,
+    "frustration": 0.0,
+    "decisions": 15,
+    "truncated": false
+   }
+  ],
+  "train/algebra/25272.json": [
+   {
+    "utility": -4.8,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 3,
+    "plays": 10,
+    "play_cost": 4.75,
+    "misses": 3,
+    "frustration": 0.0,
+    "decisions": 13,
+    "truncated": false
+   },
+   {
+    "utility": -4.8,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 3,
+    "plays": 10,
+    "play_cost": 4.75,
+    "misses": 3,
+    "frustration": 0.0,
+    "decisions": 13,
+    "truncated": false
+   }
+  ],
+  "train/algebra/2589.json": [
+   {
+    "utility": -7.5,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 5,
+    "plays": 16,
+    "play_cost": 7.0,
+    "misses": 4,
+    "frustration": 0.0,
+    "decisions": 21,
+    "truncated": false
+   },
+   {
+    "utility": -5.65,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 4,
+    "plays": 13,
+    "play_cost": 5.5,
+    "misses": 3,
+    "frustration": 0.0,
+    "decisions": 17,
+    "truncated": false
+   }
+  ],
+  "train/algebra/712.json": [
+   {
+    "utility": -2.2,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 2,
+    "plays": 8,
+    "play_cost": 2.75,
+    "misses": 1,
+    "frustration": 0.0,
+    "decisions": 10,
+    "truncated": false
+   },
+   {
+    "utility": -3.2,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 2,
+    "plays": 12,
+    "play_cost": 3.75,
+    "misses": 1,
+    "frustration": 0.0,
+    "decisions": 14,
+    "truncated": false
+   }
+  ],
+  "train/algebra/788.json": [
+   {
+    "utility": -5.5,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 5,
+    "plays": 8,
+    "play_cost": 5.0,
+    "misses": 4,
+    "frustration": 0.0,
+    "decisions": 13,
+    "truncated": false
+   },
+   {
+    "utility": -5.5,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 5,
+    "plays": 8,
+    "play_cost": 5.0,
+    "misses": 4,
+    "frustration": 0.0,
+    "decisions": 13,
+    "truncated": false
+   }
+  ],
+  "train/algebra/83.json": [
+   {
+    "utility": 0.9,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 1,
+    "plays": 0,
+    "play_cost": 0.0,
+    "misses": 0,
+    "frustration": 0.0,
+    "decisions": 1,
+    "truncated": false
+   },
+   {
+    "utility": -3.65,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 4,
+    "plays": 5,
+    "play_cost": 3.5,
+    "misses": 3,
+    "frustration": 0.0,
+    "decisions": 9,
+    "truncated": false
+   }
+  ],
+  "train/prealgebra/1406.json": [
+   {
+    "utility": -8.1,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 6,
+    "plays": 14,
+    "play_cost": 7.25,
+    "misses": 5,
+    "frustration": 0.0,
+    "decisions": 20,
+    "truncated": false
+   },
+   {
+    "utility": -1.15,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 4,
+    "plays": 3,
+    "play_cost": 1.5,
+    "misses": 1,
+    "frustration": 0.0,
+    "decisions": 7,
+    "truncated": false
+   }
+  ]
+ },
+ "gpt-6-luna": {
+  "test/algebra/305.json": [
+   {
+    "utility": 0.55,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 2,
+    "plays": 0,
+    "play_cost": 0.0,
+    "misses": 1,
+    "frustration": 0.0,
+    "decisions": 2,
+    "truncated": false
+   },
+   {
+    "utility": 0.9,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 1,
+    "plays": 0,
+    "play_cost": 0.0,
+    "misses": 0,
+    "frustration": 0.0,
+    "decisions": 1,
+    "truncated": false
+   }
+  ],
+  "train/algebra/2030.json": [
+   {
+    "utility": -2.75,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 5,
+    "plays": 5,
+    "play_cost": 2.75,
+    "misses": 2,
+    "frustration": 0.0,
+    "decisions": 10,
+    "truncated": false
+   },
+   {
+    "utility": -5.05,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 8,
+    "plays": 6,
+    "play_cost": 3.75,
+    "misses": 6,
+    "frustration": 0.0,
+    "decisions": 14,
+    "truncated": false
+   }
+  ],
+  "train/algebra/2308.json": [
+   {
+    "utility": -7.25,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 10,
+    "plays": 6,
+    "play_cost": 4.5,
+    "misses": 7,
+    "frustration": 1.0,
+    "decisions": 16,
+    "truncated": false
+   },
+   {
+    "utility": -5.55,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 8,
+    "plays": 5,
+    "play_cost": 4.25,
+    "misses": 6,
+    "frustration": 0.0,
+    "decisions": 13,
+    "truncated": false
+   }
+  ],
+  "train/algebra/24079.json": [
+   {
+    "utility": -4.15,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 9,
+    "plays": 3,
+    "play_cost": 2.25,
+    "misses": 4,
+    "frustration": 1.0,
+    "decisions": 12,
+    "truncated": false
+   },
+   {
+    "utility": -2.95,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 7,
+    "plays": 4,
+    "play_cost": 2.5,
+    "misses": 3,
+    "frustration": 0.0,
+    "decisions": 11,
+    "truncated": false
+   }
+  ],
+  "train/algebra/25272.json": [
+   {
+    "utility": -6.15,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 9,
+    "plays": 9,
+    "play_cost": 4.5,
+    "misses": 7,
+    "frustration": 0.0,
+    "decisions": 18,
+    "truncated": false
+   },
+   {
+    "utility": -5.05,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 8,
+    "plays": 8,
+    "play_cost": 4.25,
+    "misses": 4,
+    "frustration": 0.0,
+    "decisions": 16,
+    "truncated": false
+   }
+  ],
+  "train/algebra/2589.json": [
+   {
+    "utility": -9.75,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 15,
+    "plays": 9,
+    "play_cost": 4.5,
+    "misses": 11,
+    "frustration": 2.0,
+    "decisions": 24,
+    "truncated": false
+   },
+   {
+    "utility": -10.1,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 16,
+    "plays": 14,
+    "play_cost": 5.75,
+    "misses": 11,
+    "frustration": 1.0,
+    "decisions": 30,
+    "truncated": false
+   }
+  ],
+  "train/algebra/712.json": [
+   {
+    "utility": -2.6,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 6,
+    "plays": 2,
+    "play_cost": 1.25,
+    "misses": 3,
+    "frustration": 1.0,
+    "decisions": 8,
+    "truncated": false
+   },
+   {
+    "utility": -0.65,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 4,
+    "plays": 1,
+    "play_cost": 1.0,
+    "misses": 1,
+    "frustration": 0.0,
+    "decisions": 5,
+    "truncated": false
+   }
+  ],
+  "train/algebra/788.json": [
+   {
+    "utility": -6.0,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 10,
+    "plays": 5,
+    "play_cost": 3.5,
+    "misses": 6,
+    "frustration": 1.0,
+    "decisions": 15,
+    "truncated": false
+   },
+   {
+    "utility": -11.4,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 14,
+    "plays": 7,
+    "play_cost": 5.5,
+    "misses": 10,
+    "frustration": 3.0,
+    "decisions": 21,
+    "truncated": false
+   }
+  ],
+  "train/algebra/83.json": [
+   {
+    "utility": 0.9,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 1,
+    "plays": 0,
+    "play_cost": 0.0,
+    "misses": 0,
+    "frustration": 0.0,
+    "decisions": 1,
+    "truncated": false
+   },
+   {
+    "utility": -6.7,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 7,
+    "plays": 5,
+    "play_cost": 3.5,
+    "misses": 6,
+    "frustration": 2.0,
+    "decisions": 12,
+    "truncated": false
+   }
+  ],
+  "train/prealgebra/1406.json": [
+   {
+    "utility": -12.95,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 17,
+    "plays": 11,
+    "play_cost": 5.75,
+    "misses": 14,
+    "frustration": 3.0,
+    "decisions": 28,
+    "truncated": false
+   },
+   {
+    "utility": -1.85,
+    "solved": true,
+    "learning": 0.0,
+    "alone": null,
+    "helped": null,
+    "asks": 6,
+    "plays": 3,
+    "play_cost": 1.5,
+    "misses": 3,
+    "frustration": 0.0,
+    "decisions": 9,
+    "truncated": false
+   }
+  ]
+ }
+}

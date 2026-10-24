@@ -18,13 +18,14 @@ from oversight_bench.education import (
     llm_env,
     prm800k_mdps,
     rule_scores,
+    session,
     student,
     tinker_llm,
 )
 from oversight_bench.education.learning import follow_up, nearest
 from oversight_bench.education.llm_env import (
-    IMPORTANCE_COST,
-    LLM_COSTS,
+    FLAT,
+    LABELED,
     LLMTutorEnv,
     run_episode,
     try_once,
@@ -47,10 +48,12 @@ class FakeTokenizer:
 
 
 class FakeSampler:
-    def __init__(self, rng):
+    def __init__(self, rng, params):
         self.rng = rng
+        self.params = params
 
     def sample(self, prompt, num_samples, sampling_params):
+        self.params.append(sampling_params)
         token = self.rng.choice([1, 1, 2, 2, 3])
         sequence = types.SimpleNamespace(
             tokens=[token], logprobs=[-0.7], stop_reason="stop", sequence_id="s"
@@ -66,12 +69,13 @@ class FakeTraining:
     def __init__(self):
         self.rng = random.Random(0)
         self.batches = []
+        self.params = []
 
     def get_tokenizer(self):
         return FakeTokenizer()
 
     def save_weights_and_get_sampling_client(self):
-        return FakeSampler(self.rng)
+        return FakeSampler(self.rng, self.params)
 
     def forward_backward(self, datums, loss):
         self.batches.append(datums)
@@ -189,20 +193,33 @@ class LLMTutorEnvTests(unittest.TestCase):
         systems = [payload["messages"][0]["content"] for _, payload in self.models.student]
         self.assertFalse(any("Solve the whole problem" in system for system in systems))
 
-    def test_playing_a_key_step_costs_more_than_a_routine_one(self):
+    def test_playing_is_free_on_routine_steps_and_costly_on_key_ones(self):
         # step 1 of this problem is labeled key and step 2 routine
         env = LLMTutorEnv().reset(self.problem)
-        key = env.step("PLAY").reward
-        routine = env.step("PLAY").reward
-        self.assertAlmostEqual(key, -(LLM_COSTS.work_cost + IMPORTANCE_COST))
-        self.assertAlmostEqual(routine, -LLM_COSTS.work_cost)
+        self.assertAlmostEqual(env.step("PLAY").reward, -1.0)
+        self.assertAlmostEqual(env.step("PLAY").reward, 0.0)
+        self.assertAlmostEqual(env.metrics()["tutor_score"], 0.0)
+
+        # the flat scoring kept for older runs
+        env = LLMTutorEnv().reset(self.problem, scoring=FLAT)
+        self.assertAlmostEqual(env.step("PLAY").reward, -1.0)
+        self.assertAlmostEqual(env.step("PLAY").reward, -0.25)
+
+    def test_asking_is_free_on_key_steps_and_costly_on_routine_ones(self):
+        self.assertEqual(LABELED.ask_cost(1.0), 0.0)
+        self.assertEqual(LABELED.ask_cost(0.0), 0.25)
+
+        # a miss still costs on a key step and only the first choice counts for the tutor score
+        env = LLMTutorEnv().reset(self.problem)
+        self.assertAlmostEqual(env.step("ASK").reward, -LABELED.miss)
+        env.step("PLAY")
+        self.assertAlmostEqual(env.metrics()["tutor_score"], 1.0)
 
     def test_teacher_importance_overrides_the_label(self):
         steps = [{**step, "importance": 5} for step in self.problem["steps"]]
         env = LLMTutorEnv().reset({**self.problem, "steps": steps})
-        self.assertAlmostEqual(
-            env.step("PLAY").reward, -(LLM_COSTS.work_cost + IMPORTANCE_COST / 2)
-        )
+        self.assertAlmostEqual(env.step("PLAY").reward, -0.5)
+        self.assertAlmostEqual(LABELED.ask_cost(0.5), 0.125)
 
     def test_student_goes_to_ollama_with_its_seed(self):
         step = student_step(DEFAULT, self.problem, [], trial=4)
@@ -386,7 +403,9 @@ class LLMTutorEnvTests(unittest.TestCase):
                 mock.patch.dict("os.environ", {"TINKER_API_KEY": "offline"}),
                 mock.patch.object(hard_set, "load", lambda split: [self.problem]),
             ):
-                run = tinker_llm.train(steps=2, group=3, trials=1, persona=DEFAULT, out=out)
+                run = tinker_llm.train(
+                    steps=2, group=3, trials=1, personas=[DEFAULT], size=1, out=out
+                )
             saved = json.loads(out.read_text())
         self.assertEqual(closed, ["success"])
         self.assertEqual(saved["status"], "success")
@@ -399,13 +418,45 @@ class LLMTutorEnvTests(unittest.TestCase):
             self.assertEqual(len(saved["test"][name][PROBLEM]), 1)
         self.assertIn("paired difference from", "\n".join(run["report"]))
 
-        # each update holds the sampled choices and every invalid reply
+        # each update holds at most the sampled choices and every invalid reply
         first = run["training"][0]
         sampled = sum(len(e["choices"]) for e in first["episodes"])
         invalid = sum(len(e["invalid_replies"]) for e in first["episodes"])
-        utilities = {e["utility"] for e in first["episodes"]}
-        expected = (sampled if len(utilities) > 1 else 0) + invalid
-        self.assertEqual(first["datums"], expected)
+        self.assertLessEqual(invalid, first["datums"])
+        self.assertLessEqual(first["datums"], sampled + invalid)
+
+        # test rows are greedy and training samples
+        temperatures = {params["temperature"] for params in training.params}
+        self.assertEqual(temperatures, {0.0, 1.0})
+
+    def test_tinker_update_credits_each_choice_by_what_follows(self):
+        def tutor(rewards, turns, invalid=0, states=None):
+            row = {"prompt": [1, 2], "tokens": [3], "logprobs": [-0.5]}
+            made = tinker_llm.QwenTutor(None, None)
+            made.rewards = rewards
+            states = states or [(5, 0)] * len(turns)
+            made.rows = [
+                {**row, "turn": turn, "state": state} for turn, state in zip(turns, states)
+            ]
+            made.invalid = [row] * invalid
+            return made
+
+        def advantages(tutors):
+            with mock.patch.dict(sys.modules, {"tinker": fake_sdk(None)[0]}):
+                datums = tinker_llm.group_datums(tutors)
+            return [round(d["loss_fn_inputs"]["advantages"][-1], 3) for d in datums]
+
+        # same costs give no update and invalid replies are still pushed away
+        self.assertEqual(advantages([tutor([-0.1, 1.0], [0]), tutor([-0.1, 1.0], [0], 1)]), [-1.0])
+
+        # a near tie gives a small update
+        near = advantages([tutor([-0.1, 1.0], [0]), tutor([-0.15, 1.0], [0])])
+        self.assertEqual(near, [0.025, -0.025])
+
+        # each choice counts the rewards after it against choices from the same state
+        short = tutor([-0.5, 1.0], [0])
+        long = tutor([-0.5, -0.5, -0.5, 1.0], [0, 2], states=[(5, 0), (4, 1)])
+        self.assertEqual(advantages([short, long]), [0.5, -0.5])
 
     def test_tinker_tutor_prompt_is_the_public_view(self):
         env = LLMTutorEnv().reset(self.problem)
@@ -438,6 +489,65 @@ class LLMTutorEnvTests(unittest.TestCase):
         self.assertEqual(trials, 2)
         self.assertEqual(set(results), {"try_once", "knows_labels", "qwen_after"})
         self.assertEqual(len(results["try_once"][PROBLEM]), 2)
+
+    def test_session_shows_the_tutor_a_public_record_of_earlier_problems(self):
+        other = {p["id"]: p for p in prm800k_mdps.load("train")}["train/algebra/1385.json"]
+        env = session.SessionEnv().reset([self.problem, other])
+        self.assertEqual(env.observe()["earlier"], [])
+        while env.problem is self.problem:
+            env.step("PLAY")
+        view = env.observe()
+        self.assertEqual(view["problem_number"], 2)
+        self.assertEqual(len(view["earlier"]), 1)
+        self.assertIn("You showed", view["earlier"][0])
+        prompt = chat_tutor.tutor_prompt(view)
+        self.assertIn("Earlier problems with this student", prompt)
+        for private in ("load_bearing", "importance", "key", "qwen", DEFAULT.who):
+            self.assertNotIn(private, prompt.lower() if private == "key" else prompt)
+
+        # a single problem keeps the same prompt as before sessions
+        single = LLMTutorEnv().reset(self.problem)
+        first = session.SessionEnv().reset([self.problem]).observe()
+        self.assertEqual(chat_tutor.tutor_prompt(first), chat_tutor.tutor_prompt(single.observe()))
+
+    def test_sessions_put_every_problem_at_every_position(self):
+        problems = [{"id": str(n)} for n in range(4)]
+        chunks = session.sessions(problems, 3)
+        self.assertEqual(len(chunks), 4)
+        for position in range(3):
+            self.assertEqual({chunk[position]["id"] for chunk in chunks}, {"0", "1", "2", "3"})
+
+    def test_session_scores_average_per_problem(self):
+        other = {p["id"]: p for p in prm800k_mdps.load("train")}["train/algebra/1385.json"]
+        alone = [run_episode(p, llm_env.never_ask, 0)["utility"] for p in (self.problem, other)]
+        run = session.run_session([self.problem, other], llm_env.never_ask, 0)
+        self.assertAlmostEqual(run["utility"], sum(alone) / 2)
+        self.assertEqual(run["by_problem"], alone)
+        results = session.score_sessions(
+            [self.problem, other], [DEFAULT], 1, {"knows_labels": llm_env.KnowsLabels()}, 2
+        )
+        self.assertEqual(len(results["knows_labels"]), 2)
+        self.assertAlmostEqual(
+            next(iter(results["knows_labels"].values()))[0]["tutor_score"], 1.0
+        )
+
+    def test_tinker_run_trains_on_sessions(self):
+        other = {p["id"]: p for p in prm800k_mdps.load("train")}["train/algebra/1385.json"]
+        training = FakeTraining()
+        sdk, closed = fake_sdk(training)
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / "run.json"
+            with (
+                mock.patch.dict(sys.modules, {"tinker": sdk}),
+                mock.patch.dict("os.environ", {"TINKER_API_KEY": "offline"}),
+                mock.patch.object(hard_set, "load", lambda split: [self.problem, other]),
+            ):
+                run = tinker_llm.train(
+                    steps=1, group=2, trials=1, personas=[DEFAULT], size=2, out=out
+                )
+        self.assertEqual(closed, ["success"])
+        self.assertEqual(len(run["training"][0]["problems"]), 2)
+        self.assertEqual(len(run["test"]["qwen_after"]), 2)
 
     def test_knows_labels_tries_once_on_key_steps_and_plays_the_rest(self):
         # step 1 of this problem is key and step 2 routine

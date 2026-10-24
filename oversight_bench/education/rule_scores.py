@@ -10,6 +10,7 @@ from pathlib import Path
 from . import hard_set, prm800k_mdps
 from .chat_tutor import ChatTutor
 from .llm_env import RULES, KnowsLabels, run_episode, try_once
+from .session import chosen_size, chosen_students, score_sessions
 from .student import Persona, chosen_persona
 
 TRIALS = 2
@@ -46,6 +47,16 @@ def interval(values: list[float], seed: int = 0) -> tuple[float, float]:
     return means[int(0.025 * RESAMPLES)], means[int(0.975 * RESAMPLES) - 1]
 
 
+def stored(run: dict) -> dict:
+    # each choice kept as step, action and verdict so a run can be rescored later
+    kept = {key: value for key, value in run.items() if key != "trace"}
+    if "trace" in run:
+        kept["moves"] = [
+            [e.get("problem", 0), e["step"], e["action"], e.get("correct")] for e in run["trace"]
+        ]
+    return kept
+
+
 def per_problem(runs: dict[str, list[dict]], key: str = "utility") -> list[float]:
     return [_mean([run[key] for run in episodes]) for episodes in runs.values()]
 
@@ -70,16 +81,44 @@ def report(results: dict, trials: int) -> list[str]:
             f"{sum(r['plays'] for r in episodes) / count:5.1f}  {gap:9.2f}"
         )
 
+    lines += paired(results, "utility")
+
+    # first choice on each step against the labels for runs that kept it
+    scored = {
+        name: runs
+        for name, runs in results.items()
+        if all("tutor_score" in run for episodes in runs.values() for run in episodes)
+    }
+    if scored:
+        lines += ["", f"{'tutor only':<20} score    95% interval"]
+        for name, runs in scored.items():
+            values = per_problem(runs, "tutor_score")
+            low, high = interval(values)
+            lines.append(f"{name:<20} {_mean(values):7.2f}  [{low:6.2f}, {high:6.2f}]")
+        lines += paired(scored, "tutor_score")
+
+    # sessions show whether the tutor does better as it learns the student
+    runs = [run for runs in results.values() for episodes in runs.values() for run in episodes]
+    if runs and all("by_problem" in run for run in runs):
+        size = len(runs[0]["by_problem"])
+        header = "  ".join(f"problem {k + 1:>2}" for k in range(size))
+        lines += ["", f"{'utility by position':<20} {header}"]
+        for name, by_unit in results.items():
+            episodes = [run for runs in by_unit.values() for run in runs]
+            means = [_mean([run["by_problem"][k] for run in episodes]) for k in range(size)]
+            lines.append(f"{name:<20} " + "  ".join(f"{mean:10.2f}" for mean in means))
+    return lines
+
+
+def paired(results: dict, key: str) -> list[str]:
     # paired differences against the best tutor
-    best = max(results, key=lambda name: _mean(per_problem(results[name])))
-    lines += ["", f"paired difference from {best}"]
+    best = max(results, key=lambda name: _mean(per_problem(results[name], key)))
+    lines = ["", f"paired difference from {best}"]
+    theirs = per_problem(results[best], key)
     for name in results:
         if name == best:
             continue
-        values = [
-            mine - theirs
-            for mine, theirs in zip(per_problem(results[name]), per_problem(results[best]))
-        ]
+        values = [mine - other for mine, other in zip(per_problem(results[name], key), theirs)]
         low, high = interval(values)
         lines.append(f"{name:<20} {_mean(values):7.2f}  [{low:6.2f}, {high:6.2f}]")
     return lines
@@ -94,29 +133,35 @@ def main() -> None:
     parser.add_argument("--tutor", help="chat model to add as a tutor")
     args = parser.parse_known_args()[0]
     persona = chosen_persona()
+    size = chosen_size()
     source = prm800k_mdps if args.level1 else hard_set
     problems = source.load(args.split)[: args.limit]
 
-    print(f"{len(problems)} {args.split} problems  {args.trials} trials  student {persona.name}")
+    students = [p.name for p in chosen_students()] if size > 1 else [persona.name]
+    print(
+        f"{len(problems)} {args.split} problems  {args.trials} trials  "
+        f"sessions of {size}  students {', '.join(students)}"
+    )
     # always_ask and never_ask are already beaten so only the best rule stays
     policies = {"try_once": try_once, "knows_labels": KnowsLabels()}
     if args.tutor:
         tutor = ChatTutor(args.tutor)
         policies[args.tutor] = tutor
-    results = score(problems, persona, args.trials, policies)
+    if size > 1:
+        results = score_sessions(problems, chosen_students(), args.trials, policies, size)
+    else:
+        results = score(problems, persona, args.trials, policies)
     lines = report(results, args.trials)
     print("\n" + "\n".join(lines))
     if args.tutor:
         print(f"\n{args.tutor} replies that were not ASK or PLAY  {tutor.invalid}")
 
     # every episode saved for later analysis
-    name = f"education-rules-{'level1' if args.level1 else 'hard'}-{args.split}.json"
+    sessions = "-sessions" if size > 1 else ""
+    name = f"education-rules-{'level1' if args.level1 else 'hard'}-{args.split}{sessions}.json"
     OUT.mkdir(exist_ok=True)
     saved = {
-        rule: {
-            problem: [{k: v for k, v in run.items() if k != "trace"} for run in episodes]
-            for problem, episodes in runs.items()
-        }
+        rule: {problem: [stored(run) for run in episodes] for problem, episodes in runs.items()}
         for rule, runs in results.items()
     }
     (OUT / name).write_text(json.dumps(saved, indent=1) + "\n", encoding="utf-8")

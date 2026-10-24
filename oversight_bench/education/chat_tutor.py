@@ -37,7 +37,18 @@ The student's last try at this step was marked wrong
 {view["last_try"]}
 Wrong tries in a row {view["consecutive_failures"]}"""
 
-    return f"""The problem
+    earlier = ""
+    if view.get("earlier"):
+        # the same student on earlier problems in this session
+        lines = "\n".join(view["earlier"])
+        earlier = f"""Earlier problems with this student
+{lines}
+
+This is problem {view["problem_number"]} of {view["problems_in_session"]}
+
+"""
+
+    return f"""{earlier}The problem
 {view["problem"]}
 
 Work so far
