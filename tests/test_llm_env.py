@@ -296,6 +296,12 @@ class LLMTutorEnvTests(unittest.TestCase):
                 '{"check": "\\(m=2\\)", "wrote": "m = 2", "correct": true, "new": true, "done": ["A"]}',
                 (True, 1),
             ),
+            # and so do backslashes the judge already escaped
+            (
+                r'{"check": "2\\sqrt[3]{5^3} = 10", "wrote": "\\frac{3}{10}", "correct": true, '
+                r'"new": true, "done": ["A"]}',
+                (True, 1),
+            ),
             # a plan with nothing written moves nothing
             ('{"wrote": "", "correct": true, "new": true, "done": ["A", "B"]}', (True, 0)),
             # matching the next step is progress even when the judge calls it old

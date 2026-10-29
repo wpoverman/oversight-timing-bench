@@ -30,8 +30,8 @@ def chosen_model() -> str:
     return parser.parse_known_args()[0].judge
 
 
-# backslashes from math notation that are not JSON escapes
-LATEX = re.compile(r'\\(?![\\"/bfnrt]|u[0-9a-fA-F]{4})')
+# backslashes from math notation that are not JSON escapes, skipping ones already escaped
+LATEX = re.compile(r'\\\\|\\(?![\\"/bfnrt]|u[0-9a-fA-F]{4})')
 
 
 @dataclass(frozen=True)
@@ -81,11 +81,16 @@ as every step."""
     return [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}]
 
 
+def _escape(match: re.Match) -> str:
+    # an escaped pair stays as it is and a lone backslash is doubled
+    return match.group(0) if len(match.group(0)) == 2 else "\\\\"
+
+
 def read_verdict(reply: str, steps_left: int) -> Verdict:
     # a reply that is not the expected JSON counts as wrong
     found = re.search(r"\{.*\}", reply, re.DOTALL)
     try:
-        fields = json.loads(LATEX.sub(r"\\\\", found.group(0))) if found else {}
+        fields = json.loads(LATEX.sub(_escape, found.group(0))) if found else {}
         labels = {label(index): index + 1 for index in range(steps_left)}
         done = {labels.get(str(item).strip().upper(), 0) for item in fields.get("done") or []}
     except (ValueError, TypeError, AttributeError):
