@@ -52,7 +52,8 @@ def stored(run: dict) -> dict:
     kept = {key: value for key, value in run.items() if key != "trace"}
     if "trace" in run:
         kept["moves"] = [
-            [e.get("problem", 0), e["step"], e["action"], e.get("correct")] for e in run["trace"]
+            [e.get("problem", 0), e["step"], e["action"], e.get("correct"), e.get("covered")]
+            for e in run["trace"]
         ]
     return kept
 
@@ -90,11 +91,15 @@ def report(results: dict, trials: int) -> list[str]:
         if all("tutor_score" in run for episodes in runs.values() for run in episodes)
     }
     if scored:
-        lines += ["", f"{'tutor only':<20} score    95% interval"]
+        lines += ["", f"{'tutor only':<20} score    95% interval      key steps by student"]
         for name, runs in scored.items():
             values = per_problem(runs, "tutor_score")
             low, high = interval(values)
-            lines.append(f"{name:<20} {_mean(values):7.2f}  [{low:6.2f}, {high:6.2f}]")
+            episodes = [run for episodes in runs.values() for run in episodes]
+            key = _mean([run.get("student_key_steps", 0) for run in episodes])
+            lines.append(
+                f"{name:<20} {_mean(values):7.2f}  [{low:6.2f}, {high:6.2f}]  {key:20.1f}"
+            )
         lines += paired(scored, "tutor_score")
 
     # sessions show whether the tutor does better as it learns the student
@@ -130,6 +135,8 @@ def main() -> None:
     parser.add_argument("--trials", type=int, default=TRIALS)
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument("--level1", action="store_true")
+    # named here so --level 4 is not read as an abbreviated --level1
+    parser.add_argument("--level", type=int, choices=(4, 5), default=hard_set.LEVEL)
     parser.add_argument("--tutor", help="chat model to add as a tutor")
     args = parser.parse_known_args()[0]
     persona = chosen_persona()
@@ -158,7 +165,7 @@ def main() -> None:
 
     # every episode saved for later analysis
     sessions = "-sessions" if size > 1 else ""
-    name = f"education-rules-{'level1' if args.level1 else 'hard'}-{args.split}{sessions}.json"
+    name = f"education-rules-{'level1' if args.level1 else hard_set.name()}-{args.split}{sessions}.json"
     OUT.mkdir(exist_ok=True)
     saved = {
         rule: {problem: [stored(run) for run in episodes] for problem, episodes in runs.items()}

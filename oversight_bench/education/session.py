@@ -12,7 +12,17 @@ SIZE = 3
 
 STUDENTS = ("qwen2.5:1.5b",)
 
-AVERAGED = ("utility", "tutor_score", "asks", "plays", "play_cost", "misses", "frustration")
+AVERAGED = (
+    "utility",
+    "tutor_score",
+    "asks",
+    "plays",
+    "play_cost",
+    "misses",
+    "frustration",
+    "student_steps",
+    "student_key_steps",
+)
 
 
 def chosen_size() -> int:

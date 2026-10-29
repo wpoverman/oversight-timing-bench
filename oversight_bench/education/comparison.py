@@ -6,12 +6,16 @@ import argparse
 import json
 from pathlib import Path
 
+from . import hard_set
 from .rule_scores import report
 
-FILES = (
-    Path("artifacts/education-rules-hard-test.json"),
-    Path("artifacts/education-tinker-hard.json"),
-)
+
+def files() -> list[Path]:
+    name = hard_set.name()
+    return [
+        Path(f"artifacts/education-rules-{name}-test-sessions.json"),
+        Path(f"artifacts/education-tinker-{name}-sessions.json"),
+    ]
 
 
 def load(path: Path) -> dict:
@@ -34,8 +38,10 @@ def merge(runs: list[dict]) -> tuple[dict, int]:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("files", nargs="*", type=Path, default=list(FILES))
+    parser.add_argument("files", nargs="*", type=Path)
+    parser.add_argument("--level", type=int, choices=(4, 5), default=hard_set.LEVEL)
     args = parser.parse_args()
+    args.files = args.files or files()
     results, trials = merge([load(path) for path in args.files])
     count = len(next(iter(results.values())))
     print(f"{count} problems  {trials} trials each\n")

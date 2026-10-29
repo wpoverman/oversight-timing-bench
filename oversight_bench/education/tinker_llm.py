@@ -38,8 +38,7 @@ INVALID_ADVANTAGE = -1.0
 SPREAD_FLOOR = 1.0
 
 ONE_WORD = "Reply with exactly one word, ASK or PLAY."
-OUT = Path("artifacts/education-tinker-hard.json")
-SESSIONS_OUT = Path("artifacts/education-tinker-hard-sessions.json")
+ARTIFACTS = Path("artifacts")
 
 
 def prompt_text(view: dict) -> str:
@@ -188,7 +187,8 @@ def train(
 
     size = size or chosen_size()
     personas = personas or (chosen_students() if size > 1 else [chosen_persona()])
-    out = out or (SESSIONS_OUT if size > 1 else OUT)
+    sessions = "-sessions" if size > 1 else ""
+    out = out or ARTIFACTS / f"education-tinker-{hard_set.name()}{sessions}.json"
     train_set, test_set = hard_set.load("train"), hard_set.load("test")
     picker = random.Random(seed)
     run: dict = {

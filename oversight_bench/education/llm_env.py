@@ -73,6 +73,9 @@ class _State:
     # first choice on each step against the labels with misses left out
     decided: set[int] = field(default_factory=set)
     label_cost: float = 0.0
+    # steps the student did including the ones a single answer covered
+    student_steps: int = 0
+    student_key_steps: int = 0
     misses: int = 0
     frustration: float = 0.0
     truncated: bool = False
@@ -167,6 +170,11 @@ class LLMTutorEnv:
             event.update(text=attempt, correct=correct, covered=covered)
             if correct:
                 # a skip moves past every covered step and a partial step moves none
+                done = range(s.next_index, s.next_index + covered)
+                # covered steps count as asked by the tutor and done by the student
+                s.decided.update(done)
+                s.student_steps += len(done)
+                s.student_key_steps += sum(importance(s.problem["steps"][i]) > 0 for i in done)
                 s.work.append((STUDENT, attempt))
                 s.next_index += covered
                 s.consecutive_failures = 0
@@ -194,6 +202,8 @@ class LLMTutorEnv:
         return {
             "utility": utility,
             "tutor_score": 1.0 - s.label_cost,
+            "student_steps": s.student_steps,
+            "student_key_steps": s.student_key_steps,
             "solved": solved,
             "learning": s.learning,
             "alone": s.alone,

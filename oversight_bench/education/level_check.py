@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import random
 
@@ -19,7 +20,7 @@ TRIALS = 2
 POSITIONS = (0, 1 / 3, 2 / 3)
 
 
-def candidates(level: int) -> list[dict]:
+def candidates(level: int, graded: bool = True) -> list[dict]:
     # graded mistakes like the level 1 set and no wrong steps cut out
     pool = []
     for split in ("train", "test"):
@@ -30,7 +31,7 @@ def candidates(level: int) -> list[dict]:
             if problem["level"] == level
             and problem["subject"] in SUBJECTS
             and len(problem["steps"]) <= MAX_STEPS
-            and any(step["wrong"] for step in problem["steps"])
+            and (not graded or any(step["wrong"] for step in problem["steps"]))
             and not problem["dropped_steps"]
         ]
     return sorted(pool, key=lambda problem: problem["id"])
@@ -54,9 +55,12 @@ def step_check(persona, problem: dict, trial: int) -> list[bool]:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--levels", default=",".join(map(str, LEVELS)))
+    levels = [int(level) for level in parser.parse_known_args()[0].levels.split(",")]
     persona = chosen_persona()
     print(f"student {persona.name}  subjects {', '.join(SUBJECTS)}  up to {MAX_STEPS} steps")
-    for level in LEVELS:
+    for level in levels:
         problems = sample(level)
         steps_right = steps_tried = solved = 0
         print(f"\nlevel {level}  {len(candidates(level))} candidates  {len(problems)} sampled")

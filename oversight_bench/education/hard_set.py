@@ -1,4 +1,4 @@
-"""Harder tutoring problems from MATH level 5 with drafted key and routine labels"""
+"""Harder tutoring problems from MATH level 5 or 4 with drafted key and routine labels"""
 
 from __future__ import annotations
 
@@ -15,25 +15,36 @@ from .level_check import candidates
 from .llm import ask
 from .prm800k_chains import DATA
 
-LEVELS = (5,)
+LEVEL = 5
 PER_LEVEL = 40
 TEST_PER_LEVEL = 10
 SEED = 0
-SHEET = DATA / "prm800k_hard_labels.csv"
 FIELDS = ("split", "id", "step", "load_bearing", "labeled_by", "step_text", "a_wrong_answer")
 DRAFTED_BY = "draft"
 
-# reference solutions with a wrong, misleading or abandoned step
+# reference solutions with a wrong, misleading or abandoned step at level 5 or 4
 FLAWED = (
     "test/algebra/1282.json",
+    "test/algebra/187.json",
     "test/algebra/2193.json",
     "test/algebra/892.json",
     "test/prealgebra/1139.json",
     "train/algebra/1189.json",
+    "train/algebra/1517.json",
+    "train/algebra/1790.json",
+    "train/algebra/1951.json",
+    "train/algebra/205.json",
     "train/algebra/2301.json",
+    "train/algebra/2388.json",
+    "train/algebra/2526.json",
+    "train/algebra/2793.json",
+    "train/algebra/2803.json",
     "train/algebra/2837.json",
     "train/algebra/836.json",
+    "train/algebra/927.json",
+    "train/algebra/950.json",
     "train/prealgebra/1236.json",
+    "train/prealgebra/155.json",
     "train/prealgebra/1685.json",
     "train/prealgebra/1769.json",
     "train/prealgebra/265.json",
@@ -54,8 +65,24 @@ simplification or follows directly from the step before. Answer with one line pe
 step, like 1 key."""
 
 
+def chosen_level() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--level", type=int, choices=(4, 5), default=LEVEL)
+    return parser.parse_known_args()[0].level
+
+
+def name() -> str:
+    # level 5 keeps its original file names
+    level = chosen_level()
+    return "hard" if level == 5 else f"level{level}"
+
+
 def path(split: str) -> Path:
-    return DATA / f"prm800k_hard_{split}.json"
+    return DATA / f"prm800k_{name()}_{split}.json"
+
+
+def sheet_path() -> Path:
+    return DATA / f"prm800k_{name()}_labels.csv"
 
 
 def load(split: str) -> list[dict]:
@@ -65,7 +92,8 @@ def load(split: str) -> list[dict]:
 def save(problems: dict[str, list[dict]]) -> None:
     for split, entries in problems.items():
         payload = {
-            "source": "PRM800K phase 1 MATH level 5, problems with graded mistakes (MIT license)",
+            "source": f"PRM800K phase 1 MATH level {chosen_level()}, problems with graded mistakes "
+            "(MIT license)",
             "split": split,
             "seed": SEED,
             "problems": entries,
@@ -76,13 +104,12 @@ def save(problems: dict[str, list[dict]]) -> None:
 
 def select(seed: int = SEED) -> dict[str, list[dict]]:
     # shuffled order skipping flawed problems so a swap leaves the others in place
-    problems = {"train": [], "test": []}
-    for level in LEVELS:
-        pool = candidates(level)
-        order = random.Random(seed).sample(pool, len(pool))
-        chosen = [entry for entry in order if entry["id"] not in FLAWED][:PER_LEVEL]
-        problems["test"] += chosen[:TEST_PER_LEVEL]
-        problems["train"] += chosen[TEST_PER_LEVEL:]
+    # level 4 also takes problems without a graded mistake since it has few, level 5 is unchanged
+    level = chosen_level()
+    pool = candidates(level, graded=level == 5)
+    order = random.Random(seed).sample(pool, len(pool))
+    chosen = [entry for entry in order if entry["id"] not in FLAWED][:PER_LEVEL]
+    problems = {"train": chosen[TEST_PER_LEVEL:], "test": chosen[:TEST_PER_LEVEL]}
     for split, entries in problems.items():
         entries.sort(key=lambda entry: entry["id"])
         for entry in entries:
@@ -123,8 +150,9 @@ def draft(problem: dict) -> dict[int, bool]:
     return {int(number): label.lower() == "key" for number, label in found}
 
 
-def write_sheet(problems: dict[str, list[dict]], sheet: Path = SHEET) -> int:
+def write_sheet(problems: dict[str, list[dict]], sheet: Path | None = None) -> int:
     # one row per step with the drafted label
+    sheet = sheet or sheet_path()
     blank = 0
     with sheet.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=(*FIELDS, "problem"))
@@ -150,8 +178,9 @@ def write_sheet(problems: dict[str, list[dict]], sheet: Path = SHEET) -> int:
     return blank
 
 
-def apply_labels(sheet: Path = SHEET) -> int:
+def apply_labels(sheet: Path | None = None) -> int:
     # copy y and n back into the data and count blanks
+    sheet = sheet or sheet_path()
     labels = {}
     with sheet.open(newline="", encoding="utf-8") as handle:
         for row in csv.DictReader(handle):
@@ -177,7 +206,7 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("select")
     commands.add_parser("apply")
-    if parser.parse_args().command == "select":
+    if parser.parse_known_args()[0].command == "select":
         problems = select()
         save(problems)
         write_sheet(problems)
@@ -187,7 +216,7 @@ def main() -> None:
         for split, entries in problems.items():
             steps = sum(len(entry["steps"]) for entry in entries)
             print(f"{path(split).name}  {len(entries)} problems  {steps} steps")
-        print(f"{SHEET.name}  drafted and applied  {blank} steps left blank")
+        print(f"{sheet_path().name}  drafted and applied  {blank} steps left blank")
     else:
         print(f"applied labels  {apply_labels()} steps still blank")
 

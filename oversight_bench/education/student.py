@@ -14,7 +14,7 @@ TUTOR, STUDENT = "tutor", "student"
 # numbered work lines the model sometimes writes itself
 WORK_LABEL = r"\s*\d+\.\s*\((?:you|tutor)\)\s*"
 TEMPERATURE = 0.8
-MAX_TOKENS = 150
+MAX_TOKENS = 80
 SOLUTION_TOKENS = 500
 
 
@@ -95,7 +95,7 @@ def _turn(
 Work so far
 {_work(steps_so_far)}{retry}
 
-Write your next step."""
+Write only your next step, one sentence, then stop."""
 
 
 def _system(persona: Persona, problem: dict, task: str) -> str:
@@ -113,10 +113,10 @@ are playing a role."""
 
 
 STEP_TASK = (
-    "Write only the next step of the solution, in one or two sentences, the way you would "
-    "write it in your notebook. Work out every calculation in the step and write it as "
-    '"calculation = result", rather than only setting it up. You may reuse any method the '
-    "tutor showed. Don't solve the whole problem."
+    "Write exactly one step: the single next step after the work so far, in one sentence. "
+    'Do one calculation and write it as "calculation = result". Then stop. Do not do any '
+    "later steps, even if you know them. Only give the final answer if this step finishes "
+    "the problem. You may reuse any method the tutor showed."
 )
 
 SOLUTION_TASK = (
