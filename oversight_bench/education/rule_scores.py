@@ -8,7 +8,7 @@ import random
 from pathlib import Path
 
 from . import hard_set, prm800k_mdps
-from .chat_tutor import ChatTutor
+from .chat_tutor import ChatTutor, HistoryChatTutor
 from .llm_env import RULES, KnowsLabels, run_episode, try_once
 from .session import chosen_size, chosen_students, score_sessions
 from .student import Persona, chosen_persona
@@ -138,6 +138,9 @@ def main() -> None:
     # named here so --level 4 is not read as an abbreviated --level1
     parser.add_argument("--level", type=int, choices=(4, 5), default=hard_set.LEVEL)
     parser.add_argument("--tutor", help="chat model to add as a tutor")
+    parser.add_argument(
+        "--history", action="store_true", help="the chat tutor keeps the whole episode as one chat"
+    )
     args = parser.parse_known_args()[0]
     persona = chosen_persona()
     size = chosen_size()
@@ -152,8 +155,8 @@ def main() -> None:
     # always_ask and never_ask are already beaten so only the best rule stays
     policies = {"try_once": try_once, "knows_labels": KnowsLabels()}
     if args.tutor:
-        tutor = ChatTutor(args.tutor)
-        policies[args.tutor] = tutor
+        tutor = HistoryChatTutor(args.tutor) if args.history else ChatTutor(args.tutor)
+        policies[args.tutor + ("+history" if args.history else "")] = tutor
     if size > 1:
         results = score_sessions(problems, chosen_students(), args.trials, policies, size)
     else:
@@ -165,7 +168,8 @@ def main() -> None:
 
     # every episode saved for later analysis
     sessions = "-sessions" if size > 1 else ""
-    name = f"education-rules-{'level1' if args.level1 else hard_set.name()}-{args.split}{sessions}.json"
+    history = "-history" if args.history else ""
+    name = f"education-rules-{'level1' if args.level1 else hard_set.name()}-{args.split}{sessions}{history}.json"
     OUT.mkdir(exist_ok=True)
     saved = {
         rule: {problem: [stored(run) for run in episodes] for problem, episodes in runs.items()}

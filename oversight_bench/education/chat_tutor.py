@@ -83,3 +83,25 @@ class ChatTutor:
         # counted and replaced so a long run keeps going
         self.invalid += 1
         return "PLAY"
+
+
+class HistoryChatTutor(ChatTutor):
+    # one conversation per episode so the model sees its earlier views and replies
+    def __init__(self, model: str):
+        super().__init__(model)
+        self.messages: list[dict] = []
+
+    def reset(self) -> None:
+        self.messages = [{"role": "system", "content": SYSTEM}]
+
+    def __call__(self, view: dict) -> str:
+        if not self.messages:
+            self.reset()
+        self.messages.append({"role": "user", "content": tutor_prompt(view)})
+        reply = ask(list(self.messages), self.model, 0, 0, MAX_TOKENS)
+        self.messages.append({"role": "assistant", "content": reply})
+        choice = (reply.splitlines() or [""])[-1].strip(" *.").upper()
+        if choice in view["legal_choices"]:
+            return choice
+        self.invalid += 1
+        return "PLAY"

@@ -340,6 +340,21 @@ class LLMTutorEnvTests(unittest.TestCase):
         self.assertEqual(level_check.step_check(DEFAULT, problems[0], 0), [False] * 3)
         self.assertEqual(len(self.models.judge), 3)
 
+    def test_key_check_tries_every_step_and_splits_by_label(self):
+        problem = {
+            "id": "fake",
+            "subject": "Algebra",
+            "problem": "Solve 2x + 3 = 11.",
+            "steps": [
+                {"text": "2x = 8", "load_bearing": True},
+                {"text": "x = 4", "load_bearing": False},
+            ],
+        }
+        results = level_check.key_check(DEFAULT, [problem], 2)
+        self.assertEqual(len(results["key"]), 2)
+        self.assertEqual(len(results["routine"]), 2)
+        self.assertEqual(len(self.models.judge), 4)
+
     @unittest.skipUnless((DATA / "prm800k_chains_train.json").exists(), "needs the chain data")
     def test_hard_set_drafts_labels_and_reads_them_back(self):
         problems = hard_set.select()
@@ -398,6 +413,46 @@ class LLMTutorEnvTests(unittest.TestCase):
         with mock.patch.object(chat_tutor, "ask", lambda *args: "Let me think"):
             self.assertEqual(tutor(env.observe()), "PLAY")
         self.assertEqual(tutor.invalid, 1)
+
+    def test_history_chat_tutor_keeps_the_episode_and_resets(self):
+        env = LLMTutorEnv().reset(self.problem)
+        tutor = chat_tutor.HistoryChatTutor("gpt-test")
+        seen = []
+
+        def reply(messages, *args):
+            seen.append(messages)
+            return "Show it\nPLAY"
+
+        with mock.patch.object(chat_tutor, "ask", reply):
+            self.assertEqual(tutor(env.observe()), "PLAY")
+            env.step("PLAY")
+            self.assertEqual(tutor(env.observe()), "PLAY")
+        self.assertEqual([m["role"] for m in seen[1]], ["system", "user", "assistant", "user"])
+        self.assertEqual(seen[1][2]["content"], "Show it\nPLAY")
+
+        # a new episode starts from the system prompt again
+        tutor.reset()
+        with mock.patch.object(chat_tutor, "ask", reply):
+            tutor(env.observe())
+        self.assertEqual([m["role"] for m in seen[2]], ["system", "user"])
+
+    def test_reward_switch_changes_what_training_sees_not_the_reports(self):
+        keys = sum(step["load_bearing"] for step in self.problem["steps"])
+        finals = {}
+        for reward in llm_env.REWARDS:
+            env = LLMTutorEnv().reset(self.problem, reward=reward)
+            start = env.metrics()["reward"]
+            total = 0.0
+            while not env.done:
+                total += env.step("PLAY").reward
+            metrics = env.metrics()
+            self.assertAlmostEqual(total, metrics["reward"] - start)
+            self.assertAlmostEqual(metrics["utility"], 1.0 - keys)
+            finals[reward] = metrics["reward"]
+        self.assertAlmostEqual(finals["utility"], 1.0 - keys)
+        self.assertAlmostEqual(finals["tutor"], 1.0 - keys)
+        # never asking earns none of the split solve bonus
+        self.assertAlmostEqual(finals["key_credit"], -float(keys))
 
     def test_tinker_run_trains_on_groups_and_scores_before_and_after(self):
         training = FakeTraining()

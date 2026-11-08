@@ -46,6 +46,17 @@ def chosen_scoring() -> Scoring:
     return SCORINGS[parser.parse_known_args()[0].scoring]
 
 
+# what training maximizes, every report still shows utility and the tutor-only score
+REWARDS = ("utility", "tutor", "mix", "key_credit")
+MIX = 0.5
+
+
+def chosen_reward() -> str:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--reward", choices=REWARDS, default="utility")
+    return parser.parse_known_args()[0].reward
+
+
 def importance(step: dict) -> float:
     # teacher score from 0 to 10 when there is one, otherwise key steps count as 10
     if step.get("importance") is not None:
@@ -59,6 +70,7 @@ class _State:
     persona: Persona
     trial: int
     scoring: Scoring
+    reward: str
     horizon: int
     measure_learning: bool
     work: list[tuple[str, str]] = field(default_factory=list)
@@ -93,12 +105,14 @@ class LLMTutorEnv:
         trial: int = 0,
         scoring: Scoring | None = None,
         measure_learning: bool = False,
+        reward: str | None = None,
     ) -> LLMTutorEnv:
         self._state = _State(
             problem=problem,
             persona=persona,
             trial=trial,
             scoring=scoring or chosen_scoring(),
+            reward=reward or chosen_reward(),
             horizon=3 * len(problem["steps"]) + 3,
             measure_learning=measure_learning,
         )
@@ -140,7 +154,7 @@ class LLMTutorEnv:
         if action not in self.legal_actions():
             raise ValueError(f"Expected one of {self.legal_actions()}, got {action!r}")
         s = self._state
-        before = self.metrics()["utility"]
+        before = self.metrics()["reward"]
         reference = self.steps[s.next_index]
         event = {"decision": s.decisions, "step": s.next_index, "action": action}
         s.decisions += 1
@@ -191,7 +205,7 @@ class LLMTutorEnv:
             # evaluation only and never part of the reward
             s.learning, s.alone, s.helped = learning_gain(s.persona, s.problem, s.work, s.trial)
         s.trace.append(event)
-        return StepResult(self.metrics()["utility"] - before, self.done, event)
+        return StepResult(self.metrics()["reward"] - before, self.done, event)
 
     def metrics(self) -> dict:
         s = self._state
@@ -199,9 +213,20 @@ class LLMTutorEnv:
         solved = s.next_index >= len(self.steps)
         costs = s.ask_cost + s.play_cost + c.miss * s.misses + s.frustration
         utility = c.solved_bonus * solved - costs
+        tutor_score = 1.0 - s.label_cost
+        # the solve bonus split across key steps the student did
+        keys = sum(importance(step) > 0 for step in s.problem["steps"])
+        share = s.student_key_steps / keys if keys else float(solved)
+        rewards = {
+            "utility": utility,
+            "tutor": tutor_score,
+            "mix": (1 - MIX) * utility + MIX * tutor_score,
+            "key_credit": utility - c.solved_bonus * solved + c.solved_bonus * share,
+        }
         return {
             "utility": utility,
-            "tutor_score": 1.0 - s.label_cost,
+            "tutor_score": tutor_score,
+            "reward": rewards[s.reward],
             "student_steps": s.student_steps,
             "student_key_steps": s.student_key_steps,
             "solved": solved,

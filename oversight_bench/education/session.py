@@ -15,6 +15,7 @@ STUDENTS = ("qwen2.5:1.5b",)
 AVERAGED = (
     "utility",
     "tutor_score",
+    "reward",
     "asks",
     "plays",
     "play_cost",
@@ -139,6 +140,9 @@ def run_session(
     problems: list[dict], policy, trial: int = 0, persona: Persona = DEFAULT
 ) -> dict:
     env = SessionEnv().reset(problems, persona, trial)
+    # a tutor with memory starts each episode fresh
+    if hasattr(policy, "reset"):
+        policy.reset()
     current, chosen = None, policy
     while not env.done:
         # a rule that reads labels gets the labels of the problem in front of it

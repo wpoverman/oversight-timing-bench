@@ -52,7 +52,14 @@ FORMAT_EXAMPLES = (
 )
 
 # small local models from weakest to strongest
-LOCAL_MODELS = ("tinyllama", "qwen2.5:0.5b", "llama3.2:1b", "qwen2.5:1.5b")
+LOCAL_MODELS = (
+    "tinyllama",
+    "qwen2.5:0.5b",
+    "llama3.2:1b",
+    "qwen2.5:1.5b",
+    "qwen2.5:3b",
+    "qwen2.5:7b",
+)
 
 
 def local_student(model: str) -> Persona:

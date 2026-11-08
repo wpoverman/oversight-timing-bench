@@ -18,7 +18,7 @@ from ..tinker_loop import (
 )
 from . import hard_set
 from .chat_tutor import SYSTEM, tutor_prompt
-from .llm_env import SCORINGS, KnowsLabels, chosen_scoring, try_once
+from .llm_env import SCORINGS, KnowsLabels, chosen_reward, chosen_scoring, try_once
 from .rule_scores import report, score, stored
 from .session import SessionEnv, chosen_size, chosen_students, score_sessions
 from .student import Persona, chosen_persona
@@ -200,6 +200,7 @@ def train(
         "trials": trials,
         "learning_rate": learning_rate,
         "scoring": next(name for name, rule in SCORINGS.items() if rule == chosen_scoring()),
+        "reward": chosen_reward(),
         "seed": seed,
         "status": "running",
         "training": [],
