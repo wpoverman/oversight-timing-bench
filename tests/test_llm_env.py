@@ -198,7 +198,7 @@ class LLMTutorEnvTests(unittest.TestCase):
         env = LLMTutorEnv().reset(self.problem)
         self.assertAlmostEqual(env.step("PLAY").reward, -1.0)
         self.assertAlmostEqual(env.step("PLAY").reward, 0.0)
-        self.assertAlmostEqual(env.metrics()["tutor_score"], 0.0)
+        self.assertAlmostEqual(env.metrics()["tutor"], 0.0)
 
         # the flat scoring kept for older runs
         env = LLMTutorEnv().reset(self.problem, scoring=FLAT)
@@ -213,7 +213,7 @@ class LLMTutorEnvTests(unittest.TestCase):
         env = LLMTutorEnv().reset(self.problem)
         self.assertAlmostEqual(env.step("ASK").reward, -LABELED.miss)
         env.step("PLAY")
-        self.assertAlmostEqual(env.metrics()["tutor_score"], 1.0)
+        self.assertAlmostEqual(env.metrics()["tutor"], 1.0)
 
     def test_teacher_importance_overrides_the_label(self):
         steps = [{**step, "importance": 5} for step in self.problem["steps"]]
@@ -448,11 +448,17 @@ class LLMTutorEnvTests(unittest.TestCase):
             metrics = env.metrics()
             self.assertAlmostEqual(total, metrics["reward"] - start)
             self.assertAlmostEqual(metrics["utility"], 1.0 - keys)
+            self.assertAlmostEqual(metrics[reward], total + start)
             finals[reward] = metrics["reward"]
         self.assertAlmostEqual(finals["utility"], 1.0 - keys)
         self.assertAlmostEqual(finals["tutor"], 1.0 - keys)
-        # never asking earns none of the split solve bonus
-        self.assertAlmostEqual(finals["key_credit"], -float(keys))
+        # never asking earns no key credit so it matches utility
+        for name in ("utility_key", "utility_tutor", "utility_key_tutor"):
+            self.assertAlmostEqual(finals[name], 1.0 - keys)
+
+    def test_reports_read_the_old_tutor_score_name(self):
+        runs = {"a": [{"tutor_score": 0.5}], "b": [{"tutor": 1.0}]}
+        self.assertEqual(rule_scores.per_problem(runs, "tutor"), [0.5, 1.0])
 
     def test_tinker_run_trains_on_groups_and_scores_before_and_after(self):
         training = FakeTraining()
@@ -589,7 +595,7 @@ class LLMTutorEnvTests(unittest.TestCase):
         )
         self.assertEqual(len(results["knows_labels"]), 2)
         self.assertAlmostEqual(
-            next(iter(results["knows_labels"].values()))[0]["tutor_score"], 1.0
+            next(iter(results["knows_labels"].values()))[0]["tutor"], 1.0
         )
 
     def test_tinker_run_trains_on_sessions(self):

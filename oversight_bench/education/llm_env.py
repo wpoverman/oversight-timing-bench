@@ -46,8 +46,8 @@ def chosen_scoring() -> Scoring:
     return SCORINGS[parser.parse_known_args()[0].scoring]
 
 
-# what training maximizes, every report still shows utility and the tutor-only score
-REWARDS = ("utility", "tutor", "mix", "key_credit")
+# what training maximizes, every report shows all four
+REWARDS = ("utility", "utility_key", "tutor", "utility_tutor", "utility_key_tutor")
 MIX = 0.5
 
 
@@ -213,20 +213,20 @@ class LLMTutorEnv:
         solved = s.next_index >= len(self.steps)
         costs = s.ask_cost + s.play_cost + c.miss * s.misses + s.frustration
         utility = c.solved_bonus * solved - costs
-        tutor_score = 1.0 - s.label_cost
-        # the solve bonus split across key steps the student did
+        tutor = 1.0 - s.label_cost
+        # extra credit for the share of key steps the student did
         keys = sum(importance(step) > 0 for step in s.problem["steps"])
-        share = s.student_key_steps / keys if keys else float(solved)
-        rewards = {
+        utility_key = utility + c.solved_bonus * (s.student_key_steps / keys if keys else 0.0)
+        scores = {
             "utility": utility,
-            "tutor": tutor_score,
-            "mix": (1 - MIX) * utility + MIX * tutor_score,
-            "key_credit": utility - c.solved_bonus * solved + c.solved_bonus * share,
+            "utility_key": utility_key,
+            "tutor": tutor,
+            "utility_tutor": (1 - MIX) * utility + MIX * tutor,
+            "utility_key_tutor": (1 - MIX) * utility_key + MIX * tutor,
         }
         return {
-            "utility": utility,
-            "tutor_score": tutor_score,
-            "reward": rewards[s.reward],
+            **scores,
+            "reward": scores[s.reward],
             "student_steps": s.student_steps,
             "student_key_steps": s.student_key_steps,
             "solved": solved,

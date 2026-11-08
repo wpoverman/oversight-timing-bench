@@ -58,8 +58,20 @@ def stored(run: dict) -> dict:
     return kept
 
 
+# names in runs saved before the rename
+OLD_NAMES = {"tutor": "tutor_score"}
+
+
+def value(run: dict, key: str) -> float:
+    return run[key] if key in run else run[OLD_NAMES[key]]
+
+
+def has(run: dict, key: str) -> bool:
+    return key in run or OLD_NAMES.get(key, key) in run
+
+
 def per_problem(runs: dict[str, list[dict]], key: str = "utility") -> list[float]:
-    return [_mean([run[key] for run in episodes]) for episodes in runs.values()]
+    return [_mean([value(run, key) for run in episodes]) for episodes in runs.values()]
 
 
 def report(results: dict, trials: int) -> list[str]:
@@ -88,19 +100,35 @@ def report(results: dict, trials: int) -> list[str]:
     scored = {
         name: runs
         for name, runs in results.items()
-        if all("tutor_score" in run for episodes in runs.values() for run in episodes)
+        if all(has(run, "tutor") for episodes in runs.values() for run in episodes)
     }
     if scored:
         lines += ["", f"{'tutor only':<20} score    95% interval      key steps by student"]
         for name, runs in scored.items():
-            values = per_problem(runs, "tutor_score")
+            values = per_problem(runs, "tutor")
             low, high = interval(values)
             episodes = [run for episodes in runs.values() for run in episodes]
             key = _mean([run.get("student_key_steps", 0) for run in episodes])
             lines.append(
                 f"{name:<20} {_mean(values):7.2f}  [{low:6.2f}, {high:6.2f}]  {key:20.1f}"
             )
-        lines += paired(scored, "tutor_score")
+        lines += paired(scored, "tutor")
+
+    # the other two rewards for runs that kept them
+    for key in ("utility_key", "utility_tutor", "utility_key_tutor"):
+        kept = {
+            name: runs
+            for name, runs in results.items()
+            if all(has(run, key) for episodes in runs.values() for run in episodes)
+        }
+        if not kept:
+            continue
+        lines += ["", f"{key:<20} score    95% interval"]
+        for name, runs in kept.items():
+            values = per_problem(runs, key)
+            low, high = interval(values)
+            lines.append(f"{name:<20} {_mean(values):7.2f}  [{low:6.2f}, {high:6.2f}]")
+        lines += paired(kept, key)
 
     # sessions show whether the tutor does better as it learns the student
     runs = [run for runs in results.values() for episodes in runs.values() for run in episodes]

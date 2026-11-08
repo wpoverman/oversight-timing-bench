@@ -14,7 +14,10 @@ STUDENTS = ("qwen2.5:1.5b",)
 
 AVERAGED = (
     "utility",
-    "tutor_score",
+    "utility_key",
+    "tutor",
+    "utility_tutor",
+    "utility_key_tutor",
     "reward",
     "asks",
     "plays",
