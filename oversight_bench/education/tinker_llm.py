@@ -31,6 +31,22 @@ EVAL_TRIALS = 2
 LEARNING_RATE = 5e-5
 MAX_TRIES = 3
 
+# training steps between saved checkpoints
+SAVE_EVERY = 1
+
+# a resumed run must match these or its steps would not line up
+RESUME_SETTINGS = (
+    "model",
+    "students",
+    "session",
+    "group",
+    "trials",
+    "learning_rate",
+    "scoring",
+    "reward",
+    "seed",
+)
+
 # pushes the model away from replies that are not ASK or PLAY
 INVALID_ADVANTAGE = -1.0
 
@@ -177,6 +193,8 @@ def train(
     personas: list[Persona] | None = None,
     size: int | None = None,
     out: Path | None = None,
+    save_every: int = SAVE_EVERY,
+    resume: Path | None = None,
 ) -> dict:
     # spends Tinker credit
     if not 1 <= steps * group <= EPISODE_CAP:
@@ -188,7 +206,7 @@ def train(
     size = size or chosen_size()
     personas = personas or (chosen_students() if size > 1 else [chosen_persona()])
     sessions = "-sessions" if size > 1 else ""
-    out = out or ARTIFACTS / f"education-tinker-{hard_set.name()}{sessions}.json"
+    out = out or resume or ARTIFACTS / f"education-tinker-{hard_set.name()}{sessions}.json"
     train_set, test_set = hard_set.load("train"), hard_set.load("test")
     picker = random.Random(seed)
     run: dict = {
@@ -202,10 +220,34 @@ def train(
         "scoring": next(name for name, rule in SCORINGS.items() if rule == chosen_scoring()),
         "reward": chosen_reward(),
         "seed": seed,
+        "save_every": save_every,
+        "name": f"education-tutor-{uuid4().hex}",
         "status": "running",
         "training": [],
         "test": {},
+        "checkpoints": [],
     }
+    start = 0
+    if resume:
+        earlier = json.loads(Path(resume).read_text(encoding="utf-8"))
+        changed = [key for key in RESUME_SETTINGS if earlier.get(key) != run[key]]
+        if changed:
+            raise ValueError(f"resumed run differs in {', '.join(changed)}")
+        if not earlier.get("checkpoints"):
+            raise ValueError(f"{resume} has no saved checkpoint")
+        last = earlier["checkpoints"][-1]
+        start = last["step"]
+        # a run that stopped during the after training test only reruns that test
+        if start > steps or (start == steps and earlier["status"] == "success"):
+            raise ValueError(f"{resume} already has {start} training steps")
+        # earlier steps and the before training test carry over
+        run.update(
+            name=earlier["name"],
+            resumed_from=last["state_path"],
+            training=earlier["training"][:start],
+            checkpoints=earlier["checkpoints"],
+            test={key: earlier["test"][key] for key in ("try_once", "knows_labels", "qwen_before")},
+        )
 
     def save() -> None:
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -220,24 +262,40 @@ def train(
     service = tinker.ServiceClient()
     status = "errored"
     try:
-        training = service.create_lora_training_client(base_model=BASE_MODEL, rank=32, seed=seed)
+        if resume:
+            # weights and optimizer state so the next update matches an unbroken run
+            training = service.create_training_client_from_state_with_optimizer(run["resumed_from"])
+            results = dict(run["test"])
+            print(f"resuming after training step {start}")
+        else:
+            training = service.create_lora_training_client(
+                base_model=BASE_MODEL, rank=32, seed=seed
+            )
         tokenizer = training.get_tokenizer()
 
-        # the best fixed rule and Qwen before training on the same test trials
-        print("test problems before training")
-        sampling = training.save_weights_and_get_sampling_client()
-        rules = {"try_once": try_once, "knows_labels": KnowsLabels()}
-        results = scored(test_set, personas, trials, rules, size)
-        results["qwen_before"] = evaluate(
-            sampling, tokenizer, test_set, personas, trials, seed, size
-        )
-        run["test"] = saved(results)
-        save()
+        def checkpoint(step: int) -> None:
+            path = training.save_state(f"{run['name']}-step{step}").result().path
+            run["checkpoints"].append({"step": step, "state_path": path})
+
+        if not resume:
+            # the best fixed rule and Qwen before training on the same test trials
+            print("test problems before training")
+            sampling = training.save_weights_and_get_sampling_client()
+            rules = {"try_once": try_once, "knows_labels": KnowsLabels()}
+            results = scored(test_set, personas, trials, rules, size)
+            results["qwen_before"] = evaluate(
+                sampling, tokenizer, test_set, personas, trials, seed, size
+            )
+            run["test"] = saved(results)
+            save()
 
         for step in range(steps):
             # one session student and seed per step so the group differs only by the tutor
             problems = picker.sample(train_set, size)
             persona = picker.choice(personas)
+            # draws for finished steps still run so later steps get the same problems
+            if step < start:
+                continue
             trial = 100 + step
             sampling = training.save_weights_and_get_sampling_client()
             tutors, utilities, episodes = [], [], []
@@ -274,6 +332,9 @@ def train(
                     "episodes": episodes,
                 }
             )
+            # the last step always saves so a crash in the test below keeps the training
+            if (step + 1) % save_every == 0 or step + 1 == steps:
+                checkpoint(step + 1)
             save()
 
         print("test problems after training")
@@ -283,9 +344,8 @@ def train(
         )
         run["test"] = saved(results)
         run["report"] = report(results, trials)
-        name = f"education-tutor-{uuid4().hex}"
-        run["sampler_path"] = training.save_weights_for_sampler(name).result().path
-        run["state_path"] = training.save_state(name).result().path
+        run["sampler_path"] = training.save_weights_for_sampler(run["name"]).result().path
+        run["state_path"] = run["checkpoints"][-1]["state_path"]
         status = run["status"] = "success"
         save()
         print("\n" + "\n".join(run["report"]))
@@ -308,8 +368,18 @@ def main() -> None:
     parser.add_argument("--trials", type=int, default=EVAL_TRIALS)
     parser.add_argument("--learning-rate", type=float, default=LEARNING_RATE)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--save-every", type=int, default=SAVE_EVERY)
+    parser.add_argument("--resume", type=Path, help="run artifact to continue from")
     args = parser.parse_known_args()[0]
-    train(args.steps, args.group, args.trials, args.learning_rate, args.seed)
+    train(
+        args.steps,
+        args.group,
+        args.trials,
+        args.learning_rate,
+        args.seed,
+        save_every=args.save_every,
+        resume=args.resume,
+    )
 
 
 if __name__ == "__main__":

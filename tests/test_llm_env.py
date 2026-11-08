@@ -91,11 +91,16 @@ class FakeTraining:
         return _done(types.SimpleNamespace(path=f"tinker://{name}/state"))
 
 
-def fake_sdk(training):
+def fake_sdk(training, loaded=None):
     closed = []
+    loaded = [] if loaded is None else loaded
 
     class ServiceClient:
         def create_lora_training_client(self, **kwargs):
+            return training
+
+        def create_training_client_from_state_with_optimizer(self, path):
+            loaded.append(path)
             return training
 
         def close(self, status, detail=None):
@@ -615,6 +620,53 @@ class LLMTutorEnvTests(unittest.TestCase):
         self.assertEqual(closed, ["success"])
         self.assertEqual(len(run["training"][0]["problems"]), 2)
         self.assertEqual(len(run["test"]["qwen_after"]), 2)
+
+    def test_tinker_run_checkpoints_and_resumes_on_the_same_problems(self):
+        other = {p["id"]: p for p in prm800k_mdps.load("train")}["train/algebra/1385.json"]
+
+        def run(out, steps, resume=None, loaded=None):
+            sdk, _ = fake_sdk(FakeTraining(), loaded)
+            with (
+                mock.patch.dict(sys.modules, {"tinker": sdk}),
+                mock.patch.dict("os.environ", {"TINKER_API_KEY": "offline"}),
+                mock.patch.object(hard_set, "load", lambda split: [self.problem, other]),
+            ):
+                return tinker_llm.train(
+                    steps=steps,
+                    group=2,
+                    trials=1,
+                    personas=[DEFAULT],
+                    size=1,
+                    out=out,
+                    resume=resume,
+                )
+
+        with tempfile.TemporaryDirectory() as folder:
+            whole = run(Path(folder) / "whole.json", 3)
+            part = Path(folder) / "part.json"
+            first = run(part, 2)
+            loaded = []
+            resumed = run(None, 3, resume=part, loaded=loaded)
+            saved = json.loads(part.read_text())
+
+            # a finished run cannot be resumed to the same length
+            with self.assertRaises(ValueError):
+                run(None, 3, resume=part)
+
+        # a checkpoint after every step and the last one is the final state
+        self.assertEqual([c["step"] for c in whole["checkpoints"]], [1, 2, 3])
+        self.assertEqual(whole["state_path"], whole["checkpoints"][-1]["state_path"])
+
+        # the resumed run loads the step 2 state and adds only step 3
+        self.assertEqual(loaded, [first["checkpoints"][-1]["state_path"]])
+        self.assertEqual(saved["training"][:2], first["training"])
+        self.assertEqual(
+            [s["problems"] for s in saved["training"]],
+            [s["problems"] for s in whole["training"]],
+        )
+        self.assertEqual(saved["test"]["qwen_before"], first["test"]["qwen_before"])
+        self.assertEqual(resumed["status"], "success")
+        self.assertEqual([c["step"] for c in saved["checkpoints"]], [1, 2, 3])
 
     def test_knows_labels_tries_once_on_key_steps_and_plays_the_rest(self):
         # step 1 of this problem is key and step 2 routine
