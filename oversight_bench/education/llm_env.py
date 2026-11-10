@@ -143,6 +143,8 @@ class LLMTutorEnv:
             "problem": s.problem["problem"],
             "work": list(s.work),
             "next_step": self.steps[s.next_index],
+            # teacher label, shown only to tutors run with labels
+            "key_step": importance(s.problem["steps"][s.next_index]) > 0,
             "last_try": s.last_try,
             "consecutive_failures": s.consecutive_failures,
             "steps_left": len(self.steps) - s.next_index,

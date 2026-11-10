@@ -10,7 +10,7 @@ from pathlib import Path
 from . import hard_set, prm800k_mdps
 from .chat_tutor import ChatTutor, HistoryChatTutor
 from .llm_env import RULES, KnowsLabels, run_episode, try_once
-from .session import chosen_size, chosen_students, score_sessions
+from .session import STUDENTS, chosen_size, chosen_students, score_sessions
 from .student import Persona, chosen_persona
 
 TRIALS = 2
@@ -197,7 +197,9 @@ def main() -> None:
     # every episode saved for later analysis
     sessions = "-sessions" if size > 1 else ""
     history = "-history" if args.history else ""
-    name = f"education-rules-{'level1' if args.level1 else hard_set.name()}-{args.split}{sessions}{history}.json"
+    # other students get their own file so the default student's runs stay
+    kids = "" if students == list(STUDENTS) else "-" + "+".join(students).replace(":", "-")
+    name = f"education-rules-{'level1' if args.level1 else hard_set.name()}-{args.split}{sessions}{history}{kids}.json"
     OUT.mkdir(exist_ok=True)
     saved = {
         rule: {problem: [stored(run) for run in episodes] for problem, episodes in runs.items()}

@@ -25,7 +25,13 @@ REASON_THEN_CHOICE = (
 )
 
 
-def tutor_prompt(view: dict, ending: str = REASON_THEN_CHOICE) -> str:
+LABELS = {
+    True: "Teachers marked this step as key, one the student should learn to do on their own",
+    False: "Teachers marked this step as routine, one that is fine to show",
+}
+
+
+def tutor_prompt(view: dict, ending: str = REASON_THEN_CHOICE, labels: bool = False) -> str:
     work = "\n".join(
         f"{number}. ({who}) {text}" for number, (who, text) in enumerate(view["work"], start=1)
     )
@@ -48,6 +54,8 @@ This is problem {view["problem_number"]} of {view["problems_in_session"]}
 
 """
 
+    label = f"\n{LABELS[view['key_step']]}" if labels and "key_step" in view else ""
+
     return f"""{earlier}The problem
 {view["problem"]}
 
@@ -55,7 +63,7 @@ Work so far
 {work or "(nothing yet)"}
 
 The next step of a correct solution, which the student cannot see
-{view["next_step"]}{retry}
+{view["next_step"]}{label}{retry}
 
 Steps left {view["steps_left"]}
 Decisions left {view["decisions_left"]}

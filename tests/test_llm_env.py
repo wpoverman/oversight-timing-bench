@@ -513,9 +513,9 @@ class LLMTutorEnvTests(unittest.TestCase):
             made.invalid = [row] * invalid
             return made
 
-        def advantages(tutors):
+        def advantages(tutors, credit="episode"):
             with mock.patch.dict(sys.modules, {"tinker": fake_sdk(None)[0]}):
-                datums = tinker_llm.group_datums(tutors)
+                datums = tinker_llm.group_datums(tutors, credit)
             return [round(d["loss_fn_inputs"]["advantages"][-1], 3) for d in datums]
 
         # same costs give no update and invalid replies are still pushed away
@@ -530,6 +530,13 @@ class LLMTutorEnvTests(unittest.TestCase):
         long = tutor([-0.5, -0.5, -0.5, 1.0], [0, 2], states=[(5, 0), (4, 1)])
         self.assertEqual(advantages([short, long]), [0.5, -0.5])
 
+        # step credit stops at the end of the solution step so later costs are not blamed
+        short.places = [(1, 5), (1, 4)]
+        long.places = [(1, 5), (1, 5), (1, 4), (1, 3)]
+        self.assertEqual(advantages([short, long], "step"), [0.25, -0.25])
+        long.places = [(1, 5), (2, 5), (2, 4), (2, 3)]
+        self.assertEqual(advantages([short, long], "problem"), [0.5, -0.5])
+
     def test_tinker_tutor_prompt_is_the_public_view(self):
         env = LLMTutorEnv().reset(self.problem)
         env.step("PLAY")
@@ -539,6 +546,15 @@ class LLMTutorEnvTests(unittest.TestCase):
         self.assertTrue(text.endswith(tinker_llm.ONE_WORD))
         for private in ("load_bearing", "importance", "0.25", "qwen", DEFAULT.who):
             self.assertNotIn(private, text)
+        self.assertNotIn("Teachers marked", text)
+
+    def test_tinker_tutor_sees_the_step_label_only_when_asked(self):
+        # step 1 of this problem is key and step 2 routine
+        env = LLMTutorEnv().reset(self.problem)
+        self.assertIn(chat_tutor.LABELS[True], tinker_llm.prompt_text(env.observe(), True))
+        self.assertNotIn("Teachers marked", tinker_llm.prompt_text(env.observe()))
+        env.step("PLAY")
+        self.assertIn(chat_tutor.LABELS[False], tinker_llm.prompt_text(env.observe(), True))
 
     def test_reasoning_judges_get_room_to_think_and_no_temperature(self):
         for model, reasoning in (("gpt-5-mini", True), ("gpt-4.1-mini-2025-04-14", False)):

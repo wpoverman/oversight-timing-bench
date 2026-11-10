@@ -20,7 +20,7 @@ from . import hard_set
 from .chat_tutor import SYSTEM, tutor_prompt
 from .llm_env import SCORINGS, KnowsLabels, chosen_reward, chosen_scoring, try_once
 from .rule_scores import report, score, stored
-from .session import SessionEnv, chosen_size, chosen_students, score_sessions
+from .session import STUDENTS, SessionEnv, chosen_size, chosen_students, score_sessions
 from .student import Persona, chosen_persona
 
 BASE_MODEL = "Qwen/Qwen3-8B"
@@ -44,6 +44,8 @@ RESUME_SETTINGS = (
     "learning_rate",
     "scoring",
     "reward",
+    "credit",
+    "labels",
     "seed",
 )
 
@@ -53,23 +55,44 @@ INVALID_ADVANTAGE = -1.0
 # near ties in a group give near zero updates
 SPREAD_FLOOR = 1.0
 
+# how far after a choice its rewards count, the rest of the episode, problem or solution step
+CREDITS = ("episode", "problem", "step")
+
+
+def chosen_labels() -> bool:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--labels", action="store_true", help="the tutor sees the step labels")
+    return parser.parse_known_args()[0].labels
+
+
+def chosen_credit() -> str:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--credit", choices=CREDITS, default="episode")
+    return parser.parse_known_args()[0].credit
+
+
 ONE_WORD = "Reply with exactly one word, ASK or PLAY."
 ARTIFACTS = Path("artifacts")
 
 
-def prompt_text(view: dict) -> str:
+def prompt_text(view: dict, labels: bool = False) -> str:
     # same public view and goals as the chat model tutor
-    return f"{SYSTEM}\n\n{tutor_prompt(view, ONE_WORD)}"
+    return f"{SYSTEM}\n\n{tutor_prompt(view, ONE_WORD, labels)}"
 
 
 class QwenTutor:
     # samples ASK or PLAY and keeps the tokens for the update
-    def __init__(self, sampling, tokenizer, seed: int = 0, temperature: float = 1.0):
+    def __init__(
+        self, sampling, tokenizer, seed: int = 0, temperature: float = 1.0, labels: bool = False
+    ):
         self.sampling = sampling
+        self.labels = labels
         self.tokenizer = tokenizer
         self.seed = seed
         self.temperature = temperature
         self.rewards: list[float] = []
+        # problem and solution step of every turn
+        self.places: list[tuple[int, int]] = []
         self.rows: list[dict] = []
         self.invalid: list[dict] = []
         self.fallbacks = 0
@@ -78,7 +101,7 @@ class QwenTutor:
         legal = list(view["legal_choices"])
         if legal == ["PLAY"]:
             return "PLAY"
-        prompt = render_nonthinking_prompt(self.tokenizer, prompt_text(view))
+        prompt = render_nonthinking_prompt(self.tokenizer, prompt_text(view, self.labels))
         for _ in range(MAX_TRIES):
             sample = self._sample(prompt)
             try:
@@ -131,17 +154,33 @@ def training_episode(problems: list[dict], tutor: QwenTutor, trial: int, persona
     env = SessionEnv().reset(problems, persona, trial)
     while not env.done:
         sampled = len(tutor.rows)
-        action = tutor(env.observe())
+        view = env.observe()
+        tutor.places.append((view.get("problem_number", 1), view["steps_left"]))
+        action = tutor(view)
         if len(tutor.rows) > sampled:
             tutor.rows[-1]["turn"] = len(tutor.rewards)
         tutor.rewards.append(env.step(action).reward)
     return {**env.metrics(), "trace": env.trace}
 
 
-def group_datums(tutors: list[QwenTutor]) -> list:
+def credit_end(tutor: QwenTutor, turn: int, credit: str) -> int:
+    # first turn past the problem or solution step of this turn
+    if credit == "episode" or not tutor.places:
+        return len(tutor.rewards)
+    width = 1 if credit == "problem" else 2
+    place = tutor.places[turn][:width]
+    for later in range(turn + 1, len(tutor.places)):
+        if tutor.places[later][:width] != place:
+            return later
+    return len(tutor.rewards)
+
+
+def group_datums(tutors: list[QwenTutor], credit: str = "episode") -> list:
     # each choice against the group's choices from the same step and wrong tries
     choices = [
-        (row, sum(tutor.rewards[row["turn"] :])) for tutor in tutors for row in tutor.rows
+        (row, sum(tutor.rewards[row["turn"] : credit_end(tutor, row["turn"], credit)]))
+        for tutor in tutors
+        for row in tutor.rows
     ]
     datums = []
     for row, after in choices:
@@ -178,9 +217,11 @@ def scored(problems, personas: list[Persona], trials: int, policies: dict, size:
     return score(problems, personas[0], trials, policies)
 
 
-def evaluate(sampling, tokenizer, problems, personas, trials: int, seed: int, size: int) -> dict:
+def evaluate(
+    sampling, tokenizer, problems, personas, trials: int, seed: int, size: int, labels: bool
+) -> dict:
     # greedy so the test rows show the policy and not sampling noise
-    tutor = QwenTutor(sampling, tokenizer, seed, temperature=0.0)
+    tutor = QwenTutor(sampling, tokenizer, seed, temperature=0.0, labels=labels)
     return scored(problems, personas, trials, {"qwen": tutor}, size)["qwen"]
 
 
@@ -206,7 +247,14 @@ def train(
     size = size or chosen_size()
     personas = personas or (chosen_students() if size > 1 else [chosen_persona()])
     sessions = "-sessions" if size > 1 else ""
-    out = out or resume or ARTIFACTS / f"education-tinker-{hard_set.name()}{sessions}.json"
+    # other students and rewards get their own file so earlier runs stay
+    names = [persona.name for persona in personas]
+    kids = "" if names == list(STUDENTS) else "-" + "+".join(names).replace(":", "-")
+    reward = "" if chosen_reward() == "utility" else f"-{chosen_reward()}"
+    credit = "" if chosen_credit() == "episode" else f"-{chosen_credit()}"
+    labels = "-labels" if chosen_labels() else ""
+    stem = f"education-tinker-{hard_set.name()}{sessions}{kids}{reward}{credit}{labels}"
+    out = out or resume or ARTIFACTS / f"{stem}.json"
     train_set, test_set = hard_set.load("train"), hard_set.load("test")
     picker = random.Random(seed)
     run: dict = {
@@ -219,6 +267,8 @@ def train(
         "learning_rate": learning_rate,
         "scoring": next(name for name, rule in SCORINGS.items() if rule == chosen_scoring()),
         "reward": chosen_reward(),
+        "credit": chosen_credit(),
+        "labels": chosen_labels(),
         "seed": seed,
         "save_every": save_every,
         "name": f"education-tutor-{uuid4().hex}",
@@ -284,7 +334,7 @@ def train(
             rules = {"try_once": try_once, "knows_labels": KnowsLabels()}
             results = scored(test_set, personas, trials, rules, size)
             results["qwen_before"] = evaluate(
-                sampling, tokenizer, test_set, personas, trials, seed, size
+                sampling, tokenizer, test_set, personas, trials, seed, size, run["labels"]
             )
             run["test"] = saved(results)
             save()
@@ -300,12 +350,17 @@ def train(
             sampling = training.save_weights_and_get_sampling_client()
             tutors, utilities, episodes = [], [], []
             for member in range(group):
-                tutor = QwenTutor(sampling, tokenizer, seed=(seed * 1_000 + step) * 1_000 + member)
+                tutor = QwenTutor(
+                    sampling,
+                    tokenizer,
+                    seed=(seed * 1_000 + step) * 1_000 + member,
+                    labels=run["labels"],
+                )
                 episode = training_episode(problems, tutor, trial, persona)
                 tutors.append(tutor)
                 utilities.append(episode["utility"])
                 episodes.append(_episode_row(tutor, episode))
-            datums = group_datums(tutors)
+            datums = group_datums(tutors, run["credit"])
             metrics = {}
             if datums:
                 forward = training.forward_backward(datums, "importance_sampling").result()
@@ -340,7 +395,7 @@ def train(
         print("test problems after training")
         sampling = training.save_weights_and_get_sampling_client()
         results["qwen_after"] = evaluate(
-            sampling, tokenizer, test_set, personas, trials, seed, size
+            sampling, tokenizer, test_set, personas, trials, seed, size, run["labels"]
         )
         run["test"] = saved(results)
         run["report"] = report(results, trials)

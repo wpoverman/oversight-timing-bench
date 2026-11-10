@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import urllib.request
 from functools import cache
@@ -75,13 +76,20 @@ def ask(
     key = cache_key(messages, model, temperature, trial, max_tokens, backend)
     path = CACHE / f"{key}.json"
     if path.exists():
-        return json.loads(path.read_text())["reply"]
+        try:
+            return json.loads(path.read_text())["reply"]
+        except (json.JSONDecodeError, KeyError):
+            # a broken entry is asked again and replaced
+            pass
 
     call = _ollama if backend == LOCAL else _openai
     reply = call(messages, model, temperature, trial, max_tokens).strip()
 
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
+    # written whole then renamed so runs in parallel never see half a file
+    temporary = path.with_suffix(f".{os.getpid()}.tmp")
+    temporary.write_text(
         json.dumps({"backend": backend, "model": model, "trial": trial, "reply": reply})
     )
+    os.replace(temporary, path)
     return reply
