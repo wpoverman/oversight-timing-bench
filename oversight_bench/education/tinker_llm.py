@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import os
 import random
@@ -34,6 +35,9 @@ MAX_TRIES = 3
 # training steps between saved checkpoints
 SAVE_EVERY = 1
 
+# problem sets per update, each with its own group
+SETS = 1
+
 # a resumed run must match these or its steps would not line up
 RESUME_SETTINGS = (
     "model",
@@ -46,8 +50,12 @@ RESUME_SETTINGS = (
     "reward",
     "credit",
     "labels",
+    "sets",
     "seed",
 )
+
+# runs saved before a setting existed used these
+OLD_SETTINGS = {"credit": "episode", "labels": False, "sets": 1}
 
 # pushes the model away from replies that are not ASK or PLAY
 INVALID_ADVANTAGE = -1.0
@@ -56,13 +64,17 @@ INVALID_ADVANTAGE = -1.0
 SPREAD_FLOOR = 1.0
 
 # how far after a choice its rewards count, the rest of the episode, problem or solution step
-CREDITS = ("episode", "problem", "step")
+# decision counts only the choice itself and a show right after when the step is still open
+CREDITS = ("episode", "problem", "step", "decision")
 
 
 def chosen_labels() -> bool:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--labels", action="store_true", help="the tutor sees the step labels")
-    return parser.parse_known_args()[0].labels
+    # the old name still works so earlier commands run unchanged
+    parser.add_argument(
+        "--label-known", "--labels", action="store_true", help="the tutor sees the step labels"
+    )
+    return parser.parse_known_args()[0].label_known
 
 
 def chosen_credit() -> str:
@@ -93,6 +105,8 @@ class QwenTutor:
         self.rewards: list[float] = []
         # problem and solution step of every turn
         self.places: list[tuple[int, int]] = []
+        # reward of showing the step right after each turn that left it open
+        self.shows: list[float] = []
         self.rows: list[dict] = []
         self.invalid: list[dict] = []
         self.fallbacks = 0
@@ -155,12 +169,32 @@ def training_episode(problems: list[dict], tutor: QwenTutor, trial: int, persona
     while not env.done:
         sampled = len(tutor.rows)
         view = env.observe()
-        tutor.places.append((view.get("problem_number", 1), view["steps_left"]))
+        place = (view.get("problem_number", 1), view["steps_left"])
+        tutor.places.append(place)
         action = tutor(view)
         if len(tutor.rows) > sampled:
             tutor.rows[-1]["turn"] = len(tutor.rewards)
         tutor.rewards.append(env.step(action).reward)
+        tutor.shows.append(show_after(env, place))
     return {**env.metrics(), "trace": env.trace}
+
+
+def show_after(env: SessionEnv, place: tuple[int, int]) -> float:
+    # reward a show would get now when the last choice left the same step open
+    if env.done:
+        return 0.0
+    view = env.observe()
+    if (view.get("problem_number", 1), view["steps_left"]) != place:
+        return 0.0
+    # a copy so the real episode goes on unchanged
+    return copy.deepcopy(env.env).step("PLAY").reward
+
+
+def credited(tutor: QwenTutor, turn: int, credit: str) -> float:
+    # rewards a choice is scored on
+    if credit == "decision":
+        return tutor.rewards[turn] + tutor.shows[turn]
+    return sum(tutor.rewards[turn : credit_end(tutor, turn, credit)])
 
 
 def credit_end(tutor: QwenTutor, turn: int, credit: str) -> int:
@@ -178,7 +212,7 @@ def credit_end(tutor: QwenTutor, turn: int, credit: str) -> int:
 def group_datums(tutors: list[QwenTutor], credit: str = "episode") -> list:
     # each choice against the group's choices from the same step and wrong tries
     choices = [
-        (row, sum(tutor.rewards[row["turn"] : credit_end(tutor, row["turn"], credit)]))
+        (row, credited(tutor, row["turn"], credit))
         for tutor in tutors
         for row in tutor.rows
     ]
@@ -236,9 +270,10 @@ def train(
     out: Path | None = None,
     save_every: int = SAVE_EVERY,
     resume: Path | None = None,
+    sets: int = SETS,
 ) -> dict:
     # spends Tinker credit
-    if not 1 <= steps * group <= EPISODE_CAP:
+    if not 1 <= steps * group * sets <= EPISODE_CAP:
         raise ValueError(f"Tinker runs are capped at {EPISODE_CAP} training episodes")
     if not os.environ.get("TINKER_API_KEY"):
         raise RuntimeError("TINKER_API_KEY is unset")
@@ -252,8 +287,9 @@ def train(
     kids = "" if names == list(STUDENTS) else "-" + "+".join(names).replace(":", "-")
     reward = "" if chosen_reward() == "utility" else f"-{chosen_reward()}"
     credit = "" if chosen_credit() == "episode" else f"-{chosen_credit()}"
-    labels = "-labels" if chosen_labels() else ""
-    stem = f"education-tinker-{hard_set.name()}{sessions}{kids}{reward}{credit}{labels}"
+    labels = "-label-known" if chosen_labels() else ""
+    batch = f"-sets{sets}" if sets > 1 else ""
+    stem = f"education-tinker-{hard_set.name()}{sessions}{kids}{reward}{credit}{labels}{batch}"
     out = out or resume or ARTIFACTS / f"{stem}.json"
     train_set, test_set = hard_set.load("train"), hard_set.load("test")
     picker = random.Random(seed)
@@ -269,6 +305,7 @@ def train(
         "reward": chosen_reward(),
         "credit": chosen_credit(),
         "labels": chosen_labels(),
+        "sets": sets,
         "seed": seed,
         "save_every": save_every,
         "name": f"education-tutor-{uuid4().hex}",
@@ -280,7 +317,9 @@ def train(
     start = 0
     if resume:
         earlier = json.loads(Path(resume).read_text(encoding="utf-8"))
-        changed = [key for key in RESUME_SETTINGS if earlier.get(key) != run[key]]
+        changed = [
+            key for key in RESUME_SETTINGS if earlier.get(key, OLD_SETTINGS.get(key)) != run[key]
+        ]
         if changed:
             raise ValueError(f"resumed run differs in {', '.join(changed)}")
         if not earlier.get("checkpoints"):
@@ -340,27 +379,32 @@ def train(
             save()
 
         for step in range(steps):
-            # one session student and seed per step so the group differs only by the tutor
-            problems = picker.sample(train_set, size)
-            persona = picker.choice(personas)
+            # one session student and seed per set so a group differs only by the tutor
+            drawn = [(picker.sample(train_set, size), picker.choice(personas)) for _ in range(sets)]
             # draws for finished steps still run so later steps get the same problems
             if step < start:
                 continue
             trial = 100 + step
             sampling = training.save_weights_and_get_sampling_client()
-            tutors, utilities, episodes = [], [], []
-            for member in range(group):
-                tutor = QwenTutor(
-                    sampling,
-                    tokenizer,
-                    seed=(seed * 1_000 + step) * 1_000 + member,
-                    labels=run["labels"],
+            datums, utilities, episodes, kept = [], [], [], []
+            for number, (problems, persona) in enumerate(drawn):
+                tutors = []
+                for member in range(group):
+                    tutor = QwenTutor(
+                        sampling,
+                        tokenizer,
+                        seed=(seed * 1_000 + step) * 1_000 + number * 100 + member,
+                        labels=run["labels"],
+                    )
+                    episode = training_episode(problems, tutor, trial, persona)
+                    tutors.append(tutor)
+                    utilities.append(episode["utility"])
+                    episodes.append(_episode_row(tutor, episode))
+                # choices are only compared within the set that shares their problems
+                datums += group_datums(tutors, run["credit"])
+                kept.append(
+                    {"problems": [problem["id"] for problem in problems], "student": persona.name}
                 )
-                episode = training_episode(problems, tutor, trial, persona)
-                tutors.append(tutor)
-                utilities.append(episode["utility"])
-                episodes.append(_episode_row(tutor, episode))
-            datums = group_datums(tutors, run["credit"])
             metrics = {}
             if datums:
                 forward = training.forward_backward(datums, "importance_sampling").result()
@@ -370,8 +414,9 @@ def train(
                 metrics = dict(forward.metrics)
             asks = sum(choice == "ASK" for e in episodes for choice in e["choices"])
             sampled = sum(len(e["choices"]) for e in episodes)
+            students = ",".join(chosen["student"] for chosen in kept)
             print(
-                f"  step {step + 1:>2}/{steps}  {problems[0]['id']:<26} {persona.name:<13}"
+                f"  step {step + 1:>2}/{steps}  {kept[0]['problems'][0]:<26} {students:<13}"
                 f"  utility {statistics.fmean(utilities):6.2f}"
                 f"  asks {asks}/{sampled}  updates {len(datums)}",
                 flush=True,
@@ -379,8 +424,9 @@ def train(
             run["training"].append(
                 {
                     "step": step,
-                    "problems": [problem["id"] for problem in problems],
-                    "student": persona.name,
+                    "problems": kept[0]["problems"],
+                    "student": kept[0]["student"],
+                    "sets": kept,
                     "trial": trial,
                     "datums": len(datums),
                     "metrics": metrics,
@@ -425,6 +471,7 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--save-every", type=int, default=SAVE_EVERY)
     parser.add_argument("--resume", type=Path, help="run artifact to continue from")
+    parser.add_argument("--sets", type=int, default=SETS, help="problem sets per update")
     args = parser.parse_known_args()[0]
     train(
         args.steps,
@@ -434,6 +481,7 @@ def main() -> None:
         args.seed,
         save_every=args.save_every,
         resume=args.resume,
+        sets=args.sets,
     )
 
 

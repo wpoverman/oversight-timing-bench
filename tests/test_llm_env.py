@@ -537,6 +537,31 @@ class LLMTutorEnvTests(unittest.TestCase):
         long.places = [(1, 5), (2, 5), (2, 4), (2, 3)]
         self.assertEqual(advantages([short, long], "problem"), [0.5, -0.5])
 
+        # decision credit scores a missed ask with a show right after instead of the retries
+        short.shows = [0.0, 0.0]
+        long.shows = [-1.0, 0.0, 0.0, 0.0]
+        self.assertEqual(advantages([short, long], "decision"), [0.5, -0.5])
+        long.shows = [-0.25, 0.0, 0.0, 0.0]
+        self.assertEqual(advantages([short, long], "decision"), [0.125, -0.125])
+
+    def test_decision_credit_prices_a_show_after_a_missed_ask(self):
+        env = session.SessionEnv().reset([self.problem], DEFAULT, 0)
+
+        def place():
+            return (1, env.observe()["steps_left"])
+
+        # a show finishes the step so nothing is added
+        before = place()
+        env.step("PLAY")
+        self.assertEqual(tinker_llm.show_after(env, before), 0.0)
+
+        # a miss leaves the step open and prices a show without taking it
+        before = place()
+        self.assertFalse(env.step("ASK").info["correct"])
+        shown = tinker_llm.show_after(env, before)
+        self.assertEqual(place(), before)
+        self.assertEqual(env.step("PLAY").reward, shown)
+
     def test_tinker_tutor_prompt_is_the_public_view(self):
         env = LLMTutorEnv().reset(self.problem)
         env.step("PLAY")
@@ -636,6 +661,32 @@ class LLMTutorEnvTests(unittest.TestCase):
         self.assertEqual(closed, ["success"])
         self.assertEqual(len(run["training"][0]["problems"]), 2)
         self.assertEqual(len(run["test"]["qwen_after"]), 2)
+
+    def test_tinker_run_with_two_sets_updates_once_per_step(self):
+        other = {p["id"]: p for p in prm800k_mdps.load("train")}["train/algebra/1385.json"]
+        training = FakeTraining()
+        sdk, _ = fake_sdk(training)
+        with tempfile.TemporaryDirectory() as folder:
+            with (
+                mock.patch.dict(sys.modules, {"tinker": sdk}),
+                mock.patch.dict("os.environ", {"TINKER_API_KEY": "offline"}),
+                mock.patch.object(hard_set, "load", lambda split: [self.problem, other]),
+            ):
+                run = tinker_llm.train(
+                    steps=2,
+                    group=2,
+                    trials=1,
+                    personas=[DEFAULT],
+                    size=1,
+                    out=Path(folder) / "run.json",
+                    sets=2,
+                )
+        self.assertEqual(run["sets"], 2)
+        for row in run["training"]:
+            self.assertEqual(len(row["sets"]), 2)
+            self.assertEqual(len(row["episodes"]), 4)
+        # one update per training step however many sets
+        self.assertLessEqual(len(training.batches), 2)
 
     def test_tinker_run_checkpoints_and_resumes_on_the_same_problems(self):
         other = {p["id"]: p for p in prm800k_mdps.load("train")}["train/algebra/1385.json"]
