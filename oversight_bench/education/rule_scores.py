@@ -9,12 +9,15 @@ from pathlib import Path
 
 from . import hard_set, prm800k_mdps
 from .chat_tutor import ChatTutor, HistoryChatTutor
-from .llm_env import RULES, KnowsLabels, run_episode, try_once
+from .llm_env import RULES, KnowsLabels, always_ask, importance, run_episode, try_once
 from .session import STUDENTS, chosen_size, chosen_students, score_sessions
 from .student import Persona, chosen_persona
 
 TRIALS = 2
 RESAMPLES = 2000
+
+# asking once beats showing right away above this first try success, from Will's check
+WINS_ABOVE = 0.2
 OUT = Path("artifacts")
 
 
@@ -95,6 +98,7 @@ def report(results: dict, trials: int) -> list[str]:
         )
 
     lines += paired(results, "utility")
+    lines += adaptation(results)
 
     # first choice on each step against the labels for runs that kept it
     scored = {
@@ -143,6 +147,59 @@ def report(results: dict, trials: int) -> list[str]:
     return lines
 
 
+def key_steps() -> dict[str, list[bool]]:
+    # which steps of every hard set problem teachers marked key
+    return {
+        problem["id"]: [importance(step) > 0 for step in problem["steps"]]
+        for split in ("train", "test")
+        for problem in hard_set.load(split)
+    }
+
+
+def first_choices(run: dict, keys: dict) -> dict:
+    # first choice and its verdict on each key step that got a choice
+    seen: dict = {}
+    for number, step, action, correct, _ in run["moves"]:
+        marks = keys.get(run["problems"][number], [])
+        if (number, step) not in seen and step < len(marks) and marks[step]:
+            seen[(number, step)] = (action, correct)
+    return seen
+
+
+def adaptation(results: dict, keys: dict | None = None) -> list[str]:
+    # how often each tutor asks first on key steps for each student
+    runs = [run for by_unit in results.values() for episodes in by_unit.values() for run in episodes]
+    if not runs or not all({"moves", "problems", "student"} <= set(run) for run in runs):
+        return []
+    keys = key_steps() if keys is None else keys
+    students = sorted({run["student"] for run in runs})
+
+    def row(name: str, flags: dict) -> str:
+        cells = [f"{_mean(flags[s]):14.0%}" if flags[s] else f"{'none':>14}" for s in students]
+        return f"{name:<20} " + "  ".join(cells)
+
+    header = "  ".join(f"{student:>14}" for student in students)
+    lines = ["", f"{'asks first on key':<20} {header}"]
+    # the share of key steps where asking once was worth it for that student
+    if "try_once" in results:
+        wins: dict = {student: [] for student in students}
+        for episodes in results["try_once"].values():
+            tries: dict = {}
+            for run in episodes:
+                for place, (_, correct) in first_choices(run, keys).items():
+                    tries.setdefault(place, []).append(bool(correct))
+            wins[episodes[0]["student"]] += [_mean(t) > WINS_ABOVE for t in tries.values()]
+        lines.append(row("asking wins", wins))
+    for name, by_unit in results.items():
+        asked: dict = {student: [] for student in students}
+        for episodes in by_unit.values():
+            for run in episodes:
+                firsts = first_choices(run, keys).values()
+                asked[run["student"]] += [action == "ASK" for action, _ in firsts]
+        lines.append(row(name, asked))
+    return lines
+
+
 def paired(results: dict, key: str) -> list[str]:
     # paired differences against the best tutor
     best = max(results, key=lambda name: _mean(per_problem(results[name], key)))
@@ -180,8 +237,8 @@ def main() -> None:
         f"{len(problems)} {args.split} problems  {args.trials} trials  "
         f"sessions of {size}  students {', '.join(students)}"
     )
-    # always_ask and never_ask are already beaten so only the best rule stays
-    policies = {"try_once": try_once, "knows_labels": KnowsLabels()}
+    # always_ask never shows by choice like a tutor that is banned from giving answers
+    policies = {"always_ask": always_ask, "try_once": try_once, "knows_labels": KnowsLabels()}
     if args.tutor:
         tutor = HistoryChatTutor(args.tutor) if args.history else ChatTutor(args.tutor)
         policies[args.tutor + ("+history" if args.history else "")] = tutor

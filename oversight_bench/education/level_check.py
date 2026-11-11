@@ -6,7 +6,6 @@ import argparse
 import json
 import random
 
-from . import hard_set
 from .judge import answer_correct, judge
 from .prm800k_chains import DATA
 from .student import TUTOR, chosen_persona, solve_alone, student_step
@@ -21,8 +20,10 @@ TRIALS = 2
 POSITIONS = (0, 1 / 3, 2 / 3)
 
 
-def candidates(level: int, graded: bool = True) -> list[dict]:
-    # graded mistakes like the level 1 set and no wrong steps cut out
+def candidates(
+    level: int, graded: bool = True, subjects: tuple[str, ...] | None = SUBJECTS
+) -> list[dict]:
+    # graded mistakes like the level 1 set and no wrong steps cut out, every subject when none given
     pool = []
     for split in ("train", "test"):
         data = json.loads((DATA / f"prm800k_chains_{split}.json").read_text(encoding="utf-8"))
@@ -30,7 +31,7 @@ def candidates(level: int, graded: bool = True) -> list[dict]:
             problem
             for problem in data["problems"]
             if problem["level"] == level
-            and problem["subject"] in SUBJECTS
+            and (subjects is None or problem["subject"] in subjects)
             and len(problem["steps"]) <= MAX_STEPS
             and (not graded or any(step["wrong"] for step in problem["steps"]))
             and not problem["dropped_steps"]
@@ -80,6 +81,9 @@ def key_check(persona, problems: list[dict], trials: int) -> dict[str, list[bool
 
 
 def hard_main(persona, limit: int | None, trials: int) -> None:
+    # imported here since the hard set imports this module
+    from . import hard_set
+
     problems = hard_set.load("train")[:limit]
     print(
         f"student {persona.name}  {len(problems)} {hard_set.name()} train problems  {trials} trials"

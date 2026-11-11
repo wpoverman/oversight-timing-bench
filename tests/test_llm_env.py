@@ -384,6 +384,45 @@ class LLMTutorEnvTests(unittest.TestCase):
             first = hard_set.load("train")[0]["steps"]
         self.assertEqual([step["load_bearing"] for step in first[:3]], [True, False, None])
 
+    @unittest.skipUnless((DATA / "prm800k_chains_train.json").exists(), "needs the chain data")
+    def test_mixed_set_draws_the_same_problems_from_levels_3_to_5(self):
+        with mock.patch.object(hard_set, "chosen_mixed", lambda: True):
+            problems = hard_set.select()
+            again = hard_set.select()
+            self.assertEqual(hard_set.name(), "mixed")
+        self.assertEqual((len(problems["train"]), len(problems["test"])), (160, 40))
+        entries = [entry for split in problems.values() for entry in split]
+        self.assertEqual(len({entry["id"] for entry in entries}), 200)
+        self.assertEqual({entry["level"] for entry in entries}, {3, 4, 5})
+        self.assertGreater(len({entry["subject"] for entry in entries}), 2)
+        self.assertEqual(
+            [e["id"] for e in problems["test"]], [e["id"] for e in again["test"]]
+        )
+
+    def test_second_labeler_agreement_and_disagreement_sheet(self):
+        self.assertEqual(hard_set.kappa([(True, True), (False, False)]), 1.0)
+        self.assertEqual(hard_set.kappa([(True, False), (False, True)]), -1.0)
+        problem = {
+            "id": "p",
+            "problem": "x",
+            "level": 3,
+            "steps": [
+                {"text": "a", "load_bearing": True},
+                {"text": "b", "load_bearing": False},
+                {"text": "c", "load_bearing": None},
+            ],
+        }
+        folder = Path(tempfile.mkdtemp())
+        with (
+            mock.patch.object(hard_set, "load", lambda split: [problem] if split == "test" else []),
+            mock.patch.object(hard_set, "ask", lambda *args: "1 key\n2 key\n3 key"),
+        ):
+            found = hard_set.compare("other", folder / "out.csv")
+        self.assertEqual((found["steps"], found["agree"]), (2, 0.5))
+        rows = (folder / "out.csv").read_text().splitlines()
+        self.assertEqual(len(rows), 2)
+        self.assertTrue(rows[1].startswith("test,p,2,n,y,,b"))
+
     def test_rule_scores_pair_rules_on_the_same_trials(self):
         results = rule_scores.score([self.problem], DEFAULT, trials=2)
         self.assertEqual(set(results), set(llm_env.RULES))
@@ -589,6 +628,27 @@ class LLMTutorEnvTests(unittest.TestCase):
             self.assertEqual("temperature" in request, not reasoning, model)
             self.assertEqual("max_completion_tokens" in request, reasoning, model)
         self.assertEqual(judge.chosen_model(), judge.MODEL)
+
+    def test_adaptation_compares_key_step_asks_by_student(self):
+        keys = {"p": [True, False, True]}
+
+        def run(student, moves):
+            return {"student": student, "problems": ["p"], "moves": moves}
+
+        # the strong student gets both key steps on one of two tries and the weak one never
+        strong = [[0, 0, "ASK", True, 1], [0, 1, "PLAY", None, None], [0, 2, "ASK", False, 0]]
+        weak = [[0, 0, "ASK", False, 0], [0, 0, "PLAY", None, None], [0, 2, "ASK", False, 0]]
+        results = {
+            "try_once": {"s strong": [run("strong", strong)] * 2, "s weak": [run("weak", weak)] * 2},
+            "tutor": {
+                "s strong": [run("strong", strong)],
+                "s weak": [run("weak", [[0, 0, "PLAY", None, None], [0, 2, "ASK", False, 0]])],
+            },
+        }
+        lines = rule_scores.adaptation(results, keys)
+        self.assertEqual(lines[2].split(), ["asking", "wins", "50%", "0%"])
+        self.assertEqual(lines[4].split(), ["tutor", "100%", "50%"])
+        self.assertEqual(rule_scores.adaptation({"rule": {"s": [{"utility": 1.0}]}}), [])
 
     def test_comparison_keeps_the_trials_every_tutor_shares(self):
         run = {"utility": 1.0, "misses": 0, "asks": 1, "plays": 1}

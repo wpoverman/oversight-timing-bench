@@ -1,4 +1,4 @@
-"""Harder tutoring problems from MATH level 5 or 4 with drafted key and routine labels"""
+"""Tutoring problems from MATH level 5 or 4, or levels 3 to 5 of every subject, with drafted labels"""
 
 from __future__ import annotations
 
@@ -20,6 +20,14 @@ PER_LEVEL = 40
 TEST_PER_LEVEL = 10
 SEED = 0
 FIELDS = ("split", "id", "step", "load_bearing", "labeled_by", "step_text", "a_wrong_answer")
+
+# the wider set drawn at random from levels 3 to 5 of every subject
+MIXED_LEVELS = (3, 4, 5)
+MIXED_SIZE = 200
+MIXED_TEST = 40
+
+# a second labeler whose disagreements with the draft get checked by hand
+SECOND_MODEL = "gpt-6-luna"
 DRAFTED_BY = "draft"
 
 # reference solutions with a wrong, misleading or abandoned step at level 5 or 4
@@ -71,8 +79,16 @@ def chosen_level() -> int:
     return parser.parse_known_args()[0].level
 
 
+def chosen_mixed() -> bool:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--mixed", action="store_true", help="levels 3 to 5 from every subject")
+    return parser.parse_known_args()[0].mixed
+
+
 def name() -> str:
     # level 5 keeps its original file names
+    if chosen_mixed():
+        return "mixed"
     level = chosen_level()
     return "hard" if level == 5 else f"level{level}"
 
@@ -92,8 +108,12 @@ def load(split: str) -> list[dict]:
 def save(problems: dict[str, list[dict]]) -> None:
     for split, entries in problems.items():
         payload = {
-            "source": f"PRM800K phase 1 MATH level {chosen_level()}, problems with graded mistakes "
-            "(MIT license)",
+            "source": (
+                "PRM800K phase 1 MATH levels 3 to 5, every subject (MIT license)"
+                if chosen_mixed()
+                else f"PRM800K phase 1 MATH level {chosen_level()}, problems with graded mistakes "
+                "(MIT license)"
+            ),
             "split": split,
             "seed": SEED,
             "problems": entries,
@@ -105,11 +125,16 @@ def save(problems: dict[str, list[dict]]) -> None:
 def select(seed: int = SEED) -> dict[str, list[dict]]:
     # shuffled order skipping flawed problems so a swap leaves the others in place
     # level 4 also takes problems without a graded mistake since it has few, level 5 is unchanged
-    level = chosen_level()
-    pool = candidates(level, graded=level == 5)
+    if chosen_mixed():
+        pool = [p for level in MIXED_LEVELS for p in candidates(level, False, None)]
+        size, test = MIXED_SIZE, MIXED_TEST
+    else:
+        level = chosen_level()
+        pool = candidates(level, graded=level == 5)
+        size, test = PER_LEVEL, TEST_PER_LEVEL
     order = random.Random(seed).sample(pool, len(pool))
-    chosen = [entry for entry in order if entry["id"] not in FLAWED][:PER_LEVEL]
-    problems = {"train": chosen[TEST_PER_LEVEL:], "test": chosen[:TEST_PER_LEVEL]}
+    chosen = [entry for entry in order if entry["id"] not in FLAWED][:size]
+    problems = {"train": chosen[test:], "test": chosen[:test]}
     for split, entries in problems.items():
         entries.sort(key=lambda entry: entry["id"])
         for entry in entries:
@@ -143,9 +168,9 @@ def label_messages(problem: dict) -> list[dict]:
     return messages
 
 
-def draft(problem: dict) -> dict[int, bool]:
+def draft(problem: dict, model: str = MODEL) -> dict[int, bool]:
     # step number to key, steps the model skipped stay blank
-    reply = ask(label_messages(problem), MODEL, 0, 0, 20 * len(problem["steps"]) + 50)
+    reply = ask(label_messages(problem), model, 0, 0, 20 * len(problem["steps"]) + 50)
     found = re.findall(r"^\W*(\d+)\W+(key|routine)\b", reply, re.MULTILINE | re.IGNORECASE)
     return {int(number): label.lower() == "key" for number, label in found}
 
@@ -201,11 +226,57 @@ def apply_labels(sheet: Path | None = None) -> int:
     return blank
 
 
+def kappa(pairs: list[tuple[bool, bool]]) -> float:
+    # agreement beyond what two labelers with these key rates reach by chance
+    count = len(pairs)
+    seen = sum(a == b for a, b in pairs) / count
+    first = sum(a for a, _ in pairs) / count
+    second = sum(b for _, b in pairs) / count
+    chance = first * second + (1 - first) * (1 - second)
+    return 1.0 if chance == 1 else (seen - chance) / (1 - chance)
+
+
+def compare(model: str = SECOND_MODEL, out: Path | None = None) -> dict:
+    # a second model labels the same steps and every disagreement goes to a sheet
+    out = out or DATA / f"prm800k_{name()}_disagreements.csv"
+    pairs, by_level, rows = [], {}, []
+    for split in ("train", "test"):
+        for entry in load(split):
+            second = draft(entry, model)
+            for number, step in enumerate(entry["steps"], start=1):
+                pair = (step["load_bearing"], second.get(number))
+                if None in pair:
+                    continue
+                pairs.append(pair)
+                by_level.setdefault(entry["level"], []).append(pair)
+                if pair[0] != pair[1]:
+                    rows.append(
+                        {
+                            "split": split,
+                            "id": entry["id"],
+                            "step": number,
+                            "drafted": "yn"[not pair[0]],
+                            "second": "yn"[not pair[1]],
+                            "decided": "",
+                            "step_text": step["text"],
+                        }
+                    )
+    with out.open("w", newline="", encoding="utf-8") as handle:
+        fields = ("split", "id", "step", "drafted", "second", "decided", "step_text")
+        writer = csv.DictWriter(handle, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+    agree = sum(a == b for a, b in pairs) / len(pairs)
+    levels = {level: round(kappa(found), 2) for level, found in sorted(by_level.items())}
+    return {"steps": len(pairs), "agree": agree, "kappa": kappa(pairs), "by_level": levels}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("select")
     commands.add_parser("apply")
+    commands.add_parser("compare").add_argument("--model", default=SECOND_MODEL)
     if parser.parse_known_args()[0].command == "select":
         problems = select()
         save(problems)
@@ -217,6 +288,14 @@ def main() -> None:
             steps = sum(len(entry["steps"]) for entry in entries)
             print(f"{path(split).name}  {len(entries)} problems  {steps} steps")
         print(f"{sheet_path().name}  drafted and applied  {blank} steps left blank")
+    elif parser.parse_known_args()[0].command == "compare":
+        model = parser.parse_known_args()[0].model
+        found = compare(model)
+        print(
+            f"{model} against the draft  {found['steps']} steps  agree {found['agree']:.0%}  "
+            f"kappa {found['kappa']:.2f}  by level {found['by_level']}"
+        )
+        print(f"disagreements in {DATA / f'prm800k_{name()}_disagreements.csv'}")
     else:
         print(f"applied labels  {apply_labels()} steps still blank")
 
