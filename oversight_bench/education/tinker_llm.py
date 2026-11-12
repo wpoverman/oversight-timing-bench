@@ -25,7 +25,7 @@ from .session import STUDENTS, SessionEnv, chosen_size, chosen_students, score_s
 from .student import Persona, chosen_persona
 
 BASE_MODEL = "Qwen/Qwen3-8B"
-EPISODE_CAP = 100
+EPISODE_CAP = 160
 STEPS = 12
 GROUP = 4
 EVAL_TRIALS = 2

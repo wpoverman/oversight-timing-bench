@@ -21,9 +21,8 @@ TEST_PER_LEVEL = 10
 SEED = 0
 FIELDS = ("split", "id", "step", "load_bearing", "labeled_by", "step_text", "a_wrong_answer")
 
-# the wider set drawn at random from levels 3 to 5 of every subject
+# every usable problem from levels 3 to 5 of every subject in a seeded order
 MIXED_LEVELS = (3, 4, 5)
-MIXED_SIZE = 200
 MIXED_TEST = 40
 
 # a second labeler whose disagreements with the draft get checked by hand
@@ -127,7 +126,7 @@ def select(seed: int = SEED) -> dict[str, list[dict]]:
     # level 4 also takes problems without a graded mistake since it has few, level 5 is unchanged
     if chosen_mixed():
         pool = [p for level in MIXED_LEVELS for p in candidates(level, False, None)]
-        size, test = MIXED_SIZE, MIXED_TEST
+        size, test = len(pool), MIXED_TEST
     else:
         level = chosen_level()
         pool = candidates(level, graded=level == 5)

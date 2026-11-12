@@ -1,12 +1,26 @@
 split,id,step,drafted,second,decided,step_text
 train,test/algebra/1457.json,9,y,n,,"And since we know $a=3$ and $c=-8$, we can find $b$ by substituting into the equation $a+b=8$."
+train,test/algebra/1553.json,2,y,n,,"Now we can write these equations as x + y = w, x + x = z + z + z + z + z, and x + x = w + z."
+train,test/algebra/1553.json,8,y,n,,We can divide both sides of 2x = 5z by 2 to get x = 5z/2.
 train,test/algebra/1934.json,5,y,n,,Now we can solve for the slope.
 train,test/algebra/1934.json,8,n,y,,"Right. So we need to isolate the $y$ term. So we can multiply both sides by $12$ to get rid of the fraction.
 $$12\left(\frac{x}{4} + \frac{y}{12}\right) = 12(1)$$
 $$3x+y = 12$$
 Now we can subtract $3x$ from both sides to get the equation in slope-intercept form.
 $$y=-3x+12$$"
+train,test/algebra/2570.json,4,y,n,,"Ok. First we need to find $n$, the number of terms."
+train,test/algebra/2570.json,5,n,y,,That's right. So let's start by listing all of the multiples of 7 between 100 and 200.
+train,test/algebra/2570.json,6,n,y,,"They are 105, 112, 119, 126, 133, 140, 147, 154, 161, 168, 175, 182, 189, 196."
+train,test/algebra/2570.json,9,n,y,,So $n = 14$. We also need to find the first term. That would be 105.
+train,test/algebra/305.json,1,y,n,,"First, let's find $c$ the horizontal asymptote."
+train,test/algebra/305.json,2,n,y,,"To do that we look at the leading terms of the numerator and denominator, which are $2x$ and $x^2$ respectively."
+train,test/algebra/305.json,6,n,y,,"Factoring the left side, we get $(x-7)(x+2)=0$."
+train,test/algebra/791.json,3,n,y,,"Right. So, in a geometric sequence of numbers, the first term is $a$, the second term is $ar$, the third term is $ar^2$, and so on."
+train,test/algebra/791.json,11,n,y,,The prime factorization of 2009 is $7^2 * 41$.
+train,test/algebra/791.json,15,n,y,,$r^2 = \frac{2009}{41} = 49$. So $r = \pm 7$.
 train,test/counting_and_probability/377.json,11,y,n,,We can reduce numerator and denominator by a factor of $5$.
+train,test/counting_and_probability/508.json,1,n,y,,Let's seat the boys first.
+train,test/counting_and_probability/508.json,5,y,n,,We have 6 seats and 6! ways to seating the girls.
 train,test/counting_and_probability/525.json,3,n,y,,"That means that between any two of them, there must be at least one seat."
 train,test/counting_and_probability/525.json,13,n,y,,"Wait, we're not done yet. We need to add the two cases together."
 train,test/counting_and_probability/870.json,1,y,n,,Let's think about what it means for the segments to intersect.
@@ -14,6 +28,20 @@ train,test/counting_and_probability/870.json,5,y,n,,"Yes, that's right. Now, we 
 train,test/geometry/353.json,11,n,y,,So $\frac{dR^2}{dt}=0$ and we have $20=4r^2$.
 train,test/geometry/627.json,2,n,y,,So which of the points are diagonally opposed?
 train,test/geometry/627.json,10,n,y,,"Right. So, we have to pick a different pair of points."
+train,test/intermediate_algebra/1300.json,5,y,n,,"Exactly, and if we multiply both sides by the positive number $(\frac{1}{a} + \frac{1}{b} + \frac{1}{c} + \frac{1}{d})$ then we get:
+$\frac{a+b+c+d}{4} * (\frac{1}{a} + \frac{1}{b} + \frac{1}{c} + \frac{1}{d}) \ge 4.$"
+train,test/intermediate_algebra/1354.json,11,n,y,,But we can't have an odd number of terms because then there would be a term left over
+train,test/intermediate_algebra/1354.json,13,n,y,,But then we would have to subtract $\frac{1}{1+\omega^0}$ from the end of the sum so that we still have 1997 terms in the sum
+train,test/intermediate_algebra/1354.json,16,n,y,,"There are $\frac{1997}{2} = 998.5$ pairs, which means that the sum is equal to $998.5$
+
+# Answer
+
+998.5"
+train,test/intermediate_algebra/1405.json,5,n,y,,"The edges of the triangle must be of the form $y=mx$, where $m$ is the slope of the edge."
+train,test/intermediate_algebra/1405.json,12,n,y,,But we need to find the value of $x$ at which the intersection occurs.
+train,test/intermediate_algebra/1405.json,13,y,n,,That's true. So we plug in the equation for $y$ into the equation for the parabola.
+train,test/intermediate_algebra/1405.json,16,n,y,,The important solution is $x=8\sqrt{3}$.
+train,test/intermediate_algebra/1555.json,2,n,y,,Let's substitute $z:=x+2$ first.
 train,test/intermediate_algebra/1837.json,1,y,n,,First let's find the polynomial for $g(x)$.
 train,test/intermediate_algebra/1837.json,2,n,y,,"Ok, we just need to substitute $x+5$ for $x$ in the expression for $f(x)$."
 train,test/intermediate_algebra/1898.json,9,y,n,,So we have the equation $(C+D)x + (8C-3D) = \frac{4x-23}{x^2 + 5x - 24} \cdot (x^2 + 5x - 24)$.
@@ -22,10 +50,23 @@ train,test/intermediate_algebra/1898.json,14,n,y,,Multiplying the first equation
 train,test/intermediate_algebra/1898.json,15,y,n,,Subtracting the second equation from that gives $11D=55$. So $D=5$.
 train,test/intermediate_algebra/2152.json,4,y,n,,"So, let's try to simplify $\frac{1}{(a-b)(a-c)}+\frac{1}{(b-a)(b-c)}+\frac{1}{(c-a)(c-b)}$."
 train,test/intermediate_algebra/2152.json,12,y,n,,We have $\frac{-c-b}{(a-b)(a-c)}+\frac{-c-a}{(b-a)(b-c)}+\frac{-b-a}{(c-a)(c-b)}$.
+train,test/number_theory/1000.json,2,y,n,,The multiplicative inverse of 17 mod 83 is the number x such that $17x\equiv 1\pmod{83}$.
+train,test/number_theory/1000.json,6,y,n,,"But since we're looking for a number from 0 to 82, we need to find the remainder when 210 is divided by 83."
+train,test/number_theory/1055.json,16,y,n,,"So, the smallest number of coins before finding the bag of $53$ coins is $7*29=203$."
+train,test/number_theory/459.json,1,y,n,,Let's call the distance between the buildings on the map x.
+train,test/prealgebra/153.json,1,y,n,,"Ok, so let's begin by computing $0.\overline{7}-0.\overline{4}$."
+train,test/prealgebra/153.json,6,y,n,,"So, now we just need to compute $0.\overline{3} + 0.\overline{2}$."
+train,test/prealgebra/153.json,12,n,y,,"So, $10x - x = 5.555555... - 0.555555...$."
+train,test/prealgebra/153.json,13,y,n,,That gives us $9x = 5$. So $x = \dfrac{5}{9}$.
 train,test/prealgebra/1742.json,3,y,n,,Now we need to determine the number of favorable outcomes.
 train,test/prealgebra/1742.json,6,n,y,,"The multiples of 3 from 1 to 100 are 3, 6, 9, ..., 99."
 train,test/prealgebra/1742.json,8,y,n,,We could count them but there's a better way.
 train,test/prealgebra/1742.json,11,y,n,,"Now that we have the total number of possible outcomes and the number of favorable outcomes, we can compute the probability."
+train,test/prealgebra/1834.json,2,n,y,,"Ok. $53 = 53 * 1$, so the prime factorization is just $53$."
+train,test/prealgebra/1995.json,3,y,n,,"When multiplying fractions, we multiply the numerators and the denominators."
+train,test/prealgebra/993.json,2,y,n,,There are two ways to solve this equation. We could either divide 1000000 by 1200 and then multiply the result by 1.50 or we could divide 1.50 by 1200 and then multiply the result by 1000000.
+train,test/prealgebra/993.json,3,n,y,,I think the second way will be easier. $\frac{1.50}{1200}=0.00125$.
+train,test/prealgebra/993.json,5,n,y,,So x=$1250$.
 train,test/precalculus/356.json,3,n,y,,"The equation is: $\text{proj}_{\begin{pmatrix} 2 \\ 1 \end{pmatrix}} \bold{v} = \frac{\bold{v} \cdot \begin{pmatrix} 2 \\ 1 \end{pmatrix}}{\|\begin{pmatrix} 2 \\ 1 \end{pmatrix}\|^2} \begin{pmatrix} 2 \\ 1 \end{pmatrix}$. Since $\|\begin{pmatrix} 2 \\ 1 \end{pmatrix}\| = \sqrt{5}$, the equation becomes $\text{proj}_{\begin{pmatrix} 2 \\ 1 \end{pmatrix}} \bold{v} = \frac{2v_1 + v_2}{5} \begin{pmatrix} 2 \\ 1 \end{pmatrix}$."
 train,test/precalculus/356.json,10,n,y,,"First, let's solve for $v_2$. We get $v_2 = -2v_1$."
 train,test/precalculus/625.json,3,n,y,,"Ok. $\mathbf{b} \cdot \mathbf{b} = (2,6,3) \cdot (2,6,3) = 4 + 36 + 9 = 49$."
@@ -33,22 +74,69 @@ train,test/precalculus/927.json,2,n,y,,Let's set $x=1$ to find the direction vec
 train,test/precalculus/927.json,4,n,y,,"So the direction vector is $(1,\frac{2}{3},-2)$."
 train,test/precalculus/927.json,5,n,y,,Now let's find the direction vector for the second line. Setting $x=1$ gives $6= -y = -4z$.
 train,test/precalculus/927.json,6,n,y,,"So the direction vector is $(1, -6, -\frac{3}{2})$."
+train,train/algebra/1029.json,3,y,n,,Now we need to find the equation of the line.
+train,train/algebra/1029.json,4,n,y,,We can use point-slope form for that. The equation of the line is $y-7=2(x-1)$.
+train,train/algebra/1029.json,5,y,n,,"Now let's put it in slope-intercept form, so we can easily find the $x$-intercept."
 train,train/algebra/1045.json,1,y,n,,So we need to rationalize the denominator of this fraction.
 train,train/algebra/1045.json,4,n,y,,When we multiply out the denominator we get $2 - 1$.
 train,train/algebra/1087.json,1,y,n,,So we want to find $g(x)=f(f(f(f(x))))$.
+train,train/algebra/1162.json,4,y,n,,"Now we can use either of the points to find $b$. Let's use $(4,5)$."
+train,train/algebra/1162.json,5,n,y,,So we have $5=3(4)+b$.
 train,train/algebra/1192.json,2,n,y,,So we can see that $2mx=bx$.
 train,train/algebra/1192.json,5,n,y,,"That means that $m^2=\frac{1}{4}$, which implies that $m=\pm \frac{1}{2}$."
 train,train/algebra/1194.json,1,n,y,,"Let's look at this problem backwards. After five trips to the refrigerator, you ate half of the pizza on your last trip."
 train,train/algebra/1194.json,5,n,y,,"Ok. After the nth trip, you ate $\frac{1}{2^n}$ of the pizza."
+train,train/algebra/1216.json,5,y,n,,Now let's see what happens as $x$ gets larger and larger.
+train,train/algebra/1216.json,6,n,y,,The value of $f(x)$ would get larger and larger.
+train,train/algebra/1216.json,7,y,n,,"Exactly, so there is no upper bound on the possible values of $f(x)$."
+train,train/algebra/1216.json,8,n,y,,"So the range of $f(x)$ is $(1, \infty)$.
+
+# Answer
+
+(1, \infty)"
 train,train/algebra/1218.json,2,n,y,,So we get $9x^3-3x+1-3x^2+5x-3+h(x)=0$.
 train,train/algebra/1218.json,4,y,n,,So we can rewrite that as $9x^3-3x^2+2x+h(x)=2$.
+train,train/algebra/1308.json,6,y,n,,Now let's expand $(x^2-4)(x^2+4)$.
 train,train/algebra/1321.json,7,y,n,,Now we just solve for $x$.
 train,train/algebra/1321.json,8,n,y,,"If we distribute the $3$ on the right side, we get $4\cdot 2x = 9x - 12$."
 train,train/algebra/1321.json,10,n,y,,So $12 = 9x - 8x$.
+train,train/algebra/1325.json,6,n,y,,"So if $n$ is an integer that is less than 2 and greater than -4, then $(n-2)(n+4)<0$."
+train,train/algebra/1325.json,7,n,y,,"That means $-4<n<2$. So $n$ could be -3, -2, -1, 0, or 1."
+train,train/algebra/1325.json,9,y,n,,Let's now consider the case where $n-2>0$ and $n+4<0$.
+train,train/algebra/1344.json,1,y,n,,"We can find the a, b, and c values by using the given information."
+train,train/algebra/1344.json,2,n,y,,"Right. We know that the maximum occurs at x=3, so the vertex must be at $(3,5)$."
 train,train/algebra/1421.json,1,y,n,,So first we have to look at the equation $x^2 < 7x$ and determine when it is true.
 train,train/algebra/1421.json,3,n,y,,That factors as $x(x-7)<0$.
 train,train/algebra/1421.json,4,y,n,,Now we just need to find when that inequality is true.
+train,train/algebra/1499.json,4,y,n,,Let's look at the case when $(n-3)<0$ and $(n-6)>0$.
+train,train/algebra/1499.json,8,y,n,,"In the other case, $(n-3)>0$ and $(n-6)<0$."
+train,train/algebra/1499.json,11,n,y,,"As long as $n$ is both greater than 3 and less than 6, the inequality $(n-3)(n-6)<0$ will be true."
+train,train/algebra/1555.json,4,y,n,,But we want to find points on the graph of $y=f(f(x))$.
+train,train/algebra/1555.json,15,y,n,,"So $ab+cd=2\cdot1+3\cdot5=2+15=\boxed{17}$.
+
+# Answer
+
+17"
+train,train/algebra/1612.json,2,y,n,,Let's call the number of hours you have to work each week $h$.
+train,train/algebra/1612.json,6,n,y,,"If $h$ is the number of hours you have to work each week, then $h=300$ is more than ten times the original 20 hours a week."
+train,train/algebra/1612.json,7,n,y,,You lost two out of twelve weeks but have to compensate by working 15 times the original hours per week. It seems wrong
+train,train/algebra/1612.json,8,y,n,,"Right, let's try another way of solving the problem."
+train,train/algebra/1612.json,9,n,y,,You originally had to work $20*12=240$ hours.
+train,train/algebra/1612.json,11,y,n,,That's right. So you have $240-200=40$ hours left to work.
+train,train/algebra/1625.json,4,y,n,,So we want to find $r^2+s^2$.
+train,train/algebra/1641.json,8,n,y,,"So we have $a = 2$, $h = -\dfrac{3}{2}$, and $k = \dfrac{13}{2}$."
+train,train/algebra/1649.json,4,n,y,,Now we can subtract $4.56b$ from both sides and get $8.36 = 0.44b + 19$.
+train,train/algebra/1679.json,1,y,n,,"So we need to find the midpoint of the line segment between $(2,3)$ and $(-6,5)$."
 train,train/algebra/1681.json,4,y,n,,"Yeah, let's rewrite $x^2+2y^2+6x-4y+22$ as $(x^2+6x)+(2y^2-4y)+22$."
+train,train/algebra/1723.json,2,n,y,,But first let's simplify the left side of the equation by multiplying $(x+2)(x-3)$.
+train,train/algebra/1723.json,5,n,y,,We could also rewrite the equation as $x^2-x-20=0$.
+train,train/algebra/1723.json,10,y,n,,The product of the two possible solutions is $(5)(-4)=-20$.
+train,train/algebra/1823.json,9,n,y,,"So for the $x$ terms, we want to add $\left(\dfrac{14}{2}\right)^2=49$ to both sides."
+train,train/algebra/1823.json,10,n,y,,"And for the $y$ terms, we want to add $\left(\dfrac{-4}{2}\right)^2=4$ to both sides."
+train,train/algebra/1823.json,15,n,y,,$(x+7)^2 + (y-2)^2 = 63$.
+train,train/algebra/1823.json,17,y,n,,That's right. Now we just need to find the area of the circle.
+train,train/algebra/1823.json,18,n,y,,Which is just $\pi r^2$.
+train,train/algebra/1832.json,4,n,y,,"The first equation simplifies to $x+3=4$, or $x=1$. The second equation simplifies to $y+1=10$, or $y=9$."
 train,train/algebra/1835.json,3,n,y,,That's correct and we can use this second equation to solve for one of the roots in terms of the other. Let's solve for $x_2$.
 train,train/algebra/1835.json,6,n,y,,"Note that if $x_1$ is odd, $x_2$ will be even."
 train,train/algebra/1835.json,8,n,y,,So $x_1$ cannot be odd.
@@ -57,14 +145,49 @@ train,train/algebra/1879.json,8,n,y,,Which is $2^{10} - 2^{9} + 2$.
 train,train/algebra/2029.json,3,n,y,,So then we have $x-5 = \pm3$.
 train,train/algebra/2037.json,2,n,y,,Right. We could write $16$ as $4^2$.
 train,train/algebra/2037.json,6,n,y,,So $x=7^2=49$.
+train,train/algebra/2093.json,3,y,n,,"Let's start with the second term, $-24$, and divide it by the first term, $16$. That gives $\dfrac{-24}{16}$."
+train,train/algebra/2093.json,6,y,n,,"If we divide the third term, $36$, by the second term, $-24$, we get $\dfrac{36}{-24}$."
+train,train/algebra/2093.json,8,y,n,,"And if we divide the fourth term, $-54$, by the third term, $36$, we get $\dfrac{-54}{36}$."
 train,train/algebra/213.json,2,n,y,,$x^2-7x+6=(x-6)(x-1)$
 train,train/algebra/213.json,5,n,y,,"Right, so we know that the expression is less than 0 when $x$ is between 1 and 6."
+train,train/algebra/2169.json,3,y,n,,"Right. Now we need to find the length of the side of the rectangle that is on the line segment between $(5, -2)$ and $(5, 11)$."
+train,train/algebra/2169.json,5,y,n,,"Now we need to find the length of the side of the rectangle that is on the line segment between $(5, 11)$ and $(16, 11)$."
+train,train/algebra/2169.json,8,y,n,,"So, the area of the intersection is simply the $1/4$ of the area of the circle."
+train,train/algebra/2172.json,1,n,y,,"Correct me if I'm wrong, but aren't the bases equal to each other?"
+train,train/algebra/2172.json,3,y,n,,So we have $2x^2 - 5x + 2 = 2x^2 + 7x - 4$.
+train,train/algebra/2172.json,11,n,y,,Simplifying the exponents gives $3^{2 - \frac{5}{2} + 2} = 3^{2 + \frac{7}{2} - 4}$.
+train,train/algebra/2178.json,1,n,y,,"The nth term of a geometric sequence is given by $ar^{n-1}$, where a is the first term and r is the common ratio."
+train,train/algebra/2223.json,3,y,n,,Now let's subtract the terms on the right side of the equation.
+train,train/algebra/2223.json,4,n,y,,That leaves us with $p(x) = 7x^3+24x^2+25x+1 - x^5-3x^3-9x$.
+train,train/algebra/2223.json,5,n,y,,That can be rearranged as $p(x) = -x^5+(7x^3-3x^3)+(24x^2)+(25x-9x)+1$.
+train,train/algebra/2223.json,6,n,y,,It can also be simplified as $p(x) = -x^5+4x^3+24x^2+16x+1$.
 train,train/algebra/2308.json,1,y,n,,Let's call the two integer solutions $a$ and $b$.
 train,train/algebra/2308.json,7,y,n,,But $k$ has to be positive
 train,train/algebra/2308.json,8,n,y,,"So $k$ can only be $1, 4,$ or $11$."
+train,train/algebra/233.json,2,n,y,,So let's distribute everything. $-3(x^4 - x^3 + x) + 7(x^4 + 2) - 4(2x^4 + 2x^2 + 1)$ equals $-3x^4 + 3x^3 - 3x + 7x^4 + 14 - 8x^4 - 8x^2 - 4$.
+train,train/algebra/233.json,4,n,y,,That simplifies to $-4x^4 + 3x^3 - 8x^2 - 3x + 10$.
+train,train/algebra/2346.json,2,y,n,,"We are given that $\frac{a_1}{a_2}=\frac{2}{3}$, so substituting the expressions we found for $a_1$ and $a_2$ we get $\frac{\frac{k}{b_1}}{\frac{k}{b_2}}=\frac{2}{3}$."
+train,train/algebra/2346.json,3,n,y,,"This simplifies to $\frac{b_2}{b_1}=\frac{2}{3}$, so $\boxed{\frac{b_1}{b_2}=\frac{3}{2}}$.
+
+# Answer
+
+\frac{3}{2}"
+train,train/algebra/2372.json,7,y,n,,Let's plug this value of $k$ back into the quadratic equation to make sure it works.
+train,train/algebra/238.json,5,n,y,,Ok. We need to add and subtract $(8/2)^2=16$ to do that.
+train,train/algebra/238.json,8,n,y,,It becomes $1(x+4)^2-16$.
+train,train/algebra/2382.json,2,y,n,,"Now let's find $f(g(1))$. To do that we need to find $f(B)$. We know that $f(x) = Ax - 2B^2$, so $f(B) = AB - 2B^2$."
+train,train/algebra/239.json,7,y,n,,"We also see that we can pull out a 2 from under the square root, since we have two of them."
+train,train/algebra/239.json,15,y,n,,"Finally, since $\sqrt{7*7}=7$, we can simplify to $6x*7*\sqrt{5x}$."
 train,train/algebra/23993.json,2,n,y,,So then $\sqrt{2*4+x}=3$.
 train,train/algebra/23993.json,3,n,y,,We can square both sides to get rid of the square root.
+train,train/algebra/24079.json,2,n,y,,We also know that lines are parallel if and only if their slopes are equal.
+train,train/algebra/24079.json,6,y,n,,"So, we need to find the equation of the line that goes through $(2,-9)$ and $(j,17)$ and has a slope of $-\frac{2}{3}$."
+train,train/algebra/24113.json,8,y,n,,We can now solve for a.
+train,train/algebra/24113.json,9,n,y,,"First, we cube both sides of the equation. This gives us $a^3\frac{6}{a}=2^3$."
+train,train/algebra/24113.json,11,n,y,,So $a=\pm\sqrt{\frac{4}{3}}=\pm\frac{2}{\sqrt{3}}$.
 train,train/algebra/2425.json,6,n,y,,"So, the two values of $x$ that make the denominator 0 are $x=\frac{65\pm\sqrt{65^2-4\cdot8\cdot8}}{2\cdot8}$"
+train,train/algebra/2452.json,5,n,y,,"And if we plug in (1,0) we get $0=a(1-3)^2+2$ which simplifies to $0=a(-2)^2+2$ and then to $0=4a+2$."
+train,train/algebra/24565.json,6,n,y,,But $a_{101}$ is just $a_1+100d$!
 train,train/algebra/2462.json,3,n,y,,"In this case, our $a$ is 11, our $b$ is $x$, and our $c$ is 5. So we can change the base of $\log_{11} x$ with the equation $\log_{11} x=\frac{\log_{5} x}{\log_{5} 11}$."
 train,train/algebra/2462.json,5,n,y,,"To do that, we could rewrite the equation as $5^3=x+4$."
 train,train/algebra/2462.json,9,n,y,,"121 is 11^2, so $\log_{11} 121=\boxed{2}$.
@@ -73,6 +196,8 @@ train,train/algebra/2462.json,9,n,y,,"121 is 11^2, so $\log_{11} 121=\boxed{2}$.
 
 2"
 train,train/algebra/24731.json,4,y,n,,It means that $\sqrt[3]{\frac{2x+3}{4}} = 2\sqrt[3]{\frac{x+3}{4}}$.
+train,train/algebra/24917.json,1,y,n,,The slope is equal to the difference of the $y$-coordinates divided by the difference of the $x$-coordinates.
+train,train/algebra/24917.json,7,n,y,,"So the point at which the line intersects the $y$-axis is $(0, 13)$."
 train,train/algebra/24973.json,1,y,n,,We first need to find the area of the room.
 train,train/algebra/24973.json,2,n,y,,The area of a rectangle is its length times its width.
 train,train/algebra/24973.json,4,y,n,,I remember that 1 yard equals 3 feet.
@@ -82,6 +207,7 @@ train,train/algebra/2509.json,4,y,n,,"Yes, and since $\sqrt[3]{x}=x^{\frac{1}{3}
 train,train/algebra/2509.json,6,n,y,,"Both $8$ and $27$ are perfect cubes, so $8^{\frac{1}{3}}=\sqrt[3]{8}=2$ and $27^{\frac{1}{3}}=\sqrt[3]{27}=3$."
 train,train/algebra/2567.json,13,n,y,,Yeah. So all the terms with $x^3$ in them are $5x^3t - 24x^3 = x^3(5t - 24)$.
 train,train/algebra/2567.json,15,y,n,,"So to find $t$, we only need to solve the equation $5t-24=-54$."
+train,train/algebra/25835.json,2,y,n,,"We just need to find the number of integers between $-25$ and $31$, inclusive."
 train,train/algebra/2589.json,12,y,n,,We are asked for the ratio of the amount of cream in Joe's coffee to that in JoAnn's coffee.
 train,train/algebra/2589.json,15,n,y,,So the ratio is $\frac{2}{\frac{12}{7}}=\frac{7}{6}$.
 train,train/algebra/259.json,4,n,y,,We can factor that equation into $(x+18)(x+12)$.
@@ -90,10 +216,14 @@ train,train/algebra/259.json,7,y,n,,Now we can find the nonnegative difference b
 train,train/algebra/2627.json,5,n,y,,We can write $x^2 - 18x$ as $(x - 9)^2 - 81$.
 train,train/algebra/2627.json,7,n,y,,We can write $2y + y^2$ as $(y + 1)^2 - 1$.
 train,train/algebra/2627.json,9,n,y,,"So, we have $(x-9)^2-81 + (y+1)^2-1-9=9$."
+train,train/algebra/2713.json,3,y,n,,"We get $4=\frac{k}{\sqrt{2}}$, so if we multiply both sides by $\sqrt{2}$, we get that $k=4\sqrt{2}$"
+train,train/algebra/274.json,5,n,y,,"Right. So $a = 1$, $b = -4$ and $c = -32$."
+train,train/algebra/274.json,6,n,y,,So $x = \frac{4 \pm \sqrt{4^2 - 4(1)(-32)}}{2}$.
 train,train/algebra/2830.json,5,n,y,,It is $(4x-5)(2x-7)$.
 train,train/algebra/2830.json,6,y,n,,And by using the quadratic formula we get $x=\frac{5}{4}$ and $x=\frac{7}{2}$.
 train,train/algebra/333.json,6,n,y,,"Exactly. Now, let's multiply out the numerator. We get $(1-i)(2-3i)=2-3i-2i+3i^2=2-5i+3i^2$."
 train,train/algebra/387.json,10,y,n,,But we know $lwh = 4320$ and $l + w + h = 52$.
+train,train/algebra/403.json,10,y,n,,Right. Let's check our answer.
 train,train/algebra/444.json,3,n,y,,"That's true, but on the way up it also travels some distance."
 train,train/algebra/444.json,4,y,n,,"The ball rebounds half the distance it falls, so it must travel 50 feet on the way up."
 train,train/algebra/444.json,6,y,n,,"For the second bounce, the ball must first fall from the height it rebounded to."
@@ -102,20 +232,54 @@ train,train/algebra/444.json,10,y,n,,"For the third bounce, the ball must first 
 train,train/algebra/444.json,12,y,n,,"On the way up, it travels half that distance."
 train,train/algebra/444.json,14,y,n,,"For the fourth bounce, the ball must first fall from the height it rebounded to."
 train,train/algebra/515.json,6,y,n,,That means $a_1=25*(4/3)$.
+train,train/algebra/520.json,5,y,n,,First let's complete the square for $x$.
+train,train/algebra/520.json,8,n,y,,But we have to add 1 to the right side too in order to keep the equation balanced.
+train,train/algebra/520.json,10,y,n,,"Now, let's complete the square for $y$."
+train,train/algebra/520.json,13,n,y,,But we have to add 4 to the right side too in order to keep the equation balanced.
+train,train/algebra/520.json,16,n,y,,"So the center of the circle is $(1,2)$.
+
+# Answer
+
+1,2"
 train,train/algebra/551.json,2,n,y,,"Ok, we have -12, -11, -10, -9, -8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3."
 train,train/algebra/551.json,3,y,n,,Now let's add them.
 train,train/algebra/551.json,5,n,y,,Right. Now let's use the associative property to group some numbers together.
 train,train/algebra/551.json,10,n,y,,We have -78 + 6 = -72.
+train,train/algebra/557.json,2,n,y,,The x-value of the vertex is $-\frac{b}{2a}$ where b is the coefficient of the x term and a is the coefficient of the x squared term.
+train,train/algebra/557.json,5,y,n,,"Now that we have the x-value of the vertex, we can find the y-value by substituting it into the equation and solving for y."
+train,train/algebra/557.json,6,n,y,,"So when we substitute $x = -6$ into the equation $y = x^2 + 12x + 5$, we get $y = (-6)^2 + 12(-6) + 5$."
 train,train/algebra/561.json,3,y,n,,But we can still factor it.
+train,train/algebra/569.json,6,n,y,,But we know $i^2 = -1$.
+train,train/algebra/569.json,9,n,y,,Let's combine like terms.
 train,train/algebra/590.json,1,y,n,,"Hey, what's the value of $f(3)$?"
+train,train/algebra/625.json,8,n,y,,"So, x+14 = 4x-16. Let's subtract x from both sides. We get 14 = 3x-16."
+train,train/algebra/63.json,1,y,n,,So we want to find the maximum value of the expression $-16t^2+32t+15$.
+train,train/algebra/63.json,5,n,y,,We can rewrite this as $y=-16(t^2-2t+1-1-15/16)$.
 train,train/algebra/631.json,10,n,y,,Taking the square root of both sides gives $|b|<6$.
 train,train/algebra/712.json,4,y,n,,"Now let's figure out the distance between $(0, y)$ and $(-1, 4)$."
 train,train/algebra/712.json,9,n,y,,So $4 + y^2 = 1 + (4-y)^2$.
+train,train/algebra/730.json,4,y,n,,So we get the system of equations $\frac{1+x}{2}=3$ and $\frac{8+y}{2}=5$.
+train,train/algebra/788.json,3,y,n,,The first fraction won't be defined when $x+8=0$.
+train,train/algebra/788.json,5,y,n,,The second fraction won't be defined when $x^2+8=0$.
+train,train/algebra/788.json,6,n,y,,That never happens because $x^2+8$ is always positive.
+train,train/algebra/788.json,7,y,n,,Right. The third fraction won't be defined when $x^3+8=0$.
 train,train/algebra/79.json,1,y,n,,Now we distribute the $2$ to the terms in the parenthesis. $2(3+6i) = 6+12i$.
+train,train/algebra/810.json,7,y,n,,"And we know that $b$ is not equal to $0$, so we can divide both sides by $b$."
+train,train/algebra/83.json,4,y,n,,So the distance between those two numbers is $3+\sqrt[5]{16}-(-3+\sqrt[5]{16})=6$.
+train,train/algebra/93.json,1,n,y,,"First, we rewrite the expression as a product of powers of $x$."
+train,train/algebra/93.json,2,y,n,,So the expression becomes $x^1 \cdot x^2 \cdot x^3 \cdots x^{15} \cdot x^{-2} \cdot x^{-4} \cdot x^{-6} \cdots x^{-20}$.
+train,train/algebra/93.json,3,n,y,,"Now, we use the rule that $a^m \cdot a^n = a^{m+n}$."
+train,train/algebra/93.json,11,y,n,,"Finally, we substitute $x=2$ to obtain $2^{10}$."
+train,train/algebra/941.json,4,n,y,,"The slope-intercept formula is $y=mx+b$, so if we plug in the $x$- and $y$-coordinates of the point $P(-2,7)$, we get $7 = m(-2) + b$."
+train,train/algebra/941.json,5,n,y,,"Using the slope-intercept formula, we can also plug in the $x$- and $y$-coordinates of the point $Q(4,y)$ to get $y = m(4) + b$."
 train,train/algebra/960.json,1,n,y,,"Ok, let's start by expanding $(x+b)^2$."
 train,train/algebra/960.json,11,y,n,,"Now we can find $b$. We have $ab=18$ and $a=-6$, so $b=-3$."
 train,train/algebra/960.json,13,y,n,,"Right. We have $c=216-ab^2$. We found $a$ and $b$, so $c=216-(-6)(-3)^2$."
 train,train/algebra/960.json,14,n,y,,So $c=216+6*9$.
+train,train/algebra/971.json,5,y,n,,Now let's do the same thing with $-5x^2$. So we have $-5x^2 * -x^2 = 5x^4$.
+train,train/algebra/971.json,8,y,n,,Let's move on to $-7x$. So we have $-7x * -x^2 = 7x^3$.
+train,train/algebra/971.json,11,y,n,,Finally let's multiply $1$ by each of the terms in the second expression. So we have $1 * -x^2 = -x^2$.
+train,train/algebra/971.json,16,n,y,,"$-5x^2,$ $42x^2$ and $-x^2.$"
 train,train/counting_and_probability/1018.json,1,n,y,,Well probability is just a ratio of the successful outcomes to the total outcomes.
 train,train/counting_and_probability/1018.json,10,y,n,,So the probability we want is $\frac{45}{1024}$.
 train,train/counting_and_probability/1037.json,3,n,y,,"And since the probability of getting tails is $\frac{1}{2}$, then the probability of getting tails three times in a row is $\frac{1}{2}*\frac{1}{2}*\frac{1}{2} = \frac{1}{8}$."
@@ -124,15 +288,48 @@ train,train/counting_and_probability/104.json,3,y,n,,Right. So we just need to c
 train,train/counting_and_probability/1055.json,2,n,y,,And there are a total of $\binom{8}{2}=28$ ways to choose two numbers from this list.
 train,train/counting_and_probability/1055.json,9,n,y,,"So the sums that give prime numbers are 2 + 3 = 5, 3 + 2 = 5, 5 + 2 = 7, 11 + 2 = 13, and 17 + 2 = 19."
 train,train/counting_and_probability/1055.json,11,n,y,,The list repeats the sum 2 + 3 = 5 as 3 + 2 = 5. 
+train,train/counting_and_probability/1069.json,4,y,n,,Alright. Now let's find the number of numbers that do not contain the digit 5.
+train,train/counting_and_probability/1069.json,10,n,y,,"If each combination of digits was allowed exactly once, this would result in $9*9=81$ numbers not containing $5$ in those places."
+train,train/counting_and_probability/1069.json,13,n,y,,"$0,1,2,3,4$ - and $6$, but only for the number $600$."
+train,train/counting_and_probability/1069.json,14,n,y,,"The solution will be the same if we include the number $0$ and exclude the number $600$ from our consideration, because neither of these numbers contain the digit $5$."
+train,train/counting_and_probability/1073.json,1,y,n,,"To find the coefficient of $x^2y^6$ in the expansion of $\left(\frac{3}{5}x-\frac{y}{2}\right)^8$, we need to find the term that contains $x^2y^6$."
+train,train/counting_and_probability/1111.json,4,n,y,,"If the first digit is odd, we have 5 choices for the second digit. And if the first digit is even, we have 5 choices for the second digit."
+train,train/counting_and_probability/1111.json,6,y,n,,"Therefore, there are $676*50=33,800$ possible license plates.
+
+# Answer
+
+33,800"
+train,train/counting_and_probability/125.json,1,n,y,,Let's name the number of books in the library x.
+train,train/counting_and_probability/125.json,7,n,y,,"That's correct. And since the books are indistinguishable, it doesn't matter which ones are in the library or which ones are checked out."
+train,train/counting_and_probability/125.json,8,n,y,,So we only need to find how many ways there are to choose some number of books from a set of 5.
+train,train/counting_and_probability/15.json,2,y,n,,Now let's find the number of outcomes where all of the numbers are distinct.
 train,train/counting_and_probability/196.json,1,y,n,,Don't you remember the binomial theorem?
 train,train/counting_and_probability/196.json,5,y,n,,And we need to find the coefficient of the $x^2$ term.
 train,train/counting_and_probability/198.json,2,y,n,,Let's call the expected value E. So we can write that as $E=\frac{3}{4}*3+\frac{1}{4}*(-8)$.
+train,train/counting_and_probability/22.json,1,y,n,,"First, let's calculate the total number of ways they can be seated."
+train,train/counting_and_probability/227.json,3,n,y,,The number of ways we can pick k items from a set of n items is n choose k.
+train,train/counting_and_probability/227.json,4,n,y,,So we want to calculate $8 \choose 3$.
+train,train/counting_and_probability/227.json,5,y,n,,"To do so, we can use the formula $\frac{n!}{k!(n-k)!}$."
+train,train/counting_and_probability/239.json,2,n,y,,"Right, so we can plug in $a=x$, $b=y$, and $n=6$ to find the $x^2y^4$ term."
+train,train/counting_and_probability/239.json,3,y,n,,That gives us $\binom{6}{2} x^2 y^4$.
+train,train/counting_and_probability/254.json,2,n,y,,And let's use 1 to represent when a die shows a 1 and 0 to represent when a die shows any number other than 1.
+train,train/counting_and_probability/256.json,10,n,y,,The largest number in every row is the one in the middle.
+train,train/counting_and_probability/280.json,3,y,n,,Our first step is to choose the math course.
+train,train/counting_and_probability/280.json,8,y,n,,We have to choose 2 Math courses.
+train,train/counting_and_probability/280.json,9,n,y,,"That's right, we have $\binom{2}{2}$ choices for Math."
 train,train/counting_and_probability/299.json,5,y,n,,"So, let's find the expected value of the total number of inches of rain on Monday."
 train,train/counting_and_probability/299.json,8,n,y,,We can do the same thing for each of the other days of the week.
 train,train/counting_and_probability/318.json,6,y,n,,Now we have 6 choices for the first female role and 5 choices for the second female role.
+train,train/counting_and_probability/421.json,3,n,y,,Right. Now we need to consider the probability of getting exactly two even numbers out of five dice.
+train,train/counting_and_probability/421.json,9,n,y,,"Simplifying, we get $P(2) = 10(1/4)(1/2)^3 = \dfrac{10}{32} = \dfrac{5}{16}$."
 train,train/counting_and_probability/441.json,2,y,n,,And we know that one of the other three letters must be a $B$.
 train,train/counting_and_probability/441.json,7,n,y,,And there are two possible orderings for the last two letters. 
 train,train/counting_and_probability/441.json,8,y,n,,That means there are $\binom{3}{1}*\binom{4}{2}*2 = 36$ ways to arrange the letters.
+train,train/counting_and_probability/5017.json,7,n,y,,"That would be $10h^3(1-h)^2$, which is $10*(\frac{1}{3})^3 * (\frac{2}{3})^2$"
+train,train/counting_and_probability/5071.json,2,n,y,,"Ok, first let's look at the case where $a$ and $b$ are both three-digit integers."
+train,train/counting_and_probability/5071.json,6,n,y,,The third digit can be chosen freely from 1 to 9
+train,train/counting_and_probability/5071.json,12,n,y,,Now let's do the case where $a$ is a two-digit integer and $b$ is a three-digit integer. This is the same as the previous case so there are also 72 ordered pairs here.
+train,train/counting_and_probability/5071.json,15,n,y,,"If $a$ is one digit then $b$ is three digits, and if $b$ is one digit then $a$ is three digits."
 train,train/counting_and_probability/5090.json,1,y,n,,So let's start by trying to find $m$.
 train,train/counting_and_probability/5090.json,6,n,y,,So we can rewrite the arrangement as $RGRR\ldots RGRR$.
 train,train/counting_and_probability/5090.json,8,n,y,,We count that by using the fact that $m = 5\cdot 2 = 10$.
@@ -141,13 +338,21 @@ train,train/counting_and_probability/5090.json,14,y,n,,Right. So we need to find
 train,train/counting_and_probability/5090.json,15,n,y,,"Right. Well, we know that each arrangement must start with $R$."
 train,train/counting_and_probability/542.json,1,n,y,,"We can think of this as a sequence of 8 letters: W, B, W, B, W, B, W, B."
 train,train/counting_and_probability/542.json,2,y,n,,"If the first ball I draw is white, then the sequence starts with a W, so I have to draw a B next."
+train,train/counting_and_probability/585.json,3,y,n,,Great. Now we need to pick the 4 digits that will appear on the license plate.
+train,train/counting_and_probability/585.json,9,n,y,,"And there are 5 possible places where the ""superletter"" can go."
 train,train/counting_and_probability/657.json,3,y,n,,"The other three marbles must be chosen from the remaining 9 marbles, so there are $\binom{9}{3} = 84$ ways to choose the other three marbles"
 train,train/counting_and_probability/657.json,4,n,y,,"That's correct. Since these two choices are independent, the total number of ways to choose the four marbles is $3 * 84 = 252$"
+train,train/counting_and_probability/664.json,3,y,n,,"First, let's find the number of permutations for the Spiderman comic books."
+train,train/counting_and_probability/664.json,5,y,n,,Now let's find the number of permutations for the Archie comic books.
+train,train/counting_and_probability/664.json,7,y,n,,Now let's find the number of permutations for the Garfield comic books.
+train,train/counting_and_probability/664.json,12,n,y,,So now we just need to multiply 6 by the number of ways to stack each group of comic books.
 train,train/counting_and_probability/669.json,3,y,n,,What is the probability that such a cube is chosen first?
 train,train/counting_and_probability/669.json,4,n,y,,"There are 4 such cubes, and a total of 64 cubes, so the probability is 4/64 = 1/16."
 train,train/counting_and_probability/669.json,5,y,n,,"That's correct. Now, given that one of these cubes is chosen first, what is the probability that the other cube has no painted faces?"
 train,train/counting_and_probability/669.json,6,n,y,,"There are 36 cubes with no painted faces, and a total of 63 cubes remaining, so the probability is 36/63 = 4/7."
 train,train/counting_and_probability/669.json,9,y,n,,"What is the probability that, given one of these cubes is chosen first, the second cube has two painted faces?"
+train,train/counting_and_probability/713.json,10,y,n,,"To shorten that fraction, don't perform the multiplications too soon and write the desired probability as $p=\frac{13\times 12\times 11}{52\times 51\times 50}$."
+train,train/counting_and_probability/713.json,12,y,n,,We obtain $p=\frac{12\times 11}{4\times 51\times 50}$. We can simplify this further.
 train,train/counting_and_probability/719.json,1,y,n,,Ok let's take this step by step. First let's think about the number of ways we can choose the first digit.
 train,train/counting_and_probability/719.json,3,n,y,,"So, we have two choices for the first digit: $2$ or $4$."
 train,train/counting_and_probability/719.json,5,n,y,,Right. We can put it in any of the other 3 spots.
@@ -158,6 +363,11 @@ train,train/counting_and_probability/769.json,12,n,y,,Alright. Let's start with 
 train,train/counting_and_probability/794.json,1,y,n,,"So first, we need to find the probability of one student being absent while the other is present."
 train,train/counting_and_probability/794.json,2,n,y,,That means that we need to find the probability of one student being absent and the other being present. The probability of one student being absent is $1/30$.
 train,train/counting_and_probability/794.json,4,n,y,,So we just multiply those probabilities together to get $29/900$.
+train,train/counting_and_probability/810.json,1,n,y,,So we have the formula that $\binom{n}{r} = \frac{n!}{r!(n-r)!}$.
+train,train/counting_and_probability/810.json,8,y,n,,We can use this to compute $\binom{19}{9}$.
+train,train/counting_and_probability/810.json,9,n,y,,We have $\binom{17}{8} + \binom{17}{9} = \binom{18}{9}$.
+train,train/counting_and_probability/810.json,10,n,y,,and $\binom{17}{7} + \binom{17}{8} = \binom{18}{8}$.
+train,train/counting_and_probability/810.json,12,y,n,,So $\binom{19}{9} = \binom{17}{7} + \binom{17}{8} + \binom{17}{8} + \binom{17}{9}$
 train,train/counting_and_probability/839.json,5,y,n,,"If the first letter was A, then the second letter can only be A or C, so there are only 2 choices."
 train,train/counting_and_probability/839.json,7,y,n,,"Similarly, if the first letter was B, then the second letter can only be A or B, so there are only 2 choices."
 train,train/counting_and_probability/839.json,12,y,n,,"If the first two letters were AA, then the third letter can only be A or C, so there are only 2 choices."
@@ -167,42 +377,152 @@ train,train/counting_and_probability/839.json,16,y,n,,"That means there are $3*2
 # Answer
 
 192"
+train,train/counting_and_probability/841.json,3,n,y,,That can be simplified to $\frac{23!}{4!18!}(\frac{1}{5} + \frac{1}{19})$
+train,train/counting_and_probability/841.json,12,y,n,,So $k!(24-k)! = 5!19!$.
+train,train/counting_and_probability/841.json,13,n,y,,So we can see that $k = 5$ is a solution because $5!(24-5)! = 5!19!$.
+train,train/counting_and_probability/841.json,14,n,y,,But $k = 19$ is also a solution because $19!(24-19)! = 5!19!$.
+train,train/counting_and_probability/843.json,1,n,y,,"First, let's find the probability that the 3 tan chips are drawn consecutively."
+train,train/counting_and_probability/843.json,4,y,n,,"Now let's think about the number of ways to draw them in such a way that the 3 tan chips are drawn consecutively, the 2 pink chips are drawn consecutively, and the 4 violet chips are drawn consecutively."
+train,train/counting_and_probability/843.json,7,n,y,,There are $3!*2!*4!$ ways to do this.
 train,train/counting_and_probability/864.json,3,y,n,,Ok. So let's say that the number on Mathew's marble is $m$ and the numbers on my marbles are $a$ and $b$.
 train,train/counting_and_probability/864.json,12,n,y,,"Yes, exactly. There are $6$ ways to choose $a$ and for any $a$ there are $5$ ways to choose $b$."
+train,train/counting_and_probability/917.json,2,n,y,,"That's true. Since each person is willing to stay for an hour, there is a $1/2$ chance that the first engineer is still there when the second engineer shows up, and a $1/2$ chance that the second engineer is still there when the first engineer shows up."
+train,train/counting_and_probability/917.json,4,y,n,,"So, we need to calculate the probability of each case happening."
+train,train/counting_and_probability/917.json,8,n,y,,"Since the three of them can show up in any order, there are $3!=6$ ways that they can show up."
+train,train/counting_and_probability/917.json,10,n,y,,And we also have to take into account that they all can arrive in the first hour or in the second hour.
+train,train/counting_and_probability/917.json,11,y,n,,So the probability of case 2 happening is $2\left(\frac{1}{2}\right)^3(\frac{1}{3})=\frac{1}{12}$.
+train,train/counting_and_probability/917.json,12,n,y,,"Finally, in case 3, the probability of the first engineer showing up between $2:00$ and $3:00$ p.m. is $\frac{1}{2}$, and the probability of the second engineer and the boss showing up between $3:00$ and $4:00$ p.m. is $\frac{1}{2}$."
+train,train/counting_and_probability/917.json,16,y,n,,So the probability of the meeting taking place is $\frac{1}{8}+\frac{1}{12}+\frac{1}{12}=\frac{7}{24}$.
+train,train/counting_and_probability/925.json,2,n,y,,"Right. But first, we have to pick an odd digit to be the first digit."
+train,train/counting_and_probability/925.json,12,n,y,,"And since we have three odd digits to choose from, we have $3*20=\boxed{60}$ possibilities for the rock's age.
+
+# Answer
+
+60"
 train,train/counting_and_probability/957.json,2,n,y,,"Ok, so there are 4 places for the first husband to sit."
 train,train/counting_and_probability/957.json,5,n,y,,That gives us 4*3*2*1=24 ways to seat the husbands.
 train,train/counting_and_probability/979.json,2,n,y,,That means we have $128$ games to determine the $128$ winners.
+train,train/geometry/1040.json,7,n,y,,Now we just need to find the height in terms of x.
+train,train/geometry/1040.json,14,y,n,,So the perimeter is $3x=4\sqrt{3}$.
+train,train/geometry/1057.json,3,y,n,,"Since the volume is $385$, we can write the equation $abc=385$."
+train,train/geometry/1057.json,6,n,y,,"So the possible values for $a$, $b$, and $c$ are $1$, $5$, and $7$."
+train,train/geometry/1057.json,12,n,y,,"And this is the final answer, since all the other possible combinations give us essentially the same rectangular solid."
 train,train/geometry/1104.json,1,y,n,,Where does the line through $B$ go through the edge $\overline{AC}$?
 train,train/geometry/1104.json,2,n,y,,The line goes through the midpoint of $\overline{AC}$.
 train,train/geometry/1104.json,5,y,n,,So the line has the equation $y=mx+b$ where $m$ is the slope and $b$ is the $y$-intercept.
 train,train/geometry/1104.json,7,y,n,,"And since the line goes through $(2,0)$ the $y$-intercept is $-4$."
+train,train/geometry/1123.json,5,y,n,,We know that $\triangle CMD$ is a right triangle.
+train,train/geometry/205.json,2,n,y,,And we also know that the circle passes through the three vertices of the triangle.
+train,train/geometry/205.json,4,y,n,,"Since $O$ is the incenter of the triangle, it is equidistant from all three sides."
+train,train/geometry/205.json,5,n,y,,"We construct the angle bisectors of $\angle A$, $\angle B$, $\angle C$"
+train,train/geometry/205.json,6,n,y,,"These intersect the opposite sides at $X$, $Y$, and $Z$ respectively."
+train,train/geometry/205.json,11,n,y,,So we just need to find the measure of the intercepted arc $\overarc{YXZ}$.
+train,train/geometry/205.json,12,n,y,,The measure of an arc is simply the measure of the central angle.
+train,train/geometry/205.json,14,n,y,,$\angle YOX$ and $\angle AOC$ are vertical angles
+train,train/geometry/205.json,17,n,y,,So $\angle YOX = 180^\circ - \frac{\angle C}{2} - \frac{\angle A}{2} = 180^\circ - \frac{80^\circ}{2} - \frac{40^\circ}{2} = 180^\circ - 40^\circ - 20^\circ = 120^\circ$
+train,train/geometry/225.json,5,n,y,,"Right, and we also know that there are ten ice cubes, and the volume of one ice cube is $2^3 = 8$ cubic inches, so the total volume of ice is $10 * 8 = 80$ cubic inches."
+train,train/geometry/225.json,7,n,y,,"So the total volume of the water and ice is $580$ cubic inches, and since the volume of the container is $1000$ cubic inches, the unoccupied volume of the container is $1000 - 580 = \boxed{420}$ cubic inches.
+
+# Answer
+
+420"
+train,train/geometry/329.json,3,y,n,,"So, angle $ABF$ is an interior angle of triangle $ABF$."
+train,train/geometry/329.json,5,y,n,,Let $x$ be the measure of angle $ABF$.
+train,train/geometry/392.json,1,n,y,,Let's graph the points on the coordinate plane.
+train,train/geometry/392.json,2,n,y,,This parallelogram has two sides that are parallel to the x-axis. Let's call the left side AB and the right side CD.
+train,train/geometry/392.json,3,n,y,,AB is 6 units long and CD is 6 units long. Let's call the height of the parallelogram h.
+train,train/geometry/392.json,4,y,n,,"To find the area of the parallelogram, we just need to multiply the base AB by the height h, which is 6*h=6h."
+train,train/geometry/392.json,9,n,y,,"The height of that region is 3, so the area is 6*3=18."
+train,train/geometry/392.json,11,n,y,,"The probability that the point is not above the x-axis is 1-1/2=1/2.
+
+# Answer
+
+1/2"
 train,train/geometry/403.json,3,n,y,,Let's call $YZ$ the hypotenuse of the triangle.
 train,train/geometry/403.json,4,n,y,,Ok. So we can call $XY$ the opposite leg of the triangle.
 train,train/geometry/403.json,11,y,n,,So we can substitute that into the Pythagorean Theorem to get $100^2=7^2XZ^2+XZ^2$.
 train,train/geometry/409.json,2,y,n,,"Call the distance from the center of the circle to $CD$ $d$, and the radius $r$."
 train,train/geometry/409.json,5,y,n,,Right. Our goal is to find $CD$. So let's rearrange the equation to solve for it.
 train,train/geometry/409.json,6,n,y,,That gives $CD = 2\sqrt{r^2 - d^2}$.
+train,train/geometry/529.json,1,y,n,,So first we need to find the radius of the cone.
+train,train/geometry/529.json,8,y,n,,"So, now we have the radius and we can find the volume of the cone."
 train,train/geometry/599.json,6,y,n,,Do you remember the formula for the length of a median?
 train,train/geometry/599.json,9,n,y,,"Ok. So we have a right triangle. The hypotenuse is $c$ and one leg is $a$. We want to find the length of the median, $m$."
+train,train/geometry/6080.json,1,n,y,,Ok let's start by finding the height of the cylinder.
+train,train/geometry/6080.json,5,n,y,,That means that the height is also 6 inches.
+train,train/geometry/6080.json,7,y,n,,We also need to find the area of the base of the wedge.
 train,train/geometry/6172.json,9,y,n,,So we can solve the system of equations by substituting $x/7$ for $y/5$.
 train,train/geometry/6172.json,10,n,y,,"We are interested in $y$, so we should eliminate $x$ to get to our result directly."
 train,train/geometry/6172.json,12,y,n,,So we can substitute this value into $x^2-4x+y^2=0$. This gives $\frac{49}{25}y^2-\frac{28}{5}y+y^2=0$.
 train,train/geometry/6172.json,15,n,y,,"The first solution would mean that $C$ is at $(0,0)$, which is not possible. So we use the second solution."
 train,train/geometry/6172.json,16,y,n,,We obtain $y=\frac{28*5}{74}=\frac{14*5}{37}=\frac{70}{37}$.
+train,train/geometry/650.json,6,n,y,,"Since one angle of the parallelogram is 120 degrees, the other must be 60 degrees."
+train,train/geometry/650.json,8,n,y,,The side across from the $60^\circ$ angle is the height of the parallelogram.
+train,train/geometry/660.json,7,n,y,,Yes. So we can call the length of the height h. So $h=\frac{\sqrt{3}}{2}s$.
+train,train/geometry/682.json,10,y,n,,Now we just subtract the volume of the small pyramid from the volume of the big pyramid.
+train,train/geometry/698.json,5,n,y,,So $\left(\frac{r}{R}\right)^3 = 0.125$
 train,train/geometry/72.json,7,y,n,,Now we can plug the values into the formula and simplify.
 train,train/geometry/72.json,11,n,y,,"So, the area of quadrilateral $ABCD$ is $25\sqrt{3}+\sqrt{231}$."
 train,train/geometry/72.json,12,y,n,,That means that $a+b+c=25+3+231=259$.
+train,train/geometry/730.json,6,n,y,,"So plugging in the coordinates, we get $\dfrac{1}{2} |(0 * 5 + 0 * 12 + 7 * 0) - (0 * 0 + 5 * 7 + 12 * 0)|$."
+train,train/geometry/731.json,2,y,n,,"Let's label the height $h$, the shorter base $b$, and the longer base $a$."
+train,train/geometry/731.json,9,y,n,,"The shorter base, $b$, is the distance between $A$ and $B$."
+train,train/geometry/731.json,12,y,n,,"Finally, we need to find $a$, which is the distance between $C$ and $D$."
+train,train/geometry/731.json,15,y,n,,"Now that we have $a$, $b$, and $h$, we can find the area of the trapezoid."
+train,train/geometry/731.json,16,n,y,,So the area is $\frac{(6+2)4}{2}=\frac{8\cdot4}{2}=\frac{32}{2}=16$.
 train,train/geometry/868.json,3,n,y,,So that's our denominator.
 train,train/geometry/868.json,12,n,y,,"Ok, so we just need to convert that fraction to a percentage."
+train,train/geometry/883.json,7,y,n,,We know that $DX=DP-PX=12$ and $QX=8$.
+train,train/geometry/883.json,12,y,n,,"Finally, $DF=2DQ=2\sqrt{208}$."
+train,train/geometry/883.json,14,n,y,,"No, it is $8\sqrt{13}$."
+train,train/geometry/907.json,6,n,y,,"Now, we just need to divide by two."
 train,train/geometry/926.json,6,n,y,,That side is opposite the 105 degree angle.
 train,train/geometry/926.json,9,n,y,,We obtain $x/\sin(45^\circ) = 6\sqrt{2}/\sin(30^\circ) = y/\sin(105^\circ)$.
 train,train/geometry/926.json,11,y,n,,We can also find y by plugging in $x$.
 train,train/geometry/926.json,13,n,y,,Note that $\sin(105^\circ)=\sin(180^\circ-105^\circ)=\sin(75^\circ)$.
+train,train/geometry/93.json,5,n,y,,"That's true. We know that the glass is half full, so we only need half of the volume that the formula gives us."
+train,train/geometry/93.json,6,y,n,,And we also know that the ratio of lemon juice to water in the glass is 1:11.
+train,train/geometry/93.json,7,n,y,,"Right, so 1/12 of the volume is lemon juice and 11/12 of the volume is water."
+train,train/geometry/93.json,8,y,n,,"So, let's first calculate the volume of the glass."
+train,train/geometry/93.json,11,y,n,,Now we need to find out how much of that is lemon juice.
+train,train/geometry/93.json,12,n,y,,"We know that 1/12 of the volume is lemon juice, so we need to multiply $6\pi/2$ by 1/12."
+train,train/geometry/93.json,15,y,n,,Let's plug in the value of $\pi$ to get a decimal answer.
+train,train/geometry/940.json,4,n,y,,"Because the minor arc $AB$ is $140^\circ$, the length of the minor arc $AB$ is $\frac{140}{360}(36\pi)=\frac{7}{18}(36\pi)=\boxed{14\pi}$.
+
+# Answer
+
+14\pi"
 train,train/intermediate_algebra/1012.json,4,y,n,,"So, the problem is now to minimize $t^2 - 2ab$."
 train,train/intermediate_algebra/1012.json,9,n,y,,"For our case, it says that $\frac{a+b}{2} \geq \sqrt{ab}$."
 train,train/intermediate_algebra/1012.json,12,n,y,,If we square both sides we get $t^2 \geq 4ab$.
 train,train/intermediate_algebra/1012.json,14,n,y,,"So, the maximum value of $ab$ is $\frac{t^2}{4}$."
+train,train/intermediate_algebra/1025.json,4,y,n,,So then we need to minimize $\sqrt{y} + \frac{4}{\sqrt{y}}$.
+train,train/intermediate_algebra/1025.json,5,y,n,,"The derivative of $\sqrt{y}$ is $\frac{1}{2 \sqrt{y}}$, and the derivative of $\frac{4}{\sqrt{y}}$ is $-\frac{4}{2y\sqrt{y}} = -\frac{2}{y\sqrt{y}}$."
+train,train/intermediate_algebra/1041.json,11,y,n,,Now we need to find how many of these solutions have a real sixth power.
+train,train/intermediate_algebra/1049.json,6,n,y,,So the equation $ x^2+4y^2-10x+56y=k$ becomes \[(x-5)^2+4(y+7)^2=k+25+196=k+221.\]
 train,train/intermediate_algebra/1077.json,9,y,n,,Let's solve this equation for $r$.
+train,train/intermediate_algebra/1235.json,5,n,y,,"And $\log_b 7^7 = \frac{7 \log_b 7}{\log_b \frac{8}{7}}$, so $b$ is equal to $\frac{8}{7}$.
+
+# Answer
+
+\frac{8}{7}"
+train,train/intermediate_algebra/1280.json,1,y,n,,"If we multiply the left-hand side by $x-1$, we get
+\[1 + \frac{2(x-1)}{x-2} + \frac{3(x-1)}{x-3} + \dots + \frac{100(x-1)}{x-100} = x(x-1).\]"
+train,train/intermediate_algebra/1280.json,3,n,y,,"We don't need to solve the equation, just count the number of solutions."
+train,train/intermediate_algebra/1280.json,7,n,y,,"There will always be one intersection between two poles, because the left-hand side ranges through all real numbers."
+train,train/intermediate_algebra/1280.json,10,n,y,,What about the two segments to the left and to the right of all poles?
+train,train/intermediate_algebra/1280.json,12,n,y,,So there is exactly one solution in that interval.
+train,train/intermediate_algebra/1280.json,14,n,y,,So there is exactly one solution in that interval.
+train,train/intermediate_algebra/1414.json,11,n,y,,"Using the quotient rule, $g'(x) = \frac{-30 (3 + 2 x)}{(7 + 9 x + 3 x^2)^2}$"
+train,train/intermediate_algebra/1414.json,16,n,y,,$g(-\frac{3}{2}) = \frac{10}{\frac{1}{4}} = 40$.
+train,train/intermediate_algebra/1498.json,5,y,n,,We can see now that $0=\sum_{i=1}^{101} x_i = 50x_1+51x_{51}$ and so $x_1=-51\frac{x_{51}}{50}$
+train,train/intermediate_algebra/1535.json,3,n,y,,"Exactly. We should know that these roots are of the form $cis(\theta)$, where $cis$ is the abbreviation for $\cos + i\sin$."
+train,train/intermediate_algebra/1535.json,5,y,n,,"Right. In this case, since the root is $\left(-\dfrac{1}{2}+\dfrac{i\sqrt{3}}{2}\right)$, we know that $\cos \theta = -\dfrac{1}{2}$ and $\sin \theta = \dfrac{\sqrt{3}}{2}$."
+train,train/intermediate_algebra/1535.json,8,n,y,,And we can say that any positive integer power of this number is $cis\left(\dfrac{2\pi k}{3}\right)$.
+train,train/intermediate_algebra/1535.json,9,y,n,,"Exactly, now we want to find the sixth power of this number, so we'll let $k=6$."
+train,train/intermediate_algebra/1535.json,13,y,n,,This time we have $\cos \theta = \dfrac{-1}{2}$ and $\sin \theta = \dfrac{-\sqrt{3}}{2}$.
+train,train/intermediate_algebra/1535.json,16,n,y,,And any positive integer power of this number is $cis\left(\dfrac{4\pi k}{3}\right)$.
+train,train/intermediate_algebra/1535.json,17,y,n,,"Exactly, now we want to find the sixth power of this number, so we'll let $k=6$."
 train,train/intermediate_algebra/1637.json,1,y,n,,Let's first write down the possible values of $x$.
 train,train/intermediate_algebra/1637.json,2,n,y,,$x$ has to be between $10$ and $11$.
 train,train/intermediate_algebra/1637.json,3,y,n,,Let's write down the possible values of $x^2$.
@@ -228,15 +548,42 @@ train,train/intermediate_algebra/1888.json,15,n,y,,But the line isn't horizontal
 train,train/intermediate_algebra/1905.json,1,n,y,,Let's begin by multiplying both sides of the equation by $x(x+1)(x+2)(x+3)(x+4)$.
 train,train/intermediate_algebra/1905.json,4,y,n,,So we need to find $A + B + C + D + E$.
 train,train/intermediate_algebra/1905.json,6,y,n,,"As the coefficient in front of $x^4$ is $0$ on the left-hand side, we obtain $A+B+C+D+E=0$."
+train,train/intermediate_algebra/1947.json,3,y,n,,"So $f(0)^2 - f(0) = 6$, which means $f(0) = 3$ or $f(0) = -2$."
+train,train/intermediate_algebra/1947.json,5,y,n,,"This simplifies to $f(1)^2 - f(1) = 12$, which means $f(1) = 4$ or $f(1) = -3$."
+train,train/intermediate_algebra/1947.json,7,y,n,,"And this simplifies to $f(0) f(1) - f(0) = 9$, which means $f(1) = \frac{9 + f(0)}{f(0)}$."
+train,train/intermediate_algebra/1947.json,13,y,n,,"This simplifies to $f(x) f(0) - f(0) = 3x + 6$, which means $f(x) = \frac{3x + 6 + f(0)}{f(0)}$."
+train,train/intermediate_algebra/1947.json,15,y,n,,Let's check this solution. We have $\frac{f(x) f(y) - f(xy)}{3} = \frac{(x+3)(y+3) - (xy + 3)}{3} = \frac{xy + 3x + 3y + 9 - xy - 3}{3}$.
+train,train/intermediate_algebra/2031.json,2,n,y,,That's a good idea. The sum of the roots is equal to $a + b + c = \frac{1}{2}$.
+train,train/intermediate_algebra/2031.json,4,n,y,,The sum of the products of the roots taken two at a time is equal to $ab+bc+ac = \frac{4}{2} = 2$.
 train,train/intermediate_algebra/2049.json,1,n,y,,"If a, b, and c are the roots of the polynomial, then we can write the polynomial as $(x-a)(x-b)(x-c)$"
+train,train/intermediate_algebra/2087.json,9,n,y,,Which means $-17=7^7a+7^3b+7c$.
 train,train/intermediate_algebra/2100.json,2,n,y,,"No, let's substitute $z=\frac{1}{yz}$ into $x + \frac {1}{z} = 5$."
+train,train/intermediate_algebra/2135.json,1,y,n,,So we want to find a complex number $z$ such that the distance from $z$ to $1$ is equal to the distance from $z$ to $-3$ is equal to the distance from $z$ to $i$.
+train,train/intermediate_algebra/2135.json,2,n,y,,"We know that for a complex number $a = x + yi$, the distance from $a$ to $b = x' + y'i$ is equal to $\sqrt{(x - x')^2 + (y - y')^2}$."
+train,train/intermediate_algebra/2135.json,4,n,y,,That means $(x - 1)^2 + y^2 = (x + 3)^2 + y^2 = x^2 + (y - 1)^2$.
+train,train/intermediate_algebra/2155.json,1,y,n,,"Ok, let's find the center of the ellipse first. The center of the ellipse is at point $(h, k)$."
 train,train/intermediate_algebra/2194.json,4,y,n,,"Right, and $f(6) = 1 \cdot 2 \cdot 3 \cdot 4 \cdot 5 \cdot (1 \cdot 2 \cdot 3 \cdot 4 \cdot 5 - 1) - (1^2 + 2^2 + 3^2 + 4^2 + 5^2 + (1 \cdot 2 \cdot 3 \cdot 4 \cdot 5 - 1)^2)$."
 train,train/intermediate_algebra/2194.json,7,y,n,,Let's show this by induction.
 train,train/intermediate_algebra/2194.json,9,y,n,,"Now, let's assume that $f(i)=f(i-1)-1$ for some $i\ge6$. We will show that $f(i+1)=f(i)-1$."
 train,train/intermediate_algebra/2194.json,11,y,n,,So we need to prove that $a_1 a_2 \dotsm a_{i+1} - \sum_{j = 1}^{i+1} a_j^2=a_1 a_2 \dotsm a_{i} - \sum_{j = 1}^{i} a_j^2-1$.
+train,train/intermediate_algebra/284.json,1,y,n,,The key to this problem is that this expression is symmetric.
+train,train/intermediate_algebra/284.json,2,n,y,,If $x + y + z = 0$ then $(x + y + z)^2 = 0$
 train,train/intermediate_algebra/382.json,9,y,n,,Now let's try to find $r^2s^2+s^2t^2+t^2r^2$.
+train,train/intermediate_algebra/390.json,4,y,n,,"So we'll divide 2x^2 by x, which gives 2x."
+train,train/intermediate_algebra/390.json,7,y,n,,We'll divide 9x by x to get 9.
+train,train/intermediate_algebra/425.json,1,n,y,,The equation $xy=1$ is an example of a rectangular hyperbola.
+train,train/intermediate_algebra/425.json,4,n,y,,"Right, and in this case $a=1$."
+train,train/intermediate_algebra/438.json,1,n,y,,"I noticed that if we plug in 0 for x, we get the y-intercept, which is 2."
+train,train/intermediate_algebra/438.json,3,n,y,,"I also noticed that if we plug in 1 for x, we get the sum of the coefficients, which is $1 + a + b + c$."
+train,train/intermediate_algebra/438.json,6,n,y,,"No, that's the general formula. In our case, we know that the cubic coefficient is $1$."
+train,train/intermediate_algebra/438.json,9,n,y,,The mean of the roots is just the sum of the roots divided by $3$.
+train,train/intermediate_algebra/438.json,10,n,y,,"And the sum of the roots is the negation of the $x^2$ coefficient, which is $-a$."
 train,train/intermediate_algebra/484.json,1,n,y,,So the foci of an ellipse are points on the major axis.
 train,train/intermediate_algebra/556.json,4,n,y,,"But we know that $a+b+c=11$, so $a+b=11-c$, $a+c=11-b$, and $b+c=11-a$."
+train,train/intermediate_algebra/655.json,6,y,n,,The product $ab$ is largest if $ab = 3(4) = 12$.
+train,train/intermediate_algebra/655.json,8,y,n,,The product $bc$ is largest if $bc = 2 \cdot 4 = 8$.
+train,train/intermediate_algebra/655.json,10,y,n,,The product $cd$ is largest if $cd = 1 \cdot 2 = 2$.
+train,train/intermediate_algebra/67.json,1,n,y,,Let's start by multiplying the first inequality by two. This gives us $6x+4y\le14$.
 train,train/intermediate_algebra/697.json,6,y,n,,"Now, use the binomic formula."
 train,train/intermediate_algebra/697.json,16,n,y,,"But $z$ is equal to $y^2$, so $y=\pm \sqrt{z}$."
 train,train/intermediate_algebra/806.json,6,n,y,,"Yes.  If we subtract $y$ from both sides, we get $y^2 - 4y = 0$, which factors as $y(y-4) = 0$."
@@ -251,11 +598,26 @@ train,train/intermediate_algebra/903.json,6,n,y,,"In this case, $a=12$ and $b=9$
 train,train/intermediate_algebra/903.json,8,n,y,,"Right, let's divide both sides by $\frac{1}{25}$."
 train,train/intermediate_algebra/903.json,10,n,y,,"Now $a=12/5$ and $b=9/5$, so the distance from the center to either focus is $\sqrt{(12/5)^2+(9/5)^2}=\sqrt{144/25+81/25}=\sqrt{225/25}=\sqrt{9}=3$."
 train,train/intermediate_algebra/903.json,18,n,y,,$f^2=a^2-b^2$ implies $b^2=a^2-f^2=16-9=7$.
+train,train/intermediate_algebra/950.json,8,n,y,,"Because the question asks for the polynomial of minimal degree, we don't need to multiply by any more roots."
+train,train/intermediate_algebra/978.json,4,n,y,,Ok. Let's try $f(x)=0$ for all values of $x$.
+train,train/intermediate_algebra/978.json,6,y,n,,Now let's try $f(0)=1$.
+train,train/intermediate_algebra/978.json,7,n,y,,Ok. Let's try $f(x)=2^x$ for all values of $x$.
 train,train/number_theory/105.json,4,y,n,,So we divide 111 by 60 and get 1 hour and 51 minutes.
 train,train/number_theory/1073.json,1,y,n,,"In order to solve this congruence, we need to isolate $x$."
 train,train/number_theory/1073.json,2,n,y,,"To do that, let's first subtract the constant term from both sides. We get $34x+6-6\equiv 2-6\pmod{20}$, which simplifies to $34x\equiv -4\pmod{20}$."
 train,train/number_theory/1073.json,6,n,y,,"Equivalently, $7x=10n'-2$ with $n'=n-1$."
 train,train/number_theory/1073.json,7,n,y,,Or $7x\equiv -2 \mod 10$.
+train,train/number_theory/1154.json,11,y,n,,So the remainder when 9^1995 is divided by 7 is...
+train,train/number_theory/1154.json,12,n,y,,"The 1995th number in the sequence: 2, 4, 1, 2, 4, 1, 2, 4, 1, 2, 4, 1."
+train,train/number_theory/1154.json,13,n,y,,The 1995th number in that sequence is 2.
+train,train/number_theory/1167.json,11,n,y,,So $|P_a| + |P_b| < 2|P_b|$ and then $35 < 2|P_b|$ and then $|P_b| > 17$.
+train,train/number_theory/1237.json,7,y,n,,"And we can write the greatest common divisor of $4T_n$ and $n-1$ as $\gcd(2n(n+1),n-1)$."
+train,train/number_theory/1237.json,9,y,n,,We can start by finding the remainder when we divide $2n(n+1)$ by $n-1$.
+train,train/number_theory/1237.json,14,n,y,,"So the greatest possible value of the greatest common divisor of $4T_n$ and $n-1$ is $\boxed{4}$.
+
+# Answer
+
+4"
 train,train/number_theory/1244.json,7,n,y,,"That's correct. We should only get the number of solutions, not the values. How can we calculate this?"
 train,train/number_theory/134.json,9,y,n,,So we need to find the greatest common divisor of $11910$ and $12110$.
 train,train/number_theory/134.json,13,y,n,,"So the greatest common divisor is 2Ã—5 = 10.
@@ -265,6 +627,8 @@ train,train/number_theory/134.json,13,y,n,,"So the greatest common divisor is 2Ã
 10"
 train,train/number_theory/158.json,1,y,n,,What is $-1111$ modulo 9?
 train,train/number_theory/158.json,5,y,n,,And what is $-1111+9k$ modulo 9 when $k=124$?
+train,train/number_theory/190.json,3,n,y,,"Right, and we know that the first number that satisfies this is $11*1+6=17$."
+train,train/number_theory/190.json,10,n,y,,So there are 91 integers $k$ that satisfy the inequality.
 train,train/number_theory/199.json,1,n,y,,So let's write down the first few powers of 5.
 train,train/number_theory/199.json,5,n,y,,Right. So we see that the last digit of all the powers of 5 is 5.
 train,train/number_theory/199.json,8,n,y,,Right. So we need to multiply 5 by itself 137 times. Let's do it one step at a time. We start with 5.
@@ -274,16 +638,31 @@ train,train/number_theory/199.json,17,y,n,,"Right. So $5^{137}$ modulo 8 is the 
 
 5"
 train,train/number_theory/24793.json,4,y,n,,Let's look for the four-digit integers congruent to $1 (mod 23)$.
+train,train/number_theory/248.json,4,y,n,,Let's try a few numbers and see if we can find a pattern.
+train,train/number_theory/248.json,8,n,y,,"But if $n=4$, then $13n = 52$, which is $\boxed{5}$ more than a multiple of 9."
+train,train/number_theory/248.json,9,n,y,,But 52 is 7 more than a multiple of 9
+train,train/number_theory/248.json,13,n,y,,"If n=7, then 13n=91, which is 1 more than a multiple of 9."
 train,train/number_theory/28.json,1,n,y,,"We can start by applying the Pythagorean theorem to the numbers 60, 221, and 229."
 train,train/number_theory/28.json,3,n,y,,Observe that $450=221+229$.
 train,train/number_theory/28.json,10,y,n,,We can calculate $60^2 \pmod{3599}$.
 train,train/number_theory/28.json,14,y,n,,A number $n$ is the multiplicative inverse of $450$ modulo $3599$ if $450\cdot n \equiv 1 \pmod{3599}$.
+train,train/number_theory/294.json,3,n,y,,The prime factorization of $4125$ is $3*5^3*11$.
+train,train/number_theory/294.json,8,n,y,,"Right, so we need to go up to $n=15$."
 train,train/number_theory/306.json,1,y,n,,Let's first find the product of the list PQRS. We know that the product of a four-letter list is the product of the values of its four letters.
 train,train/number_theory/306.json,6,n,y,,The prime factorization of $16\cdot 18$ is $2^5 \cdot 3^2$
+train,train/number_theory/375.json,2,n,y,,$7! = 2^4 * 3^2 * 5 * 7$.
+train,train/number_theory/378.json,1,n,y,,$\frac{n+18}{n}=1+\frac{18}{n}$.
+train,train/number_theory/378.json,3,n,y,,"The factors of 18 are 1, 2, 3, 6, 9, and 18."
+train,train/number_theory/419.json,15,y,n,,So the smallest value of $n$ that is greater than $10$ is $27$.
 train,train/number_theory/469.json,6,y,n,,"Well, let's use the Euclidean algorithm to find the greatest common divisor of $3n + 4$ and $n$."
 train,train/number_theory/469.json,8,y,n,,So now we need to find the greatest common divisor of $n$ and $4$.
 train,train/number_theory/469.json,9,n,y,,"But 4 has only 1, 2, and 4 as factors"
 train,train/number_theory/469.json,10,y,n,,"So the greatest common divisor must be 4, 2, or 1."
+train,train/number_theory/474.json,2,y,n,,First we need to find the remainder when we divide $3a^3+a^2+4a+57$ by $a$.
+train,train/number_theory/474.json,5,n,y,,That's just $0$.
+train,train/number_theory/540.json,1,y,n,,Let's start by reducing $1234 \pmod{7}$.
+train,train/number_theory/540.json,4,y,n,,Now we just need to solve $17n \equiv 2 \pmod{7}$.
+train,train/number_theory/540.json,5,y,n,,"Right. Well, $17 \equiv 3 \pmod{7}$, so the equation simplifies to $3n \equiv 2 \pmod{7}$."
 train,train/number_theory/555.json,2,n,y,,"Let's start with 10, since 10 - 1 = 9 which is divisible by 3 and 10 is the first two-digit positive integer."
 train,train/number_theory/555.json,3,y,n,,Then we have to find the next smallest two-digit positive integer congruent to 1 mod 3.
 train,train/number_theory/555.json,7,y,n,,"Now, we have to count all of the numbers in that list."
@@ -300,28 +679,90 @@ train,train/number_theory/7061.json,3,n,y,,"No, it is actually $0.\overline{abc}
 train,train/number_theory/7061.json,8,y,n,,"So we just need to find the sum of all possible values of $a$, $b$, and $c$."
 train,train/number_theory/7061.json,9,n,y,,"$a$ can take any value between $0$ and $9$ inclusive, and by symmetry, there is an equal number of combinations $abc$ for which $a$ takes a particular value."
 train,train/number_theory/7061.json,13,y,n,,So the sum of all possible values of $abc$ is $45*100+45*10+45=45*111=4995$.
+train,train/number_theory/725.json,2,y,n,,Right. So let's write down the prime factorization of 1000.
+train,train/number_theory/734.json,2,n,y,,"The first few are 12, 18, 20, 24, 30, 36...."
+train,train/number_theory/74.json,1,y,n,,We can start by finding the divisors of 42.
+train,train/number_theory/74.json,2,n,y,,"42 has 3 prime factors: 2, 3, and 7."
+train,train/number_theory/74.json,7,y,n,,"Now, let's find the product of these divisors."
+train,train/number_theory/74.json,8,n,y,,But each of the divisors can be expresses as products of powers of the prime factors of 42
+train,train/number_theory/745.json,3,n,y,,"Right, and similarly for the base 5 representation, we have $5B + A$."
+train,train/number_theory/745.json,10,n,y,,"But the problem says the number is positive, so $A' > 0$."
+train,train/number_theory/745.json,13,n,y,,But we should check to make sure that there are no other values of A that work.
+train,train/number_theory/758.json,2,y,n,,Right. Now we have $3874x\equiv 724 \pmod{23}$.
+train,train/number_theory/758.json,8,n,y,,"Yes, so we just need to find the last three-digit number that satisfies this."
 train,train/number_theory/762.json,1,n,y,,The units digit of $21^6$ is $1$.
+train,train/number_theory/766.json,4,y,n,,"That is, by taking 0 or 1 factor of 2, 0 or 1 factor of 3, 0 or 1 factor of 5, and 0 or 1 factor of 7."
+train,train/number_theory/845.json,3,y,n,,And we want that number of factors to be odd.
+train,train/number_theory/845.json,4,n,y,,"Right. So looking at the prime factorization of a number, we want the exponents of the primes to be even."
+train,train/number_theory/9.json,4,n,y,,So the GCD is just 5.
 train,train/number_theory/91.json,3,y,n,,Now we need to isolate k. Let's subtract 6 from both sides.
 train,train/number_theory/91.json,6,n,y,,"Since $k$ is a positive integer, then $k^2$ must be a perfect square."
 train,train/number_theory/91.json,9,n,y,,"So $k^2$ could be 9. And if $k^2$ is 9, then $k$ could be 3."
+train,train/number_theory/935.json,1,y,n,,Let's calculate $1356 \pmod{22}$.
 train,train/number_theory/995.json,6,n,y,,"So, $626 \le x \le640$."
 train,train/number_theory/995.json,9,y,n,,We also know that x is divisible by 7.
+train,train/prealgebra/1021.json,6,n,y,,"Now, we can substitute. x/y=4/3 -> 28-y/y=4/3."
 train,train/prealgebra/1025.json,1,n,y,,"To find the median, we first have to order the list from least to greatest."
 train,train/prealgebra/1025.json,9,y,n,,So the mean is $\frac{x+12+14+38+45}{5}$.
 train,train/prealgebra/134.json,1,n,y,,So there are two things we need to calculate.
 train,train/prealgebra/134.json,2,y,n,,"First, we need to find the probability of flipping heads."
 train,train/prealgebra/134.json,4,y,n,,Now we need to find the probability of rolling a 2.
+train,train/prealgebra/1341.json,5,y,n,,"Now, we can add the two fractions."
+train,train/prealgebra/1341.json,7,n,y,,"Combining like terms, we get $\frac{-7x+8}{6}$."
+train,train/prealgebra/1358.json,3,y,n,,"Right, so we need to find the value of $t$ first."
+train,train/prealgebra/1406.json,5,n,y,,Now we can subtract. $\frac{32}{10} - \frac{45}{10} = \frac{32 - 45}{10} = -\frac{13}{10}$.
+train,train/prealgebra/1406.json,7,y,n,,Let's simplify the expression inside the other set of parentheses.
+train,train/prealgebra/1406.json,11,n,y,,Then we add. $\frac{33}{12} + \frac{20}{12} = \frac{33 + 20}{12} = \frac{53}{12}$.
+train,train/prealgebra/1406.json,15,y,n,,Now we just need to simplify.
+train,train/prealgebra/1406.json,16,n,y,,$53 \cdot -\frac{13}{10} \cdot \frac{12}{53} = \frac{53 \cdot -13 \cdot 12}{10 \cdot 53} = -\frac{13 \cdot 12}{10} = -\frac{156}{10} = -\frac{78}{5}$.
+train,train/prealgebra/1406.json,17,n,y,,"And since $\frac{78}{5}$ is equivalent to $15\frac{3}{5}$, our answer is $-15\frac{3}{5}$.
+
+# Answer
+
+-15\frac{3}{5}"
 train,train/prealgebra/1461.json,3,n,y,,So she lost 1/2 of the coins and found 4/5 of the coins that she lost.
 train,train/prealgebra/1461.json,4,y,n,,That means she found 4/5 * 1/2 = 4/10 = 2/5 of the coins.
+train,train/prealgebra/149.json,1,n,y,,The perimeter of a rectangle is simply the sum of all its sides.
+train,train/prealgebra/149.json,4,y,n,,So the ratio is $19/(2*19+2*11)$.
+train,train/prealgebra/149.json,7,y,n,,But we need to express our answer in the form $a:b$.
+train,train/prealgebra/1546.json,1,n,y,,Ok so first we need to expand the expression.
+train,train/prealgebra/1546.json,2,y,n,,Right. So $\frac{x}{3}+\frac{4}{5} < \frac{5}{3}$ is the same as $\frac{5x}{15} + \frac{12}{15} < \frac{25}{15}$.
+train,train/prealgebra/1546.json,14,n,y,,So $x$ must be less than $13/5$ but also greater than $2$.
+train,train/prealgebra/1546.json,15,y,n,,"So the largest integer $x$ is $2$.
+
+# Answer
+
+2"
 train,train/prealgebra/1581.json,5,y,n,,Now we need to figure out how many red buttons Carla removed from Jar A.
 train,train/prealgebra/1581.json,11,y,n,,Now let's find out how many buttons are in Jar B.
 train,train/prealgebra/1581.json,17,n,y,,This is because the probability of two independent events is the product of the probabilities of each event.
+train,train/prealgebra/1632.json,1,n,y,,"To calculate Fisher's overall average, we need to add his four scores and divide by 4."
+train,train/prealgebra/1632.json,2,y,n,,Let's call his fourth quarter score $x$.
+train,train/prealgebra/1632.json,3,n,y,,So his average is $\frac{82 + 77 + 75 + x}{4}$.
+train,train/prealgebra/1632.json,4,y,n,,We know that his average must be at least 83.
+train,train/prealgebra/1760.json,2,n,y,,Right. And we know that the cost for each of the original 3 friends decreased by $\$$11.00. So the new cost for each of the original 3 friends is $\frac{g}{3}-11$ dollars.
 train,train/prealgebra/2055.json,1,y,n,,"Ok, well we know the weight of the steer in kg, so we need to convert that to pounds."
 train,train/prealgebra/2055.json,3,n,y,,That's right. So 200 / 0.4536 = 441 pounds.
+train,train/prealgebra/216.json,2,n,y,,Now we can write two equations. One for the total perimeter and one for the total number of sides.
+train,train/prealgebra/216.json,4,n,y,,The second equation is $n + m = 6$ because a hexagon has six sides.
+train,train/prealgebra/216.json,7,n,y,,Now we can subtract the first equation from the second and get $5n + 5m - 5n - 6m = 30 - 34$ which simplifies to $-m = -4$.
+train,train/prealgebra/289.json,2,y,n,,How far along is it?
+train,train/prealgebra/289.json,3,n,y,,"It's 25 minutes out of 60, so it's 25/60=5/12 of the way from the 12 to the 1."
+train,train/prealgebra/289.json,4,y,n,,So what fraction of the angle is it from the 12 to the 1?
+train,train/prealgebra/289.json,5,n,y,,There are 12 hours on a clock so there are 360/12=30 degrees per hour.
+train,train/prealgebra/289.json,6,y,n,,So how many degrees is the hour hand from the 12?
+train,train/prealgebra/289.json,10,y,n,,So how many degrees is that?
+train,train/prealgebra/289.json,15,y,n,,So what's the angle between the hands?
+train,train/prealgebra/289.json,16,n,y,,We need to subtract the degrees the hour hand is from the 12 from the degrees the minute hand is from the 12.
 train,train/prealgebra/376.json,2,n,y,,Here's what I got: $0.\overline{714285}$.
 train,train/prealgebra/376.json,3,y,n,,"I agree. Because the smallest repeating block is $714285$, we just need to find the number of digits in this block."
 train,train/prealgebra/409.json,11,y,n,,But we need to find the greatest common factor of 20 and 24.
 train,train/prealgebra/472.json,5,y,n,,"Let's calculate $\frac{1}{4},\frac{1}{5},\frac{1}{6},\frac{1}{7},\frac{1}{8}$ as decimal numbers."
+train,train/prealgebra/491.json,3,y,n,,So we just have to compare $\frac{1}{4}+\frac{1}{3}$ and $\frac{1}{4}+\frac{1}{8}$.
+train,train/prealgebra/491.json,4,n,y,,We don't need to find a common denominator to figure out which of these is bigger.
+train,train/prealgebra/491.json,5,n,y,,"Right. Since $\frac{1}{3}$ is bigger than $\frac{1}{8}$, $\frac{1}{4}+\frac{1}{3}$ will be bigger than $\frac{1}{4}+\frac{1}{8}$."
+train,train/prealgebra/491.json,7,y,n,,Now we just have to simplify it.
+train,train/prealgebra/491.json,10,n,y,,We can then rewrite $\frac{1}{4}+\frac{1}{3}$ as $\frac{3}{12}+\frac{4}{12}$.
 train,train/prealgebra/524.json,1,y,n,,Let's start by looking at $\frac{1}{(\frac{1}{2})^{1}}$.
 train,train/prealgebra/524.json,2,n,y,,"$(\frac{1}{2})^{1}$ is just $\frac{1}{2}$. So, $\frac{1}{(\frac{1}{2})^{1}}$ is equal to 2."
 train,train/prealgebra/524.json,3,y,n,,What about $\frac{1}{(\frac{1}{2})^{2}}$?
@@ -330,13 +771,19 @@ train,train/prealgebra/524.json,5,y,n,,Right. Now we need to simplify $\frac{1}{
 train,train/prealgebra/524.json,6,n,y,,"$(\frac{1}{2})^{3}$ is $\frac{1}{8}$, so $\frac{1}{(\frac{1}{2})^{3}}$ is equal to 8."
 train,train/prealgebra/524.json,9,y,n,,"Finally, we need to divide 1 by 14."
 train,train/prealgebra/542.json,1,y,n,,Let's call the number of sides of the polygon x.
+train,train/prealgebra/545.json,5,n,y,,The smallest integer greater than $\frac{13}{9}$ is $2$.
+train,train/prealgebra/545.json,10,n,y,,The smallest integer greater than $\frac{91}{9}$ is $11$.
 train,train/prealgebra/559.json,5,n,y,,"But since 60 minutes is equivalent to 1 hour, then the total time that he drove is 12 hours."
 train,train/prealgebra/560.json,7,n,y,,And the height of the right triangle is $15-6=9$.
 train,train/prealgebra/560.json,8,y,n,,So now we need to find the length of the hypotenuse of a right triangle with base 12 and height 9.
+train,train/prealgebra/601.json,1,y,n,,There are 10 two-digit positive integers that have a 7 as their tens digit.
+train,train/prealgebra/601.json,2,y,n,,And there are 9 two-digit positive integers that have a 7 as their ones digit.
 train,train/prealgebra/626.json,1,y,n,,Let's call the lowest score x.
 train,train/prealgebra/626.json,4,n,y,,"So the total of all 12 scores is 12 * 82, which is 984."
 train,train/prealgebra/626.json,7,n,y,,"So the total of those 10 scores is 10 * 84, which is 840."
 train,train/prealgebra/644.json,3,y,n,,Right. So we can use the combinations formula.
+train,train/prealgebra/711.json,1,n,y,,"The median of the set is the middle number. Since the median is 4, the middle number is 4."
+train,train/prealgebra/711.json,5,n,y,,"The equation would be $1 + 4 + x = 12$, which simplifies to $5 + x = 12$."
 train,train/prealgebra/731.json,7,n,y,,Right. Let's try to fit the $2\times 3$ rectangle into a $4\times 4$ square.
 train,train/prealgebra/731.json,8,n,y,,"We can put the $2\times 3$ rectangle down first, and then fit the $3\times 4$ rectangle next to it."
 train,train/prealgebra/731.json,10,n,y,,"So a $4\times 4$ square is too small, but a $5\times 5$ square works."
@@ -349,19 +796,72 @@ train,train/prealgebra/762.json,2,n,y,,"Since the base is $1$, it remains $1$ ra
 train,train/prealgebra/762.json,3,y,n,,That's correct. So $-1^{2004} = -1$.
 train,train/prealgebra/762.json,12,y,n,,That's correct. So $-1^{2007} = -1$.
 train,train/prealgebra/762.json,13,y,n,,And now we can add up all the terms: $-1 + (-1) + 1 -1$ which is $-2$.
+train,train/prealgebra/766.json,5,n,y,,"And since a rhombus has 4 sides, the perimeter is just $4\sqrt{117}$"
 train,train/prealgebra/772.json,3,n,y,,So we have $15x - 14x = -2 - 10 + 2$.
 train,train/prealgebra/772.json,4,y,n,,Now we can just solve for x.
+train,train/prealgebra/788.json,2,n,y,,And Andrew has 17 - 9 = 8 albums that are only in his collection.
+train,train/prealgebra/788.json,4,n,y,,"So together, Andrew and John have 8 + 9 + 6 = 23 albums."
+train,train/prealgebra/790.json,3,n,y,,"Ok, let's start with 24. The prime factorization of 24 is 2*2*2*3."
+train,train/prealgebra/790.json,4,n,y,,"Now let's find the prime factorization of 90. 90 is divisible by 2 one time, by 3 two times, and by 5 one time."
+train,train/prealgebra/790.json,7,n,y,,That means the least common multiple will have 2*2*2*3*3*5.
+train,train/prealgebra/883.json,1,y,n,,We can start by moving everything to one side of the inequality.
+train,train/prealgebra/883.json,4,y,n,,"To solve for x, we need to divide both sides by -1."
+train,train/prealgebra/883.json,5,n,y,,"Right. But since we are dividing by a negative number, we should reverse the inequality."
 train,train/prealgebra/895.json,3,n,y,,Right. Now we need to remember that one dozen is equal to 12.
+train,train/precalculus/1001.json,7,n,y,,"That's right. So $32m^2=18$, so $m^2=\frac{9}{16}$, so $m=\pm\frac{3}{4}$."
+train,train/precalculus/1001.json,14,y,n,,"Since we know $m$, we can find the direction vector of the line."
+train,train/precalculus/1001.json,15,n,y,,"That's right. The direction vector of $y=mx$ is $\begin{pmatrix} 1 \\ m \end{pmatrix}$, so the direction vector of the line is $\begin{pmatrix} 1 \\ -\frac{3}{4} \end{pmatrix} = \boxed{\begin{pmatrix} 4 \\ -3 \end{pmatrix}}$.
+
+# Answer
+
+\begin{pmatrix} 4 \\ -3 \end{pmatrix}"
+train,train/precalculus/1054.json,2,y,n,,"So, $\cot A \cdot \cot C = \frac{1}{2} \Longrightarrow \cot A \cdot \frac{1}{\tan C} = \frac{1}{2} \Longrightarrow \cot A = \frac{\tan C}{2}$."
+train,train/precalculus/1054.json,3,y,n,,"And similarly, $\cot B \cdot \cot C = \frac{1}{18} \Longrightarrow \cot B \cdot \frac{1}{\tan C} = \frac{1}{18} \Longrightarrow \cot B = \frac{\tan C}{18}$."
 train,train/precalculus/1089.json,1,n,y,,Let's start by letting $\mathbf{v} = \begin{pmatrix} a \\ b \end{pmatrix}$.
 train,train/precalculus/1089.json,5,n,y,,"If $a = 2b$, then $k = 1 + \frac{8b}{a} = 1 + \frac{8b}{2b} = 1 + 4 = 5$.  If $a = -2b$, then $k = 1 + \frac{8b}{a} = 1 - 4 = -3$."
+train,train/precalculus/129.json,3,y,n,,We can plug in the values we know to find $\|\operatorname{proj}_{\bold{w}} \bold{v}\|$.
+train,train/precalculus/129.json,6,n,y,,"And therefore, the length of the projection of $\bold{v}$ onto $\bold{w}$ is $\frac{10}{49} * 7$ which is $\frac{70}{49}$."
+train,train/precalculus/132.json,4,y,n,,Now we just need to find the magnitude of this vector.
+train,train/precalculus/286.json,1,y,n,,"To compute a determinant, we can expand along any row or column."
+train,train/precalculus/286.json,5,n,y,,"So the determinant of the original matrix is
+\[(1) \cdot (3) - (-3) \cdot (4) + (3) \cdot (-20) = 3 + 12 - 60 = -45.\]"
+train,train/precalculus/498.json,4,y,n,,So $\alpha\begin{pmatrix} x \\ y \end{pmatrix}=\begin{pmatrix} \frac{4}{29} \\ -\frac{10}{29} \end{pmatrix}$.
+train,train/precalculus/498.json,6,y,n,,We can see that $\alpha x=\frac{4}{29}$ and $\alpha y=-\frac{10}{29}$.
+train,train/precalculus/498.json,7,n,y,,"And dividing the second equation by the first, we get that $\frac{y}{x}=-\frac{10}{4}=-\frac{5}{2}$.
+
+# Answer
+
+-\frac{5}{2}"
+train,train/precalculus/527.json,6,n,y,,And we know that $\tan(A+B)=\frac{\tan A+\tan B}{1-\tan A\tan B}$.
+train,train/precalculus/527.json,9,y,n,,Now we expand.
+train,train/precalculus/527.json,10,n,y,,"We expand the third row. The problem looks more symmetric that way, and it may save us some calculational effort."
+train,train/precalculus/527.json,12,y,n,,We have $\begin{vmatrix} X & 1  & 1 \\ 1 & Y & 1 \\ 1 & 1 & Z \end{vmatrix}=XYZ+2-X-Y-Z$.
+train,train/precalculus/527.json,13,n,y,,Then our determinant is $\left(-\frac{\tan A+\tan B}{1-\tan A\tan B}\right)\tan B\tan C+2-\tan A-\tan B-\left(-\frac{\tan A+\tan B}{1-\tan A\tan B}\right)$.
+train,train/precalculus/527.json,14,n,y,,"No, it's actually  $\left(-\frac{\tan A+\tan B}{1-\tan A\tan B}\right)\tan B\tan A+2-\tan A-\tan B-\left(-\frac{\tan A+\tan B}{1-\tan A\tan B}\right)$."
+train,train/precalculus/527.json,15,n,y,,"Right. We can simplify this to $\boxed{2}$.
+
+# Answer
+
+2"
+train,train/precalculus/556.json,4,n,y,,"And for the dilation, we can use the fact that dilations centered at the origin are just multiplication by a constant, so this transformation is just multiplication by $\sqrt{2}$."
+train,train/precalculus/556.json,5,n,y,,Right. So the overall transformation is multiplication by $\left(\frac{\sqrt{2}}{2}+i\frac{\sqrt{2}}{2}\right)\sqrt{2}$.
+train,train/precalculus/556.json,6,y,n,,"So the resulting complex number is $-3-8i$ times that constant, which is $\left(-3-8i\right)\left(\frac{\sqrt{2}}{2}+i\frac{\sqrt{2}}{2}\right)\sqrt{2}$."
 train,train/precalculus/586.json,3,n,y,,"In other words, $r=\sqrt{x^2+y^2}$."
 train,train/precalculus/586.json,11,n,y,,"And remember that since we're in the third quadrant, $\theta$ must be between $\pi$ and $\frac{3\pi}{2}$."
 train,train/precalculus/586.json,14,n,y,,"This means the line segment from the point $(-2,-2\sqrt{3})$ to $(0,0)$ makes an angle measuring $\frac{\pi}{3}$ with the x-axis"
 train,train/precalculus/586.json,15,n,y,,"So $\theta=\frac{4\pi}{3}$. Finally, the $z$-coordinate is simply the $z$-coordinate of the point in rectangular coordinates."
+train,train/precalculus/618.json,8,n,y,,The cross product is $\begin{pmatrix} 1 \\ 2 \\ 3 \end{pmatrix} \times \begin{pmatrix} 2 \\ -2 \\ 0 \end{pmatrix} = \begin{pmatrix} 6 \\ 6 \\ -6 \end{pmatrix}$
+train,train/precalculus/618.json,11,y,n,,"We were given that our plane passes through $(-1,1,1)$. So we can plug this into our equation to get $a - b + c = d$."
+train,train/precalculus/618.json,12,n,y,,"We also know that the normal vector of the plane is $\begin{pmatrix} 6 \\ 6 \\ -6 \end{pmatrix}$. So $a = 6$, $b = 6$, and $c = -6$."
 train,train/precalculus/629.json,7,y,n,,So now we just need to find the position at $t = 3$.
 train,train/precalculus/769.json,2,y,n,,And we should start by changing the $\cot$ to a $\tan$ since the other terms are all $\tan$ terms.
 train,train/precalculus/769.json,10,y,n,,"Continuing to use the identity $\tan a - \cot a = -2 \cot 2a$, we can simplify further to $-4 \cot 4x + 4 \tan 4x + 8 \cot 8x + \cot x$."
 train,train/precalculus/769.json,11,y,n,,"And once again, we use the same identity to obtain $-8\cot8x + 8\cot 8x + \cot x$."
+train,train/precalculus/867.json,3,n,y,,"The magnitude of that is $\left\|-\frac{3}{25} \bold{w}\right\| = \left|-\frac{3}{25}\right| \|\bold{w}\| = \boxed{\frac{3}{5}}$.
+
+# Answer
+
+\frac{3}{5}"
 train,train/precalculus/869.json,2,y,n,,"That's true.  So if the point $(10,3)$ has polar coordinates $(r, \theta)$, then we can say that $r \cos \theta = 10$ and $r \sin \theta = 3$."
 train,train/precalculus/869.json,3,n,y,,Let's square the first equation and double the second equation.  That will give us the equations we need to find the answer to the problem.
 train,train/precalculus/869.json,8,n,y,,"$\cos 2 \theta = \cos^2 \theta - \sin^2 \theta$, and $\sin 2 \theta = 2 \sin \theta \cos \theta$."
@@ -372,6 +872,12 @@ train,train/precalculus/869.json,14,n,y,,"The rectangular coordinates of the poi
 
 (91, 60)"
 train,train/precalculus/891.json,5,n,y,,We get $\cos^2 x \cos^2 y - 2 \cos x \cos y \sin x \sin y + \sin^2 x \sin^2 y$.
+train,train/precalculus/931.json,1,n,y,,Let's start by finding the projection of the vector $\begin{pmatrix} 1 \\ 0 \\ 0 \end{pmatrix}$ onto plane $P.$
+train,train/precalculus/931.json,4,n,y,,Let's subtract this from the identity matrix.
+train,train/precalculus/95.json,9,y,n,,"So
+\[10y = -\frac{145}{2} - 25x,\]or
+\[y = -\frac{145}{20} - \frac{5}{2} x.\]"
+train,train/precalculus/971.json,7,n,y,,So the answer is $1 \cdot (x^2 + xy + y^2) + x \cdot (x) + y \cdot (-y)$.
 test,test/algebra/893.json,2,n,y,,The product when expanded is $-2 a - 10 t + a b t - 6 t^2 + 4 a t^2 + 5 b t^2 + 20 t^3 + 3 b t^3 + 12 t^4$
 test,test/algebra/893.json,8,n,y,,Now let's substitute this value for $a$ into the fourth equation. This gives us $-10 + -3 b = -16$.
 test,train/algebra/124.json,7,n,y,,"Right. So that means that $a = 1$, $b = -16$, and $c = 60$."

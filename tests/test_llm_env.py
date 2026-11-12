@@ -390,9 +390,11 @@ class LLMTutorEnvTests(unittest.TestCase):
             problems = hard_set.select()
             again = hard_set.select()
             self.assertEqual(hard_set.name(), "mixed")
-        self.assertEqual((len(problems["train"]), len(problems["test"])), (160, 40))
         entries = [entry for split in problems.values() for entry in split]
-        self.assertEqual(len({entry["id"] for entry in entries}), 200)
+        self.assertEqual(len(problems["test"]), 40)
+        self.assertGreater(len(entries), 400)
+        self.assertEqual(len({entry["id"] for entry in entries}), len(entries))
+        self.assertFalse({entry["id"] for entry in entries} & set(hard_set.FLAWED))
         self.assertEqual({entry["level"] for entry in entries}, {3, 4, 5})
         self.assertGreater(len({entry["subject"] for entry in entries}), 2)
         self.assertEqual(
