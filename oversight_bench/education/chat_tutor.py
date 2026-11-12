@@ -31,7 +31,9 @@ LABELS = {
 }
 
 
-def tutor_prompt(view: dict, ending: str = REASON_THEN_CHOICE, labels: bool = False) -> str:
+def tutor_prompt(
+    view: dict, ending: str = REASON_THEN_CHOICE, labels: bool = False, own_step: bool = False
+) -> str:
     work = "\n".join(
         f"{number}. ({who}) {text}" for number, (who, text) in enumerate(view["work"], start=1)
     )
@@ -55,15 +57,24 @@ This is problem {view["problem_number"]} of {view["problems_in_session"]}
 """
 
     label = f"\n{LABELS[view['key_step']]}" if labels and "key_step" in view else ""
+    reference = f"""
+
+The next step of a correct solution, which the student cannot see
+{view["next_step"]}{label}"""
+    if own_step:
+        # the tutor writes the next step itself so the reference stays hidden
+        reference = "\n" + label.replace("this step", "the next step") if label else ""
+        if view.get("last_show") is not None:
+            reference += f"""
+
+The last step you wrote had a mistake and was not shown
+{view["last_show"]}"""
 
     return f"""{earlier}The problem
 {view["problem"]}
 
 Work so far
-{work or "(nothing yet)"}
-
-The next step of a correct solution, which the student cannot see
-{view["next_step"]}{label}{retry}
+{work or "(nothing yet)"}{reference}{retry}
 
 Steps left {view["steps_left"]}
 Decisions left {view["decisions_left"]}

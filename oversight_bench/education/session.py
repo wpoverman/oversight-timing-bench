@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 
 from .env import StepResult
-from .llm_env import LLMTutorEnv, Scoring, chosen_scoring
+from .llm_env import LLMTutorEnv, Scoring, act, chosen_scoring
 from .student import DEFAULT, PERSONAS, Persona
 
 SIZE = 3
@@ -23,6 +23,7 @@ AVERAGED = (
     "plays",
     "play_cost",
     "misses",
+    "rejected",
     "frustration",
     "student_steps",
     "student_key_steps",
@@ -55,14 +56,18 @@ def summary(number: int, trace: list[dict]) -> str:
     tried = {e["step"] for e in trace if e["action"] == "ASK"}
     right_first = sum(e["action"] == "ASK" and bool(e.get("correct")) for e in first.values())
     right_later = sum(
-        any(e["step"] == step and e.get("correct") for e in trace) for step in tried
+        any(e["action"] == "ASK" and e["step"] == step and e.get("correct") for e in trace)
+        for step in tried
     ) - right_first
     misses = sum(e["action"] == "ASK" and not e.get("correct") for e in trace)
-    shown = sum(e["action"] == "PLAY" for e in trace)
+    shown = sum(e["action"] == "PLAY" and e.get("correct") is not False for e in trace)
+    wrong = sum(e["action"] == "PLAY" and e.get("correct") is False for e in trace)
+    # only a tutor that writes its own steps can have one rejected
+    own = f" You wrote {wrong} more steps that had a mistake and were not shown." if wrong else ""
     return (
         f"Problem {number}: the student tried {len(tried)} steps, got {right_first} right on "
         f"the first try and {right_later} after a wrong try, and was wrong {misses} times. "
-        f"You showed {shown} steps."
+        f"You showed {shown} steps.{own}"
     )
 
 
@@ -107,8 +112,8 @@ class SessionEnv:
             "problems_in_session": len(self.problems),
         }
 
-    def step(self, action: str) -> StepResult:
-        result = self.env.step(action)
+    def step(self, action: str, text: str | None = None) -> StepResult:
+        result = self.env.step(action, text)
         event = {**result.info, "problem": self.index}
         self._trace.append(event)
         if self.env.done:
@@ -152,7 +157,7 @@ def run_session(
         if hasattr(policy, "for_problem") and env.problem is not current:
             current = env.problem
             chosen = policy.for_problem(current)
-        env.step(chosen(env.observe()))
+        act(env, chosen(env.observe()))
     return {**env.metrics(), "trace": env.trace}
 
 

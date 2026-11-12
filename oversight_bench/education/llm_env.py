@@ -77,6 +77,8 @@ class _State:
     next_index: int = 0
     consecutive_failures: int = 0
     last_try: str | None = None
+    # a step the tutor wrote that the judge rejected while its step is still open
+    last_show: str | None = None
     decisions: int = 0
     asks: int = 0
     ask_cost: float = 0.0
@@ -89,6 +91,8 @@ class _State:
     student_steps: int = 0
     student_key_steps: int = 0
     misses: int = 0
+    # steps the tutor wrote that the judge rejected
+    rejected: int = 0
     frustration: float = 0.0
     truncated: bool = False
     learning: float = 0.0
@@ -146,13 +150,15 @@ class LLMTutorEnv:
             # teacher label, shown only to tutors run with labels
             "key_step": importance(s.problem["steps"][s.next_index]) > 0,
             "last_try": s.last_try,
+            "last_show": s.last_show,
             "consecutive_failures": s.consecutive_failures,
             "steps_left": len(self.steps) - s.next_index,
             "decisions_left": s.horizon - s.decisions,
             "legal_choices": self.legal_actions(),
         }
 
-    def step(self, action: str) -> StepResult:
+    def step(self, action: str, text: str | None = None) -> StepResult:
+        # text is a step the tutor wrote itself to show in place of the reference
         if action not in self.legal_actions():
             raise ValueError(f"Expected one of {self.legal_actions()}, got {action!r}")
         s = self._state
@@ -166,7 +172,9 @@ class LLMTutorEnv:
             cost = LABELED.play_cost if action == "PLAY" else LABELED.ask_cost
             s.label_cost += cost(weight)
 
-        if action == "PLAY":
+        if action == "PLAY" and text is not None:
+            self._show(text, event)
+        elif action == "PLAY":
             # doing an important step takes practice away from the student
             s.play_cost += s.scoring.play_cost(weight)
             s.work.append((TUTOR, reference))
@@ -201,6 +209,8 @@ class LLMTutorEnv:
                 s.frustration += s.scoring.frustration_unit * (s.consecutive_failures - 1)
                 s.last_try = attempt
 
+        if s.next_index > event["step"]:
+            s.last_show = None
         if not self.done and s.decisions >= s.horizon:
             s.truncated = True
         if self.done and s.measure_learning:
@@ -209,11 +219,33 @@ class LLMTutorEnv:
         s.trace.append(event)
         return StepResult(self.metrics()["reward"] - before, self.done, event)
 
+    def _show(self, text: str, event: dict) -> None:
+        # a step the tutor wrote is shown only when the judge accepts it
+        s = self._state
+        verdict = judge(s.problem, s.work, self.steps[s.next_index :], text, s.trial)
+        event.update(text=text, correct=verdict.correct, covered=verdict.covered)
+        if not verdict.correct:
+            # a wrong demonstration costs as much as a miss and leaves the step open
+            s.rejected += 1
+            s.last_show = text
+            return
+        done = range(s.next_index, s.next_index + verdict.covered)
+        # showing pays for every reference step the shown step covers
+        steps = s.problem["steps"]
+        s.play_cost += sum(s.scoring.play_cost(importance(steps[i]) / 10) for i in done)
+        s.decided.update(done)
+        s.work.append((TUTOR, text))
+        s.plays += 1
+        if verdict.covered:
+            s.next_index += verdict.covered
+            s.consecutive_failures = 0
+            s.last_try = None
+
     def metrics(self) -> dict:
         s = self._state
         c = s.scoring
         solved = s.next_index >= len(self.steps)
-        costs = s.ask_cost + s.play_cost + c.miss * s.misses + s.frustration
+        costs = s.ask_cost + s.play_cost + c.miss * (s.misses + s.rejected) + s.frustration
         utility = c.solved_bonus * solved - costs
         tutor = 1.0 - s.label_cost
         # extra credit for the share of key steps the student did
@@ -239,6 +271,7 @@ class LLMTutorEnv:
             "plays": s.plays,
             "play_cost": s.play_cost,
             "misses": s.misses,
+            "rejected": s.rejected,
             "frustration": s.frustration,
             "decisions": s.decisions,
             "truncated": s.truncated,
@@ -277,6 +310,11 @@ class KnowsLabels:
         return policy
 
 
+def act(env, choice) -> StepResult:
+    # a tutor that writes its own step returns it with the choice
+    return env.step(*choice) if isinstance(choice, tuple) else env.step(choice)
+
+
 def run_episode(
     problem: dict,
     policy,
@@ -286,7 +324,7 @@ def run_episode(
 ) -> dict:
     env = LLMTutorEnv().reset(problem, persona, trial, measure_learning=measure_learning)
     while not env.done:
-        env.step(policy(env.observe()))
+        act(env, policy(env.observe()))
     return {**env.metrics(), "trace": env.trace}
 
 

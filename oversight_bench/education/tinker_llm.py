@@ -19,7 +19,16 @@ from ..tinker_loop import (
 )
 from . import hard_set
 from .chat_tutor import SYSTEM, tutor_prompt
-from .llm_env import SCORINGS, KnowsLabels, chosen_reward, chosen_scoring, try_once
+from .llm_env import SCORINGS, KnowsLabels, act, chosen_reward, chosen_scoring, try_once
+from .own_step import (
+    STEP_THEN_CHOICE,
+    STEP_TOKENS,
+    choice_start,
+    chosen_own_step,
+    chosen_update,
+    factored_datum,
+    parse_reply,
+)
 from .rule_scores import report, score, stored
 from .session import STUDENTS, SessionEnv, chosen_size, chosen_students, score_sessions
 from .student import Persona, chosen_persona
@@ -50,12 +59,20 @@ RESUME_SETTINGS = (
     "reward",
     "credit",
     "labels",
+    "own_step",
+    "update",
     "sets",
     "seed",
 )
 
 # runs saved before a setting existed used these
-OLD_SETTINGS = {"credit": "episode", "labels": False, "sets": 1}
+OLD_SETTINGS = {
+    "credit": "episode",
+    "labels": False,
+    "sets": 1,
+    "own_step": False,
+    "update": "joint",
+}
 
 # pushes the model away from replies that are not ASK or PLAY
 INVALID_ADVANTAGE = -1.0
@@ -87,18 +104,27 @@ ONE_WORD = "Reply with exactly one word, ASK or PLAY."
 ARTIFACTS = Path("artifacts")
 
 
-def prompt_text(view: dict, labels: bool = False) -> str:
+def prompt_text(view: dict, labels: bool = False, own_step: bool = False) -> str:
     # same public view and goals as the chat model tutor
-    return f"{SYSTEM}\n\n{tutor_prompt(view, ONE_WORD, labels)}"
+    ending = STEP_THEN_CHOICE if own_step else ONE_WORD
+    return f"{SYSTEM}\n\n{tutor_prompt(view, ending, labels, own_step)}"
 
 
 class QwenTutor:
     # samples ASK or PLAY and keeps the tokens for the update
     def __init__(
-        self, sampling, tokenizer, seed: int = 0, temperature: float = 1.0, labels: bool = False
+        self,
+        sampling,
+        tokenizer,
+        seed: int = 0,
+        temperature: float = 1.0,
+        labels: bool = False,
+        own_step: bool = False,
     ):
         self.sampling = sampling
         self.labels = labels
+        # writes the step it may show before it chooses
+        self.own_step = own_step
         self.tokenizer = tokenizer
         self.seed = seed
         self.temperature = temperature
@@ -111,15 +137,17 @@ class QwenTutor:
         self.invalid: list[dict] = []
         self.fallbacks = 0
 
-    def __call__(self, view: dict) -> str:
+    def __call__(self, view: dict) -> str | tuple[str, str]:
         legal = list(view["legal_choices"])
-        if legal == ["PLAY"]:
+        # a tutor that writes the step still writes it when a show is the only choice
+        if legal == ["PLAY"] and not self.own_step:
             return "PLAY"
-        prompt = render_nonthinking_prompt(self.tokenizer, prompt_text(view, self.labels))
+        text = prompt_text(view, self.labels, self.own_step)
+        prompt = render_nonthinking_prompt(self.tokenizer, text)
         for _ in range(MAX_TRIES):
             sample = self._sample(prompt)
             try:
-                action = parse_choice(sample["reply"], legal, stop_reason=sample["stop_reason"])
+                action, step = self._read(sample, legal)
             except InvalidModelReply:
                 self.invalid.append(sample)
                 continue
@@ -130,18 +158,25 @@ class QwenTutor:
                 view["consecutive_failures"],
             )
             self.rows.append({**sample, "action": action, "state": state})
-            return action
+            return (action, step) if self.own_step else action
 
         # counted and replaced so a long run keeps going
         self.fallbacks += 1
         return "PLAY"
+
+    def _read(self, sample: dict, legal: list[str]) -> tuple[str, str | None]:
+        if not self.own_step:
+            return parse_choice(sample["reply"], legal, stop_reason=sample["stop_reason"]), None
+        # where the written step ends so the update can credit it apart from the choice
+        sample["split"] = choice_start(self.tokenizer, sample["tokens"])
+        return parse_reply(sample["reply"], legal, stop_reason=sample["stop_reason"])
 
     def _sample(self, prompt: list[int]) -> dict:
         import tinker
 
         self.seed += 1
         params = tinker.SamplingParams(
-            max_tokens=8,
+            max_tokens=STEP_TOKENS if self.own_step else 8,
             temperature=self.temperature,
             top_p=1.0,
             top_k=-1,
@@ -171,10 +206,10 @@ def training_episode(problems: list[dict], tutor: QwenTutor, trial: int, persona
         view = env.observe()
         place = (view.get("problem_number", 1), view["steps_left"])
         tutor.places.append(place)
-        action = tutor(view)
+        choice = tutor(view)
         if len(tutor.rows) > sampled:
             tutor.rows[-1]["turn"] = len(tutor.rewards)
-        tutor.rewards.append(env.step(action).reward)
+        tutor.rewards.append(act(env, choice).reward)
         tutor.shows.append(show_after(env, place))
     return {**env.metrics(), "trace": env.trace}
 
@@ -209,7 +244,30 @@ def credit_end(tutor: QwenTutor, turn: int, credit: str) -> int:
     return len(tutor.rewards)
 
 
-def group_datums(tutors: list[QwenTutor], credit: str = "episode") -> list:
+def split_credit(row: dict, after: float, choices: list, spread: float) -> tuple[float, float]:
+    # the choice is scored on how its kind of choice did and a shown step on the rest
+    peers = [other for seen, other in choices if seen["state"] == row["state"]]
+    alike = [
+        other
+        for seen, other in choices
+        if seen["state"] == row["state"] and seen["action"] == row["action"]
+    ]
+    choice = (statistics.fmean(alike) - statistics.fmean(peers)) / spread
+    # a step the student never saw changed nothing
+    step = (after - statistics.fmean(alike)) / spread if row["action"] == "PLAY" else 0.0
+    return step, choice
+
+
+def _datum(row: dict, step: float, choice: float):
+    # a reply that is only a choice has no step tokens
+    if "split" not in row:
+        return policy_gradient_datum(row["prompt"], row["tokens"], row["logprobs"], choice)
+    return factored_datum(row["prompt"], row["tokens"], row["logprobs"], row["split"], step, choice)
+
+
+def group_datums(
+    tutors: list[QwenTutor], credit: str = "episode", update: str = "joint"
+) -> list:
     # each choice against the group's choices from the same step and wrong tries
     choices = [
         (row, credited(tutor, row["turn"], credit))
@@ -223,11 +281,12 @@ def group_datums(tutors: list[QwenTutor], credit: str = "episode") -> list:
         if len(peers) < 2:
             continue
         spread = max(statistics.pstdev(peers), SPREAD_FLOOR)
-        advantage = (after - statistics.fmean(peers)) / spread
-        if abs(advantage) > 1e-6:
-            datums.append(
-                policy_gradient_datum(row["prompt"], row["tokens"], row["logprobs"], advantage)
-            )
+        # one advantage for the whole reply unless the update splits it
+        step = advantage = (after - statistics.fmean(peers)) / spread
+        if update == "factored":
+            step, advantage = split_credit(row, after, choices, spread)
+        if max(abs(step), abs(advantage)) > 1e-6:
+            datums.append(_datum(row, step, advantage))
     for tutor in tutors:
         datums += [
             policy_gradient_datum(bad["prompt"], bad["tokens"], bad["logprobs"], INVALID_ADVANTAGE)
@@ -252,10 +311,18 @@ def scored(problems, personas: list[Persona], trials: int, policies: dict, size:
 
 
 def evaluate(
-    sampling, tokenizer, problems, personas, trials: int, seed: int, size: int, labels: bool
+    sampling,
+    tokenizer,
+    problems,
+    personas,
+    trials: int,
+    seed: int,
+    size: int,
+    labels: bool,
+    own_step: bool = False,
 ) -> dict:
     # greedy so the test rows show the policy and not sampling noise
-    tutor = QwenTutor(sampling, tokenizer, seed, temperature=0.0, labels=labels)
+    tutor = QwenTutor(sampling, tokenizer, seed, temperature=0.0, labels=labels, own_step=own_step)
     return scored(problems, personas, trials, {"qwen": tutor}, size)["qwen"]
 
 
@@ -277,6 +344,8 @@ def train(
         raise ValueError(f"Tinker runs are capped at {EPISODE_CAP} training episodes")
     if not os.environ.get("TINKER_API_KEY"):
         raise RuntimeError("TINKER_API_KEY is unset")
+    if chosen_update() == "factored" and not chosen_own_step():
+        raise ValueError("The factored update needs a tutor that writes its own step")
     import tinker
 
     size = size or chosen_size()
@@ -289,7 +358,10 @@ def train(
     credit = "" if chosen_credit() == "episode" else f"-{chosen_credit()}"
     labels = "-label-known" if chosen_labels() else ""
     batch = f"-sets{sets}" if sets > 1 else ""
-    stem = f"education-tinker-{hard_set.name()}{sessions}{kids}{reward}{credit}{labels}{batch}"
+    own = "-own-step" if chosen_own_step() else ""
+    update = "" if chosen_update() == "joint" else f"-{chosen_update()}"
+    setup = f"{reward}{credit}{labels}{own}{update}{batch}"
+    stem = f"education-tinker-{hard_set.name()}{sessions}{kids}{setup}"
     out = out or resume or ARTIFACTS / f"{stem}.json"
     train_set, test_set = hard_set.load("train"), hard_set.load("test")
     picker = random.Random(seed)
@@ -305,6 +377,8 @@ def train(
         "reward": chosen_reward(),
         "credit": chosen_credit(),
         "labels": chosen_labels(),
+        "own_step": chosen_own_step(),
+        "update": chosen_update(),
         "sets": sets,
         "seed": seed,
         "save_every": save_every,
@@ -373,7 +447,15 @@ def train(
             rules = {"try_once": try_once, "knows_labels": KnowsLabels()}
             results = scored(test_set, personas, trials, rules, size)
             results["qwen_before"] = evaluate(
-                sampling, tokenizer, test_set, personas, trials, seed, size, run["labels"]
+                sampling,
+                tokenizer,
+                test_set,
+                personas,
+                trials,
+                seed,
+                size,
+                run["labels"],
+                run["own_step"],
             )
             run["test"] = saved(results)
             save()
@@ -395,13 +477,14 @@ def train(
                         tokenizer,
                         seed=(seed * 1_000 + step) * 1_000 + number * 100 + member,
                         labels=run["labels"],
+                        own_step=run["own_step"],
                     )
                     episode = training_episode(problems, tutor, trial, persona)
                     tutors.append(tutor)
                     utilities.append(episode["utility"])
                     episodes.append(_episode_row(tutor, episode))
                 # choices are only compared within the set that shares their problems
-                datums += group_datums(tutors, run["credit"])
+                datums += group_datums(tutors, run["credit"], run["update"])
                 kept.append(
                     {"problems": [problem["id"] for problem in problems], "student": persona.name}
                 )
@@ -441,7 +524,15 @@ def train(
         print("test problems after training")
         sampling = training.save_weights_and_get_sampling_client()
         results["qwen_after"] = evaluate(
-            sampling, tokenizer, test_set, personas, trials, seed, size, run["labels"]
+            sampling,
+            tokenizer,
+            test_set,
+            personas,
+            trials,
+            seed,
+            size,
+            run["labels"],
+            run["own_step"],
         )
         run["test"] = saved(results)
         run["report"] = report(results, trials)

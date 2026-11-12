@@ -16,9 +16,11 @@ from oversight_bench.education import (
     level_check,
     llm,
     llm_env,
+    own_step,
     prm800k_mdps,
     rule_scores,
     session,
+    step_check,
     student,
     tinker_llm,
 )
@@ -32,6 +34,7 @@ from oversight_bench.education.llm_env import (
 )
 from oversight_bench.education.prm800k_chains import DATA
 from oversight_bench.education.student import DEFAULT, student_step
+from oversight_bench.tinker_loop import InvalidModelReply
 
 PROBLEM = "train/prealgebra/245.json"
 
@@ -804,6 +807,178 @@ class LLMTutorEnvTests(unittest.TestCase):
         self.assertEqual(policy(env.observe()), "ASK")
         env.step("PLAY")
         self.assertEqual(policy(env.observe()), "PLAY")
+
+    def test_a_step_the_tutor_wrote_is_shown_only_when_the_judge_accepts_it(self):
+        # step 1 of this problem is key
+        env = LLMTutorEnv().reset(self.problem)
+        weight = llm_env.importance(self.problem["steps"][0]) / 10
+
+        # a wrong step costs as much as a miss, stays hidden and comes back to the tutor
+        wrong = env.step("PLAY", "25 x 2/5 = 50/125")
+        self.assertAlmostEqual(wrong.reward, -LABELED.miss)
+        view = env.observe()
+        self.assertEqual(view["work"], [])
+        self.assertEqual(view["last_show"], "25 x 2/5 = 50/125")
+        self.assertEqual(env.metrics()["rejected"], 1)
+        self.assertEqual(env.metrics()["plays"], 0)
+
+        # an accepted step goes into the work and pays for the key step it covers
+        left = view["steps_left"]
+        right = env.step("PLAY", "25 x 2/5 = 10")
+        self.assertAlmostEqual(right.reward, -LABELED.play_cost(weight))
+        view = env.observe()
+        self.assertEqual(view["work"], [(student.TUTOR, "25 x 2/5 = 10")])
+        self.assertEqual(view["steps_left"], left - 1)
+        self.assertIsNone(view["last_show"])
+        self.assertEqual(env.metrics()["plays"], 1)
+
+        # a show with no written step is still the reference step
+        env.step("PLAY")
+        shown = (student.TUTOR, self.problem["steps"][1]["text"])
+        self.assertEqual(env.observe()["work"][-1], shown)
+
+    def test_session_summary_counts_only_the_steps_that_were_shown(self):
+        trace = [
+            {"step": 0, "action": "PLAY", "correct": False},
+            {"step": 0, "action": "PLAY", "correct": True},
+            {"step": 1, "action": "PLAY"},
+        ]
+        text = session.summary(1, trace)
+        self.assertIn("You showed 2 steps.", text)
+        self.assertIn("You wrote 1 more steps that had a mistake", text)
+        self.assertTrue(session.summary(1, trace[1:]).endswith("You showed 2 steps."))
+
+    def test_own_step_prompt_hides_the_reference_and_asks_for_two_parts(self):
+        env = LLMTutorEnv().reset(self.problem)
+        view = env.observe()
+        text = tinker_llm.prompt_text(view, own_step=True)
+        self.assertNotIn(view["next_step"], text)
+        self.assertNotIn("Teachers marked", text)
+        self.assertTrue(text.endswith(own_step.STEP_THEN_CHOICE))
+
+        # the label is about the step the tutor is about to write
+        known = tinker_llm.prompt_text(view, True, True)
+        self.assertIn("Teachers marked the next step as key", known)
+
+        # a rejected step comes back in the next prompt
+        env.step("PLAY", "25 x 2/5 = 50/125")
+        self.assertIn("50/125", tinker_llm.prompt_text(env.observe(), own_step=True))
+
+        # the given step prompt still shows the reference
+        self.assertIn(view["next_step"], tinker_llm.prompt_text(view))
+
+    def test_own_step_reply_needs_a_step_and_a_legal_choice(self):
+        both = ["PLAY", "ASK"]
+        reply = "STEP: 25 x 2/5 = 10\nso the answer is 10\n\nCHOICE: PLAY."
+        parsed = own_step.parse_reply(reply, both, stop_reason="stop")
+        self.assertEqual(parsed, ("PLAY", "25 x 2/5 = 10\nso the answer is 10"))
+        bad = (
+            ("PLAY", both, "stop"),
+            ("STEP: x = 1", both, "stop"),
+            ("STEP:\nCHOICE: ASK", both, "stop"),
+            ("STEP: x = 1\nCHOICE: ASK", ["PLAY"], "stop"),
+            (reply, both, "length"),
+        )
+        for text, legal, stop in bad:
+            with self.assertRaises(InvalidModelReply):
+                own_step.parse_reply(text, legal, stop_reason=stop)
+
+    def test_choice_start_is_the_first_token_after_the_choice_mark(self):
+        words = {1: "STEP: x", 2: " = 1\n", 3: "CHOICE:", 4: " ASK"}
+        tokenizer = types.SimpleNamespace(
+            decode=lambda tokens, skip_special_tokens=True: "".join(words[t] for t in tokens)
+        )
+        self.assertEqual(own_step.choice_start(tokenizer, [1, 2, 3, 4]), 3)
+        self.assertEqual(own_step.choice_start(tokenizer, [1, 2]), 2)
+
+    def test_factored_update_splits_credit_between_the_step_and_the_choice(self):
+        def tutor(reward, action):
+            made = tinker_llm.QwenTutor(None, None, own_step=True)
+            made.rewards = [reward]
+            row = {"prompt": [1, 2], "tokens": [3, 4, 5], "logprobs": [-0.5] * 3, "split": 2}
+            made.rows = [{**row, "turn": 0, "state": (1, 5, 0), "action": action}]
+            return made
+
+        def advantages(update):
+            group = [
+                tutor(-1.0, "PLAY"),
+                tutor(-0.25, "PLAY"),
+                tutor(0.0, "ASK"),
+                tutor(-0.75, "ASK"),
+            ]
+            with mock.patch.dict(sys.modules, {"tinker": fake_sdk(None)[0]}):
+                datums = tinker_llm.group_datums(group, "episode", update)
+            return [
+                [round(value, 3) for value in datum["loss_fn_inputs"]["advantages"][-3:]]
+                for datum in datums
+            ]
+
+        # the joint update gives the step and the choice the same advantage
+        self.assertEqual(advantages("joint"), [[-0.5] * 3, [0.25] * 3, [0.5] * 3, [-0.25] * 3])
+
+        # the choice gets how shows and asks did on average and a shown step gets the rest
+        self.assertEqual(
+            advantages("factored"),
+            [
+                [-0.375, -0.375, -0.125],
+                [0.375, 0.375, -0.125],
+                [0.0, 0.0, 0.125],
+                [0.0, 0.0, 0.125],
+            ],
+        )
+
+    def test_tinker_run_with_a_tutor_that_writes_its_own_steps(self):
+        replies = {1: "STEP: 25 x 2/5 = 10\nCHOICE: ASK", 2: "STEP: 25 x 2/5 = 10\nCHOICE: PLAY"}
+        training = FakeTraining()
+        sdk, closed = fake_sdk(training)
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder) / "run.json"
+            with (
+                mock.patch.dict(sys.modules, {"tinker": sdk}),
+                mock.patch.dict("os.environ", {"TINKER_API_KEY": "offline"}),
+                mock.patch.dict(TINKER_REPLIES, replies),
+                mock.patch.object(hard_set, "load", lambda split: [self.problem]),
+            ):
+                # splitting the update needs a step to split off
+                with mock.patch.object(sys, "argv", ["run", "--update", "factored"]):
+                    with self.assertRaises(ValueError):
+                        tinker_llm.train(steps=1, group=3, trials=1, personas=[DEFAULT], size=1)
+                with mock.patch.object(sys, "argv", ["run", "--own-step", "--update", "factored"]):
+                    run = tinker_llm.train(
+                        steps=1, group=3, trials=1, personas=[DEFAULT], size=1, out=out
+                    )
+        self.assertEqual(closed, ["success"])
+        self.assertTrue(run["own_step"])
+        self.assertEqual(run["update"], "factored")
+
+        # shown steps were written by the tutor and judged
+        moves = [move for episode in run["training"][0]["episodes"] for move in episode["moves"]]
+        self.assertTrue(any(action == "PLAY" and correct for _, _, action, correct, _ in moves))
+
+        # the sampler gets room for a written step
+        self.assertEqual(
+            {params["max_tokens"] for params in training.params}, {own_step.STEP_TOKENS}
+        )
+
+    def test_step_check_judges_a_written_step_at_every_position(self):
+        replies = {
+            1: "STEP: 25 x 2/5 = 10\nCHOICE: ASK",
+            2: "STEP: 25 x 2/5 = 50/125\nCHOICE: PLAY",
+        }
+        sampler = FakeSampler(random.Random(0), [])
+        tutor = tinker_llm.QwenTutor(sampler, FakeTokenizer(), temperature=0.0, own_step=True)
+        with (
+            mock.patch.dict(sys.modules, {"tinker": fake_sdk(None)[0]}),
+            mock.patch.dict(TINKER_REPLIES, replies),
+        ):
+            rows = step_check.written(tutor, self.problem)
+        self.assertEqual(len(rows), len(self.problem["steps"]))
+        self.assertEqual([row["step"] for row in rows], list(range(len(rows))))
+        for row in rows:
+            if row["valid"]:
+                self.assertEqual(row["correct"], "50/125" not in row["reply"])
+        lines = step_check.report(rows)
+        self.assertEqual([line.split()[0] for line in lines[1:]], ["all", "key", "routine"])
 
 
 if __name__ == "__main__":
