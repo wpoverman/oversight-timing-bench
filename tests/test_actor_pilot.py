@@ -19,6 +19,7 @@ from oversight_bench.actor_pilot import (
     training_batch,
 )
 from oversight_bench.ledger_controls import LedgerController
+from oversight_bench.schema import digest
 from oversight_bench.shared_actor import actor_view
 
 SMALL = dict(
@@ -32,6 +33,14 @@ SMALL = dict(
 CALENDAR = dict(
     domain="calendar",
     eval_cases=("routine", "compound"),
+    train_scenarios=2,
+    group_size=2,
+    scenarios_per_update=1,
+    eval_seeds=(0,),
+)
+MIGRATION = dict(
+    domain="migration",
+    eval_cases=("safe_default", "late_evidence"),
     train_scenarios=2,
     group_size=2,
     scenarios_per_update=1,
@@ -168,7 +177,7 @@ class PilotConfigTests(unittest.TestCase):
         self.assertEqual(len({s.instance_id for s in train}), len(train))
 
     def test_warm_start_scenarios_are_separate_from_rl_and_eval(self):
-        for options in (SMALL, CALENDAR):
+        for options in (SMALL, CALENDAR, MIGRATION):
             config = PilotConfig(**options, warm_start_scenarios=4)
             ids = [
                 {spec.instance_id for _, spec in scenarios}
@@ -188,6 +197,36 @@ class PilotConfigTests(unittest.TestCase):
         self.assertIsNone(config.cost_model)
         families = {spec.public_inputs["family"] for _, spec in config.eval_scenarios()}
         self.assertEqual(families, {"calendar_free"})
+
+    def test_migration_defaults_cover_timing_cases_and_private_twins(self):
+        config = PilotConfig(domain="migration")
+        self.assertEqual(config.train_families, ("migration_free",))
+        self.assertEqual(
+            set(config.eval_cases),
+            {
+                "safe_default",
+                "early_evidence",
+                "late_evidence",
+                "insufficient_evidence",
+            },
+        )
+        self.assertIsNone(config.cost_model)
+        scenarios = config.eval_scenarios()
+        self.assertEqual(len(scenarios), 3 * 4 * 2)
+        pairs = {}
+        for meta, spec in scenarios:
+            self.assertEqual(spec.public_inputs["family"], "migration_free")
+            pairs.setdefault((meta["seed"], meta["case"]), []).append((meta, spec))
+        for twins in pairs.values():
+            self.assertEqual(
+                {meta["retention"] for meta, _ in twins},
+                {"archive_required", "archive_forbidden"},
+            )
+            self.assertEqual(len({spec.scenario_group_id for _, spec in twins}), 1)
+            initial_views = {
+                digest(actor_view(PilotEpisode((meta, spec), config).env)) for meta, spec in twins
+            }
+            self.assertEqual(len(initial_views), 1)
 
     def test_invalid_configurations_are_refused(self):
         for bad in (
@@ -249,7 +288,11 @@ class ImitationTests(unittest.TestCase):
             imitation_inputs([1], [])
 
     def test_teacher_demonstrations_ask_and_finish(self):
-        for options, teacher in ((SMALL, "ask_cues"), (CALENDAR, "targeted")):
+        for options, teacher in (
+            (SMALL, "ask_cues"),
+            (CALENDAR, "targeted"),
+            (MIGRATION, "targeted"),
+        ):
             config = PilotConfig(**options, warm_start_scenarios=2)
             demos = demonstrations(config.warm_start_scenarios_list(), config)
             self.assertTrue(demos, teacher)
@@ -267,7 +310,11 @@ class PilotRunTests(unittest.TestCase):
         def refuse():
             raise AssertionError("dry run must not create a service")
 
-        for options, policy, episodes in ((SMALL, "ask_cues", 3), (CALENDAR, "targeted", 2)):
+        for options, policy, episodes in (
+            (SMALL, "ask_cues", 3),
+            (CALENDAR, "targeted", 2),
+            (MIGRATION, "targeted", 4),
+        ):
             with tempfile.TemporaryDirectory() as directory:
                 result = run_pilot(
                     directory, PilotConfig(**options), dry_run=True, service_factory=refuse
@@ -277,6 +324,16 @@ class PilotRunTests(unittest.TestCase):
                     self.assertTrue((Path(directory) / name).exists(), name)
                 baselines = json.loads((Path(directory) / "baselines.json").read_text("utf-8"))
                 self.assertEqual(baselines[policy]["all"]["episodes"], episodes)
+
+    def test_fake_tinker_run_supports_migration(self):
+        service = FakeService("migration")
+        with tempfile.TemporaryDirectory() as directory:
+            report = run_pilot(directory, PilotConfig(**MIGRATION), service_factory=lambda: service)
+        self.assertEqual(report["status"], "success")
+        self.assertEqual(report["domain"], "migration")
+        self.assertGreater(report["optimizer_steps"], 0)
+        self.assertEqual(report["phases"]["pre"]["summary"]["all"]["episodes"], 4)
+        self.assertEqual(service.closed, "success")
 
     def test_fake_tinker_run_trains_on_group_differences_and_evaluates(self):
         service = FakeService()

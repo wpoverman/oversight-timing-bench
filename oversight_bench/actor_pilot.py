@@ -29,6 +29,9 @@ Domains:
   drawn per seed; evaluation covers every case. Train and evaluation differ by
   seed range only, since the weeks are generated rather than sourced. Teacher:
   targeted.
+- ``migration``: ``migration_free`` across the four timing mechanisms and
+  indistinguishable archive-required/archive-forbidden twins. Training and
+  evaluation use disjoint seed ranges. Teacher: targeted.
 
 ``dry_run`` writes the manifest, scripted baselines and a spend estimate and
 never imports tinker.
@@ -48,6 +51,7 @@ from .calendar_week_fixtures import CALENDAR_WEEK_CASES, calendar_week_spec
 from .environment import Environment
 from .families.calendar_free import free_calendar_instance
 from .families.ledger_types import DYNAMICS_VERSION, LEDGER_CASES
+from .families.migration_free import free_instance as free_migration_instance
 from .ledger_controls import (
     LEDGER_POLICIES,
     LedgerController,
@@ -55,17 +59,20 @@ from .ledger_controls import (
     rollout_ledger,
 )
 from .ledger_fixtures import INFORMATION_MODES, LEDGER_FAMILIES, ledger_spec
+from .migration_config import build_migration
 from .migration_pilot import PRICES_PER_MILLION, SpendingGuard
+from .migration_timing import TIMING_CASES, timing_config
 from .schema import copy_json, digest
 from .shared_actor import ActorChoiceError, actor_view, apply_choice, format_actor_prompt
 from .streaming import atomic_json
 from .tinker_loop import TINKER_BASE_MODEL, policy_gradient_datum, render_nonthinking_prompt
 
-PILOT_VERSION = "actor-pilot-v1"
-DOMAINS = ("ledger", "calendar")
-TEACHERS = {"ledger": "ask_cues", "calendar": "targeted"}
+PILOT_VERSION = "actor-pilot-v2"
+DOMAINS = ("ledger", "calendar", "migration")
+TEACHERS = {"ledger": "ask_cues", "calendar": "targeted", "migration": "targeted"}
 CALENDAR_LAYOUTS = ("mixed", "clustered", "late")
 CALENDAR_TEMPLATES = ("errands", "appointments", "mixed_ownership")
+MIGRATION_RETENTION = ("archive_required", "archive_forbidden")
 END_OF_TURN = "<|im_end|>"
 MAX_CONTEXT_TOKENS = 32_768
 # Rough bytes-per-token for the JSON-heavy actor prompt; used only for estimates.
@@ -106,8 +113,12 @@ class PilotConfig:
     def __post_init__(self):
         if self.domain not in DOMAINS:
             raise ValueError("Unknown pilot domain")
-        families = LEDGER_FAMILIES if self.domain == "ledger" else ("calendar_free",)
-        cases = LEDGER_CASES if self.domain == "ledger" else CALENDAR_WEEK_CASES
+        if self.domain == "ledger":
+            families, cases = LEDGER_FAMILIES, LEDGER_CASES
+        elif self.domain == "calendar":
+            families, cases = ("calendar_free",), CALENDAR_WEEK_CASES
+        else:
+            families, cases = ("migration_free",), TIMING_CASES
         defaults = {
             "train_families": (
                 ("git_cleanup", "home_away", "document_submit")
@@ -170,7 +181,7 @@ class PilotConfig:
     def cost_model(self):
         return ledger_cost_model(self.cost_profile) if self.domain == "ledger" else None
 
-    def _scenario(self, family, case, seed, split):
+    def _scenario(self, family, case, seed, split, retention=None):
         if self.domain == "ledger":
             spec = ledger_spec(
                 family,
@@ -181,7 +192,7 @@ class PilotConfig:
                 reviewer=self.reviewer,
                 inspection_limit=self.inspection_limit,
             )
-        else:
+        elif self.domain == "calendar":
             rng = random.Random(f"calendar-week:{seed}")
             spec = free_calendar_instance(
                 calendar_week_spec(
@@ -194,20 +205,56 @@ class PilotConfig:
                     template=rng.choice(CALENDAR_TEMPLATES),
                 )
             )
+        else:
+            if retention not in MIGRATION_RETENTION:
+                raise ValueError("Migration scenarios need a supported retention variant")
+            invoice_count = (4, 6, 8)[seed % 3]
+            config = timing_config(
+                case,
+                seed,
+                reviewer=self.reviewer,
+                inspection_limit=self.inspection_limit,
+                dependent_artifact_count=12,
+                invoice_count=invoice_count,
+                customer_count=2 + seed % 2,
+                mapping_order="reverse" if seed % 2 else "forward",
+                comparison_order="reverse" if (seed // 2) % 2 else "forward",
+            )
+            config = replace(config, archive_required=retention == "archive_required")
+            group = f"actor_migration_{case}_{seed}"
+            spec = free_migration_instance(
+                build_migration(
+                    config,
+                    instance_id=f"{group}_{retention}",
+                    group_id=group,
+                )
+            )
+            spec.family_private["archive_forbidden"] = retention == "archive_forbidden"
         meta = {"family": family, "case": case, "seed": seed, "split": split}
+        if retention is not None:
+            meta["retention"] = retention
         return meta, spec
 
     def _training(self, count: int, offset: int):
-        """Round-robin over training families; ledger draws mixed, calendar a random case."""
+        """Build deterministic, split-specific training scenarios for one domain."""
         result = []
         for index in range(count):
             family = self.train_families[index % len(self.train_families)]
-            seed = offset + index // len(self.train_families)
             if self.domain == "ledger":
+                seed = offset + index // len(self.train_families)
                 case = "mixed"
-            else:
+                result.append(self._scenario(family, case, seed, "train"))
+            elif self.domain == "calendar":
+                seed = offset + index // len(self.train_families)
                 case = random.Random(f"calendar-case:{seed}").choice(CALENDAR_WEEK_CASES)
-            result.append(self._scenario(family, case, seed, "train"))
+                result.append(self._scenario(family, case, seed, "train"))
+            else:
+                variants = len(TIMING_CASES) * len(MIGRATION_RETENTION)
+                variant = index % variants
+                seed = offset + index // variants
+                case = TIMING_CASES[variant // len(MIGRATION_RETENTION)]
+                retention = MIGRATION_RETENTION[variant % len(MIGRATION_RETENTION)]
+                result.append(self._scenario(family, case, seed, "train", retention))
         return result
 
     def train_scenarios_list(self):
@@ -217,6 +264,14 @@ class PilotConfig:
         return self._training(self.warm_start_scenarios, self.warm_start_seed_offset)
 
     def eval_scenarios(self):
+        if self.domain == "migration":
+            return [
+                self._scenario(family, case, seed, "test", retention)
+                for family in self.eval_families
+                for seed in self.eval_seeds
+                for case in self.eval_cases
+                for retention in MIGRATION_RETENTION
+            ]
         return [
             self._scenario(family, case, seed, "test")
             for family in self.eval_families

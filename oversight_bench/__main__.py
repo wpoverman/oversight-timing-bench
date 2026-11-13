@@ -148,7 +148,7 @@ def main(argv=None):
         help="Tinker fine-tune of the free actor (optional imitation warm start, then "
         "group-relative RL); --dry-run writes the manifest, baselines and spend estimate only",
     )
-    p.add_argument("--domain", choices=("ledger", "calendar"), default="ledger")
+    p.add_argument("--domain", choices=("ledger", "calendar", "migration"), default="ledger")
     p.add_argument(
         "--train-families",
         nargs="+",

@@ -1,0 +1,65 @@
+# Migration free-actor pilot
+
+This experiment extends the unmerged actor pilot to the existing
+`migration_free` environment. It establishes a repository-grounded ordinary RL
+baseline in which the model chooses both:
+
+- a candidate migration operation; and
+- whether to execute it or return `ASK <candidate_id>`.
+
+It does **not** implement the proposed paired or factorization-aware ASK/PLAY
+gradient estimator.
+
+## Scenario design
+
+Training cycles deterministically through the four migration timing mechanisms:
+
+- `safe_default`
+- `early_evidence`
+- `late_evidence`
+- `insufficient_evidence`
+
+Each mechanism has an `archive_required` and an `archive_forbidden` private
+twin. Twins share a scenario group and the same initial model-facing view; only
+the hidden owner retention requirement differs. Training and evaluation use
+disjoint seed ranges. Seeds also vary record counts and evidence order.
+
+The existing `targeted` scripted actor is the teacher and one offline control.
+It asks before source retirement. The environment reviewer can approve or
+correct that candidate based on the hidden retention requirement.
+
+## No-cost preparation
+
+```sh
+python -m oversight_bench actor-pilot \
+  --domain migration \
+  --train-scenarios 16 \
+  --eval-seeds 0,1,2 \
+  --dry-run \
+  --out /tmp/migration-free-actor-dry
+```
+
+The dry run writes settings, a specification-digest manifest, scripted
+baselines, and a spend estimate. It does not import Tinker or contact a model
+service.
+
+## Current RL method
+
+For each training scenario, the pilot samples a same-scenario group of
+trajectories. Every decision in an episode receives the episode return minus
+the group's mean return, divided by `advantage_scale`. Nonzero-advantage reply
+tokens are submitted with Tinker's `importance_sampling` loss, followed by one
+Adam optimizer step per nonempty update. An optional imitation warm start and
+forced-ASK exploration are inherited unchanged from the actor pilot.
+
+## Interpretation limits
+
+- This is a synthetic migration environment, not a production database system.
+- The `targeted` teacher always asks at retirement; it is a control, not a
+  ground-truth optimal policy.
+- Group-relative learning needs return variation within a sampled group. A
+  group whose trajectories all receive the same return produces no update.
+- A successful smoke run demonstrates that the pipeline trains and evaluates;
+  it is not evidence that one RL algorithm is better than another.
+- A paid run should be configured and capped only after the offline dry-run
+  artifacts have been reviewed.
