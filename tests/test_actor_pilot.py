@@ -1,6 +1,7 @@
 """Fine-tuning pilot: configuration, advantages, warm start and offline fake-Tinker runs."""
 
 import json
+import math
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,11 +12,15 @@ from oversight_bench.actor_evaluation import ScriptedActor
 from oversight_bench.actor_pilot import (
     PilotConfig,
     PilotEpisode,
+    SpendingGuard,
     check_disjoint_scenarios,
     demonstrations,
+    effective_sample_size,
     forced_ask,
+    forced_log_weight,
     group_advantages,
     imitation_inputs,
+    run_episodes,
     run_pilot,
     training_batch,
 )
@@ -250,6 +255,29 @@ class AdvantageTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             group_advantages([1.0], 1.0)
 
+    def test_equal_importance_weights_leave_advantages_unchanged(self):
+        returns = [1.0, 3.0, 5.0]
+        self.assertEqual(group_advantages(returns, 2.0, [0.7, 0.7, 0.7]), [-1.0, 0.0, 1.0])
+        self.assertEqual(group_advantages(returns, 2.0), [-1.0, 0.0, 1.0])
+
+    def test_importance_weights_rescale_advantages_and_baseline(self):
+        returns = [0.0, 10.0]
+        log_weights = [0.0, math.log(3.0)]  # normalized weights 0.5 and 1.5
+        advantages = group_advantages(returns, 1.0, log_weights)
+        # Weighted baseline (0.5*0 + 1.5*10)/2 = 7.5; advantage = weight * (return - baseline).
+        self.assertAlmostEqual(advantages[0], 0.5 * -7.5)
+        self.assertAlmostEqual(advantages[1], 1.5 * 2.5)
+        self.assertAlmostEqual(sum(advantages), 0.0)
+        self.assertAlmostEqual(effective_sample_size(log_weights), 1.6)
+        self.assertAlmostEqual(effective_sample_size([0.0, 0.0]), 2.0)
+
+    def test_forced_ask_weight_is_policy_over_mixture(self):
+        ask, execute, rate = math.log(0.01), math.log(0.9), 0.25
+        expected = 0.01 / (0.01 + rate * 0.9)
+        self.assertAlmostEqual(math.exp(forced_log_weight(ask, execute, rate)), expected)
+        # Stays finite when the policy almost never asks.
+        self.assertLess(forced_log_weight(-200.0, 0.0, rate), -190.0)
+
     def test_invalid_reply_stops_with_penalty_and_stays_trainable(self):
         config = PilotConfig(**SMALL)
         scenario = config.train_scenarios_list()[0]
@@ -397,6 +425,62 @@ class PilotRunTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             report = run_pilot(directory, PilotConfig(**SMALL), service_factory=lambda: quiet)
         self.assertEqual(report["optimizer_steps"], 0)
+
+    def test_forced_exploration_records_importance_weights(self):
+        rate = 0.5
+        config = PilotConfig(**SMALL, explore_ask_rate=rate)
+        scenario = config.train_scenarios_list()[0]
+
+        def decisions(careful):
+            sampler = FakeSampler(careful=careful)
+            episodes = [PilotEpisode(scenario, config, sample_index=k) for k in range(4)]
+            run_episodes(
+                episodes,
+                sampler,
+                CharTokenizer(),
+                config,
+                SpendingGuard(5.0),
+                temperature=1.0,
+                seed=7,
+                explore_rate=rate,
+            )
+            return sampler, [d for e in episodes for d in e.decisions]
+
+        # The rush policy executes without asking: forced asks are down-weighted,
+        # unforced executions that could have been forced are up-weighted.
+        sampler, rush = decisions(careful=False)
+        forced = [d for d in rush if d["forced"]]
+        unforced = [d for d in rush if not d["forced"] and d["log_weight"] != 0.0]
+        self.assertTrue(forced and unforced)
+        for d in forced:
+            ask = sum(d["logprobs"])
+            execute = -0.5 * (len(d["reply"]) - len("ASK "))  # fake sampler: -0.5 per token
+            self.assertAlmostEqual(d["log_weight"], forced_log_weight(ask, execute, rate))
+            self.assertLess(d["log_weight"], 0.0)
+        for d in unforced:
+            self.assertAlmostEqual(d["log_weight"], -math.log1p(-rate))
+        self.assertEqual(sampler.scored, len(forced))
+        # The careful policy asks on its own; forcing could also have produced
+        # those asks, so each needs one scoring call and a weight below 1.
+        sampler, careful = decisions(careful=True)
+        natural = [d for d in careful if d["reply"].startswith("ASK ") and not d["forced"]]
+        self.assertTrue(natural)
+        self.assertTrue(all(d["log_weight"] < 0.0 for d in natural))
+        self.assertEqual(sampler.scored, len(natural) + sum(d["forced"] for d in careful))
+        # Without exploration nothing is scored and every weight is zero.
+        quiet_sampler = FakeSampler(careful=False)
+        quiet = [PilotEpisode(scenario, config, sample_index=k) for k in range(2)]
+        run_episodes(
+            quiet,
+            quiet_sampler,
+            CharTokenizer(),
+            config,
+            SpendingGuard(5.0),
+            temperature=1.0,
+            seed=7,
+        )
+        self.assertEqual(quiet_sampler.scored, 0)
+        self.assertTrue(all(e.log_weight() == 0.0 for e in quiet))
 
     def test_init_state_resumes_from_saved_weights(self):
         service = FakeService()
