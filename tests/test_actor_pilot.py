@@ -11,6 +11,7 @@ from oversight_bench.actor_evaluation import ScriptedActor
 from oversight_bench.actor_pilot import (
     PilotConfig,
     PilotEpisode,
+    check_disjoint_scenarios,
     demonstrations,
     forced_ask,
     group_advantages,
@@ -180,6 +181,41 @@ class PilotConfigTests(unittest.TestCase):
             ]
             self.assertEqual(len(ids[0]), 4)
             self.assertFalse(ids[0] & ids[1] or ids[0] & ids[2] or ids[1] & ids[2], options)
+
+    def test_overlapping_seed_offsets_are_refused_before_anything_is_written(self):
+        collisions = (
+            # Calendar splits differ only by seed, so offset 0 would train on evaluation weeks.
+            ({**CALENDAR, "train_seed_offset": 0}, "train and eval"),
+            # Warm-start and RL drawn from the same seeds are not fresh RL scenarios.
+            (
+                {**SMALL, "warm_start_scenarios": 2, "train_seed_offset": 5000},
+                "warm_start and train",
+            ),
+            (
+                {**CALENDAR, "warm_start_scenarios": 2, "warm_start_seed_offset": 0},
+                "warm_start and eval",
+            ),
+        )
+        for options, pair in collisions:
+            with tempfile.TemporaryDirectory() as directory:
+                out = Path(directory) / "run"
+                with self.assertRaisesRegex(ValueError, pair):
+                    run_pilot(out, PilotConfig(**options), dry_run=True)
+                self.assertFalse(out.exists(), pair)
+        # Ledger train/eval use disjoint source pools, so matching seed numbers do not collide.
+        with tempfile.TemporaryDirectory() as directory:
+            result = run_pilot(directory, PilotConfig(**SMALL, train_seed_offset=0), dry_run=True)
+        self.assertEqual(result["status"], "dry_run")
+
+    def test_disjoint_check_compares_groups_and_specifications(self):
+        def scenario(group, spec):
+            return ({}, SimpleNamespace(scenario_group_id=group, specification_digest=spec))
+
+        check_disjoint_scenarios(a=[scenario("g1", "s1")], b=[scenario("g2", "s2")])
+        with self.assertRaisesRegex(ValueError, "a and b share g1"):
+            check_disjoint_scenarios(a=[scenario("g1", "s1")], b=[scenario("g1", "s2")])
+        with self.assertRaisesRegex(ValueError, "a and b share 1 specification"):
+            check_disjoint_scenarios(a=[scenario("g1", "s1")], b=[scenario("g2", "s1")])
 
     def test_calendar_defaults_cover_every_case(self):
         config = PilotConfig(domain="calendar")

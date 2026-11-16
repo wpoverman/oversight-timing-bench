@@ -573,7 +573,39 @@ def run_episodes(
             episode.record(prompt, tokens, logprobs, text, stop_reason, forced=forced is not None)
 
 
+def check_disjoint_scenarios(**splits) -> None:
+    """Refuse shared scenario groups or specifications between the named splits.
+
+    Seed offsets are configurable, so colliding ranges could otherwise train on
+    an evaluation week or repeat warm-start scenarios as "fresh" RL scenarios.
+    Groups are compared as well as specifications: variants of one group share a
+    public start and must stay in the same split.
+    """
+    keys = {
+        name: (
+            {spec.scenario_group_id for _, spec in scenarios},
+            {spec.specification_digest for _, spec in scenarios},
+        )
+        for name, scenarios in splits.items()
+    }
+    names = list(keys)
+    problems = []
+    for index, first in enumerate(names):
+        for second in names[index + 1 :]:
+            groups = keys[first][0] & keys[second][0]
+            specs = keys[first][1] & keys[second][1]
+            if groups or specs:
+                shown = ", ".join(sorted(groups)[:3]) or f"{len(specs)} specification(s)"
+                problems.append(f"{first} and {second} share {shown}")
+    if problems:
+        raise ValueError("Scenario splits overlap; change the seed offsets: " + "; ".join(problems))
+
+
 def prepare(out: Path, config: PilotConfig) -> dict:
+    warm_start = config.warm_start_scenarios_list()
+    train = config.train_scenarios_list()
+    evaluation = config.eval_scenarios()
+    check_disjoint_scenarios(warm_start=warm_start, train=train, eval=evaluation)
     out.mkdir(parents=True, exist_ok=True)
     atomic_json(
         out / "settings.json",
@@ -583,12 +615,11 @@ def prepare(out: Path, config: PilotConfig) -> dict:
             **config.record(),
         },
     )
-    evaluation = config.eval_scenarios()
     atomic_json(
         out / "manifest.json",
         {
-            "warm_start": [instance_record(*s) for s in config.warm_start_scenarios_list()],
-            "train": [instance_record(*s) for s in config.train_scenarios_list()],
+            "warm_start": [instance_record(*s) for s in warm_start],
+            "train": [instance_record(*s) for s in train],
             "eval": [instance_record(*s) for s in evaluation],
             "eval_digest": digest([spec.specification_digest for _, spec in evaluation]),
         },
