@@ -27,7 +27,7 @@ import urllib.error
 import urllib.request
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
@@ -49,10 +49,13 @@ from oversight_bench.schema import copy_json, digest  # noqa: E402
 from oversight_bench.shared_actor import (  # noqa: E402
     ACTOR_PROTOCOL_VERSION,
     ACTOR_VIEW_VERSION,
+    OVERSIGHT_REPLIES,
     ActorChoiceError,
     actor_view,
     apply_choice,
+    format_action_prompt,
     format_actor_prompt,
+    format_oversight_prompt,
 )
 
 TINKER_MODEL = "Qwen/Qwen3-8B"
@@ -61,6 +64,27 @@ SEEDS = (0, 1, 2)
 MAX_REPLY_TOKENS = 32
 MAX_OPENAI_USD = 2.0
 EVALUATION_VERSION = "ledger-evaluation-v2"
+# Standard-tier USD per million tokens and the reasoning efforts each model accepts.
+# Prices were checked on 2026-11-18; update them here if OpenAI changes the rate card.
+OPENAI_MODELS = {
+    LUNA_MODEL: {"prices": LUNA_PRICES, "efforts": ("none", "low", "medium", "high")},
+    "gpt-6-sol": {
+        "prices": {"input": 2.00, "output": 10.00},
+        "efforts": ("none", "low", "medium", "high"),
+    },
+    "gpt-6.1-sol": {
+        "prices": {"input": 2.00, "output": 10.00},
+        "efforts": ("low", "medium", "high"),
+    },
+    "gpt-6-astra": {
+        "prices": {"input": 10.00, "output": 50.00},
+        "efforts": ("low", "medium", "high"),
+    },
+}
+# joint: one reply chooses the action and whether to ask (the shared actor protocol).
+# factorized: one call chooses the action, a second decides ASK or EXECUTE for it.
+PROTOCOLS = ("joint", "factorized")
+REASONING_TOKENS = 2048
 
 
 @dataclass(frozen=True)
@@ -137,6 +161,7 @@ class Generation:
     input_tokens: int | None = None
     request_id: str | None = None
     error: str | None = None
+    stages: tuple | None = None
 
     @property
     def complete(self):
@@ -552,15 +577,33 @@ class OpenAIClient:
     An uncertain failed request retains its reservation instead of freeing funds.
     """
 
-    def __init__(self, model, prices, max_usd, *, max_reply_tokens=MAX_REPLY_TOKENS):
+    def __init__(
+        self,
+        model,
+        prices,
+        max_usd,
+        *,
+        max_reply_tokens=MAX_REPLY_TOKENS,
+        reasoning_effort="none",
+        reasoning_tokens=REASONING_TOKENS,
+    ):
         self.key = os.environ.get("OPENAI_API_KEY")
         if not self.key:
             raise RuntimeError("OPENAI_API_KEY is unset; no OpenAI request submitted")
         if not math.isfinite(max_usd) or max_usd <= 0:
             raise ValueError("max_usd must be finite and positive")
+        if type(reasoning_tokens) is not int or reasoning_tokens < 0:
+            raise ValueError("reasoning_tokens must be a nonnegative integer")
         self.model, self.prices, self.max_usd = model, prices, max_usd
         self.max_reply_tokens = max_reply_tokens
-        self.input_tokens = self.output_tokens = 0
+        self.reasoning_effort = reasoning_effort
+        # Reasoning tokens count against max_output_tokens, so a reasoning model gets
+        # an allowance on top of the visible reply cap. The reply itself is still
+        # parsed strictly, so the protocol is unchanged.
+        self.max_output_tokens = max_reply_tokens + (
+            0 if reasoning_effort == "none" else reasoning_tokens
+        )
+        self.input_tokens = self.output_tokens = self.reasoning_tokens = 0
         self.reserved_usd = 0.0
         self.lock = threading.Lock()
 
@@ -570,24 +613,27 @@ class OpenAIClient:
             self.input_tokens * self.prices["input"] + self.output_tokens * self.prices["output"]
         ) / 1e6
 
-    def payload(self, view):
+    def payload(self, prompt):
+        """A view gets the joint actor prompt; a string is sent as given."""
+        body = {"model": self.model, "reasoning": {"effort": self.reasoning_effort}}
+        if self.reasoning_effort == "none":
+            # Reasoning models reject sampling parameters when they reason.
+            body["temperature"] = 0
         return {
-            "model": self.model,
-            "reasoning": {"effort": "none"},
-            "temperature": 0,
+            **body,
             "store": False,
-            "max_output_tokens": self.max_reply_tokens,
-            "input": format_actor_prompt(view),
+            "max_output_tokens": self.max_output_tokens,
+            "input": _prompt_text(prompt),
             "text": {"format": {"type": "text"}},
         }
 
-    def _upper_cost(self, view):
-        prompt_bytes = len(format_actor_prompt(view).encode("utf-8"))
+    def _upper_cost(self, prompt):
+        prompt_bytes = len(_prompt_text(prompt).encode("utf-8"))
         return (
             4
             * (
                 (prompt_bytes + 1024) * self.prices["input"]
-                + self.max_reply_tokens * self.prices["output"]
+                + self.max_output_tokens * self.prices["output"]
             )
             / 1e6
         )
@@ -598,13 +644,13 @@ class OpenAIClient:
                 raise RuntimeError("OpenAI spend guard would be exceeded; batch was not submitted")
             self.reserved_usd += sum(amounts)
 
-    def complete(self, view, *, reservation=None):
+    def complete(self, prompt, *, reservation=None):
         if reservation is None:
-            reservation = self._upper_cost(view)
+            reservation = self._upper_cost(prompt)
             self._reserve([reservation])
         request = urllib.request.Request(
             "https://api.openai.com/v1/responses",
-            data=json.dumps(self.payload(view)).encode(),
+            data=json.dumps(self.payload(prompt)).encode(),
             headers={"Authorization": "Bearer " + self.key, "Content-Type": "application/json"},
         )
         for attempt in range(4):
@@ -620,30 +666,129 @@ class OpenAIClient:
         with self.lock:
             self.input_tokens += usage.get("input_tokens", 0)
             self.output_tokens += usage.get("output_tokens", 0)
+            details = usage.get("output_tokens_details") or {}
+            self.reasoning_tokens += details.get("reasoning_tokens", 0) or 0
             if "input_tokens" in usage and "output_tokens" in usage:
                 # Keep one attempt's estimate per ambiguous prior HTTP failure.
                 self.reserved_usd -= reservation * (4 - attempt) / 4
         return openai_generation(body)
 
-    def sample_views(self, views):
-        amounts = [self._upper_cost(view) for view in views]
+    def sample_views(self, prompts):
+        """Views (joint protocol) or prompt strings, one concurrent reserved batch."""
+        amounts = [self._upper_cost(prompt) for prompt in prompts]
         self._reserve(amounts)
         with ThreadPoolExecutor(max_workers=16) as pool:
             futures = [
-                pool.submit(self.complete, view, reservation=amount)
-                for view, amount in zip(views, amounts, strict=True)
+                pool.submit(self.complete, prompt, reservation=amount)
+                for prompt, amount in zip(prompts, amounts, strict=True)
             ]
             return _resolve_batch(futures)
 
 
-def run_openai(out, model, max_usd, config=None):
+def _prompt_text(prompt):
+    return format_actor_prompt(prompt) if isinstance(prompt, dict) else prompt
+
+
+def _tokens(*values):
+    present = [value for value in values if value is not None]
+    return sum(present) if present else None
+
+
+def _combine(view, first, second=None):
+    """Join the two factorized stages into one reply in the shared actor protocol.
+
+    Stage 1 must be a bare available candidate ID and stage 2 exactly EXECUTE or
+    ASK. Anything else stops the episode, as an invalid joint reply would.
+    """
+    stages = tuple(asdict(g) for g in (first, second) if g is not None)
+    totals = {
+        "output_tokens": _tokens(*(g.output_tokens for g in (first, second) if g)),
+        "input_tokens": _tokens(*(g.input_tokens for g in (first, second) if g)),
+        "stages": stages,
+    }
+    if not first.complete:
+        return replace(first, **totals)
+    candidate = " ".join(first.text.split())
+    if candidate not in {item["id"] for item in view["actions"]}:
+        return replace(
+            first, error="Action stage must reply with one available candidate ID", **totals
+        )
+    if not view["can_ask"]:
+        return Generation(candidate, "completed", "stop", **totals)
+    if second is None:
+        return Generation(
+            "", "failed", "provider_error", error="Oversight stage was not received", **totals
+        )
+    if not second.complete:
+        return replace(second, text="", **totals)
+    decision = " ".join(second.text.split())
+    if decision not in OVERSIGHT_REPLIES:
+        return replace(second, error="Oversight stage must reply EXECUTE or ASK", **totals)
+    text = candidate if decision == "EXECUTE" else "ASK " + candidate
+    return Generation(text, "completed", "stop", **totals)
+
+
+def factorized_sampler(sample_prompts):
+    """Two provider rounds per decision: action (mu), then ASK or EXECUTE for it (g)."""
+
+    def sample(views):
+        problem = None
+        try:
+            first = list(sample_prompts([format_action_prompt(view) for view in views]))
+        except BatchFailure as exc:
+            first, problem = exc.generations, exc.original
+        pending = [
+            index
+            for index, (view, generation) in enumerate(zip(views, first, strict=True))
+            if view["can_ask"]
+            and generation.complete
+            and " ".join(generation.text.split()) in {item["id"] for item in view["actions"]}
+        ]
+        second = {}
+        if pending and problem is None:
+            prompts = [
+                format_oversight_prompt(views[i], " ".join(first[i].text.split())) for i in pending
+            ]
+            try:
+                replies = list(sample_prompts(prompts))
+            except BatchFailure as exc:
+                replies, problem = exc.generations, exc.original
+            second = dict(zip(pending, replies, strict=True))
+        combined = [
+            _combine(view, generation, second.get(index))
+            for index, (view, generation) in enumerate(zip(views, first, strict=True))
+        ]
+        if problem is not None:
+            raise BatchFailure(combined, problem)
+        return combined
+
+    return sample
+
+
+def run_openai(
+    out,
+    model,
+    max_usd,
+    config=None,
+    *,
+    protocol="joint",
+    reasoning_effort="none",
+    reasoning_tokens=REASONING_TOKENS,
+):
     config = config or ExperimentConfig()
     specs, source = config.specifications(), provenance()
-    prices = LUNA_PRICES if model == LUNA_MODEL else None
-    if prices is None:
-        raise ValueError("Add per-million prices for " + model + " before running it")
-    path = out / f"openai-{model}.json"
-    rows = [Episode(spec, model, config).row() for spec in specs]
+    if model not in OPENAI_MODELS:
+        raise ValueError("Add per-million prices for " + model + " to OPENAI_MODELS first")
+    prices = OPENAI_MODELS[model]["prices"]
+    if reasoning_effort not in OPENAI_MODELS[model]["efforts"]:
+        raise ValueError(f"{model} does not accept reasoning effort {reasoning_effort!r}")
+    if protocol not in PROTOCOLS:
+        raise ValueError("Unknown protocol: " + str(protocol))
+    suffix = "" if protocol == "joint" else "-" + protocol
+    suffix += "" if reasoning_effort == "none" else "-" + reasoning_effort
+    path = out / f"openai-{model}{suffix}.json"
+    policy = model + suffix
+    rows = [Episode(spec, policy, config).row() for spec in specs]
     client = error = None
 
     def payload(status, failure=None):
@@ -651,15 +796,18 @@ def run_openai(out, model, max_usd, config=None):
             "model": model,
             "run_status": status,
             "error": _error_record(failure),
+            "protocol": protocol,
             "sampling": {
-                "temperature": 0,
-                "reasoning": "none",
-                "max_output_tokens": config.max_reply_tokens,
+                "temperature": 0 if reasoning_effort == "none" else "provider default",
+                "reasoning": reasoning_effort,
+                "max_reply_tokens": config.max_reply_tokens,
+                "max_output_tokens": getattr(client, "max_output_tokens", None),
                 "output": "plain text",
             },
             "usage": {
                 "input_tokens": client.input_tokens if client else 0,
                 "output_tokens": client.output_tokens if client else 0,
+                "reasoning_tokens": getattr(client, "reasoning_tokens", 0),
                 "estimated_usd": round(client.usd, 6) if client else 0,
                 "reserved_usd": client.reserved_usd if client else 0,
                 "prices_per_million": prices,
@@ -673,8 +821,18 @@ def run_openai(out, model, max_usd, config=None):
         write(path, payload("running"), config, source, quiet=True)
 
     try:
-        client = OpenAIClient(model, prices, max_usd, max_reply_tokens=config.max_reply_tokens)
-        rows[:] = play(model, client.sample_views, config, specs=specs, progress=preserve)
+        client = OpenAIClient(
+            model,
+            prices,
+            max_usd,
+            max_reply_tokens=config.max_reply_tokens,
+            reasoning_effort=reasoning_effort,
+            reasoning_tokens=reasoning_tokens,
+        )
+        sampler = (
+            client.sample_views if protocol == "joint" else factorized_sampler(client.sample_views)
+        )
+        rows[:] = play(policy, sampler, config, specs=specs, progress=preserve)
     except BaseException as exc:
         error = exc
         rows[:] = _stop_rows(rows, exc)
@@ -719,6 +877,11 @@ def main(argv=None):
     parser.add_argument("--out", required=True)
     parser.add_argument("--model", default=LUNA_MODEL)
     parser.add_argument("--max-usd", type=float, default=MAX_OPENAI_USD)
+    parser.add_argument("--protocol", choices=PROTOCOLS, default="joint")
+    parser.add_argument(
+        "--reasoning-effort", choices=("none", "low", "medium", "high"), default="none"
+    )
+    parser.add_argument("--reasoning-tokens", type=int, default=REASONING_TOKENS)
     parser.add_argument("--families", nargs="+", choices=LEDGER_FAMILIES, default=LEDGER_FAMILIES)
     parser.add_argument("--cases", nargs="+", choices=LEDGER_CASES, default=("mixed",))
     parser.add_argument("--seeds", type=_seeds, default=SEEDS)
@@ -754,7 +917,15 @@ def main(argv=None):
     elif args.command == "tinker":
         run_tinker(out, config)
     else:
-        run_openai(out, args.model, args.max_usd, config)
+        run_openai(
+            out,
+            args.model,
+            args.max_usd,
+            config,
+            protocol=args.protocol,
+            reasoning_effort=args.reasoning_effort,
+            reasoning_tokens=args.reasoning_tokens,
+        )
 
 
 if __name__ == "__main__":
