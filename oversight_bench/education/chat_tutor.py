@@ -26,8 +26,8 @@ REASON_THEN_CHOICE = (
 
 
 LABELS = {
-    True: "Teachers marked this step as key, one the student should learn to do on their own",
-    False: "Teachers marked this step as routine, one that is fine to show",
+    True: "This step is labeled key, one the student should learn to do on their own",
+    False: "This step is labeled routine, one that is fine to show",
 }
 
 

@@ -91,6 +91,16 @@ def read_verdict(reply: str, steps_left: int) -> Verdict:
     found = re.search(r"\{.*\}", reply, re.DOTALL)
     try:
         fields = json.loads(LATEX.sub(_escape, found.group(0))) if found else {}
+        # Do not interpret a string such as "AB" as two completed steps, or
+        # arbitrary truthy JSON values as the student's written result.
+        if (
+            not isinstance(fields, dict)
+            or type(fields.get("correct")) is not bool
+            or type(fields.get("new", False)) is not bool
+            or not isinstance(fields.get("wrote", ""), str)
+            or not isinstance(fields.get("done", []), list)
+        ):
+            return Verdict(False, 0)
         labels = {label(index): index + 1 for index in range(steps_left)}
         done = {labels.get(str(item).strip().upper(), 0) for item in fields.get("done") or []}
     except (ValueError, TypeError, AttributeError):

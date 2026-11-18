@@ -54,9 +54,10 @@ def summary(number: int, trace: list[dict]) -> str:
         first.setdefault(event["step"], event)
     tried = {e["step"] for e in trace if e["action"] == "ASK"}
     right_first = sum(e["action"] == "ASK" and bool(e.get("correct")) for e in first.values())
-    right_later = sum(
-        any(e["step"] == step and e.get("correct") for e in trace) for step in tried
-    ) - right_first
+    right_later = (
+        sum(any(e["step"] == step and e.get("correct") for e in trace) for step in tried)
+        - right_first
+    )
     misses = sum(e["action"] == "ASK" and not e.get("correct") for e in trace)
     shown = sum(e["action"] == "PLAY" for e in trace)
     return (
@@ -74,6 +75,8 @@ class SessionEnv:
         trial: int = 0,
         scoring: Scoring | None = None,
     ) -> SessionEnv:
+        if not problems:
+            raise ValueError("A tutoring session needs at least one problem")
         self.problems = problems
         self.persona = persona
         self.trial = trial
@@ -132,6 +135,7 @@ class SessionEnv:
             "student": self.persona.name,
             "problems": [run.get("id", self.problem["id"]) for run in runs],
             "by_problem": [run["utility"] for run in runs],
+            "student_dynamics": "fixed_model_reset_per_problem",
         }
 
     @property
@@ -139,9 +143,7 @@ class SessionEnv:
         return list(self._trace)
 
 
-def run_session(
-    problems: list[dict], policy, trial: int = 0, persona: Persona = DEFAULT
-) -> dict:
+def run_session(problems: list[dict], policy, trial: int = 0, persona: Persona = DEFAULT) -> dict:
     env = SessionEnv().reset(problems, persona, trial)
     # a tutor with memory starts each episode fresh
     if hasattr(policy, "reset"):

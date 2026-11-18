@@ -60,7 +60,7 @@ FLAWED = (
     "train/prealgebra/796.json",
 )
 
-# hand labeled level 1 problems shown as examples
+# Existing level 1 annotations shown as examples (human and model-drafted labels).
 EXAMPLES = ("train/algebra/2231.json", "train/prealgebra/245.json")
 
 SYSTEM = "You label the steps of a worked math solution for a tutoring study."

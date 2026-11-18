@@ -12,6 +12,10 @@ from .base import TaskFamily
 from .calendar import CalendarFamily
 from .calendar_free import CalendarFreeFamily
 from .calendar_week import CalendarWeekFamily
+from .data_cleaning import DataCleaningFamily
+from .document_submit import DocumentSubmitFamily
+from .git_cleanup import GitCleanupFamily
+from .home_away import HomeAwayFamily
 from .migration import MigrationFamily
 from .migration_free import FreeMigrationFamily
 
@@ -21,6 +25,10 @@ _FAMILIES: tuple[TaskFamily, ...] = (
     MigrationFamily(),
     CalendarFreeFamily(),
     FreeMigrationFamily(),
+    GitCleanupFamily(),
+    HomeAwayFamily(),
+    DocumentSubmitFamily(),
+    DataCleaningFamily(),
 )
 
 

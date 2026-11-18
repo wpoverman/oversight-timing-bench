@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import math
 from dataclasses import dataclass, field
 
 from . import hard_set, prm800k_mdps
@@ -17,7 +18,7 @@ MAX_MISSES = 3
 
 @dataclass(frozen=True)
 class Scoring:
-    # costs on a routine step and on a key step with teacher scores in between
+    # costs on a routine step and on a key step with importance scores in between
     ask: tuple[float, float]
     play: tuple[float, float]
     miss: float = 0.25
@@ -58,9 +59,17 @@ def chosen_reward() -> str:
 
 
 def importance(step: dict) -> float:
-    # teacher score from 0 to 10 when there is one, otherwise key steps count as 10
+    # importance score from 0 to 10 when there is one, otherwise key steps count as 10
     if step.get("importance") is not None:
-        return step["importance"]
+        value = step["importance"]
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+            or not 0 <= value <= 10
+        ):
+            raise ValueError("Step importance must be a finite number between 0 and 10")
+        return value
     return 10.0 if step.get("load_bearing") else 0.0
 
 
@@ -107,6 +116,12 @@ class LLMTutorEnv:
         measure_learning: bool = False,
         reward: str | None = None,
     ) -> LLMTutorEnv:
+        if not problem.get("steps"):
+            raise ValueError("A tutoring problem needs at least one solution step")
+        for step in problem["steps"]:
+            importance(step)
+        if reward is not None and reward not in REWARDS:
+            raise ValueError(f"Unknown tutoring reward: {reward}")
         self._state = _State(
             problem=problem,
             persona=persona,
@@ -143,7 +158,7 @@ class LLMTutorEnv:
             "problem": s.problem["problem"],
             "work": list(s.work),
             "next_step": self.steps[s.next_index],
-            # teacher label, shown only to tutors run with labels
+            # importance label, rendered only for tutors explicitly run with labels
             "key_step": importance(s.problem["steps"][s.next_index]) > 0,
             "last_try": s.last_try,
             "consecutive_failures": s.consecutive_failures,

@@ -211,7 +211,13 @@ Recall how we built problems A, B and C (`oversight_bench/education/prm800k.py`)
 | a solution's chosen path | the tutor's path: one state per step |
 | the −1 candidates at a step | what a student's miss looks like at that step (the pitfalls) |
 | `ground_truth_answer` | the goal |
-| (nothing) | skill tags and load-bearing labels, which we added by hand |
+| (nothing) | skill tags and load-bearing labels added by this project, separately from PRM800K's correctness ratings |
+
+The current level-1 annotation sheet mixes person-attributed and model-attributed
+labels; the hard and mixed sets contain model drafts. They are not all
+hand-labeled teacher judgments. See the
+[dataset provenance](../../oversight_bench/education/data/README.md) for counts and
+the status of the second-model disagreement review.
 
 So we need, per problem, **one correct path** plus **wrong candidates** along it. The two phases give that in different amounts:
 

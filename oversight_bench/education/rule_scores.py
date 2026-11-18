@@ -9,7 +9,7 @@ from pathlib import Path
 
 from . import hard_set, prm800k_mdps
 from .chat_tutor import ChatTutor, HistoryChatTutor
-from .llm_env import RULES, KnowsLabels, always_ask, importance, run_episode, try_once
+from .llm_env import RULES, KnowsLabels, always_ask, importance, never_ask, run_episode, try_once
 from .session import STUDENTS, chosen_size, chosen_students, score_sessions
 from .student import Persona, chosen_persona
 
@@ -74,14 +74,31 @@ def has(run: dict, key: str) -> bool:
 
 
 def per_problem(runs: dict[str, list[dict]], key: str = "utility") -> list[float]:
-    return [_mean([value(run, key) for run in episodes]) for episodes in runs.values()]
+    return [_mean([value(run, key) for run in runs[unit]]) for unit in sorted(runs)]
+
+
+def _interval_text(values: list[float], dependent: bool) -> str:
+    if dependent:
+        return "[not independent]"
+    low, high = interval(values)
+    return f"[{low:6.2f}, {high:6.2f}]"
+
+
+def _overlapping_sessions(results: dict) -> bool:
+    return any(
+        "by_problem" in run for units in results.values() for runs in units.values() for run in runs
+    )
 
 
 def report(results: dict, trials: int) -> list[str]:
+    dependent = _overlapping_sessions(results)
     lines = [f"{'tutor':<20} utility  95% interval      misses  asks  plays  trial gap"]
+    if dependent:
+        lines.append(
+            "Overlapping sessions reuse problems: descriptive means only; no IID confidence interval."
+        )
     for name, runs in results.items():
         values = per_problem(runs)
-        low, high = interval(values)
         episodes = [run for episodes in runs.values() for run in episodes]
         count = len(episodes)
         # same tutor on other trials shows how much is luck
@@ -91,7 +108,7 @@ def report(results: dict, trials: int) -> list[str]:
         ]
         gap = max(by_trial) - min(by_trial)
         lines.append(
-            f"{name:<20} {_mean(values):7.2f}  [{low:6.2f}, {high:6.2f}]  "
+            f"{name:<20} {_mean(values):7.2f}  {_interval_text(values, dependent)}  "
             f"{sum(r['misses'] for r in episodes) / count:6.1f}  "
             f"{sum(r['asks'] for r in episodes) / count:4.1f}  "
             f"{sum(r['plays'] for r in episodes) / count:5.1f}  {gap:9.2f}"
@@ -107,14 +124,13 @@ def report(results: dict, trials: int) -> list[str]:
         if all(has(run, "tutor") for episodes in runs.values() for run in episodes)
     }
     if scored:
-        lines += ["", f"{'tutor only':<20} score    95% interval      key steps by student"]
+        lines += ["", f"{'first-choice label':<20} score    95% interval      key steps by student"]
         for name, runs in scored.items():
             values = per_problem(runs, "tutor")
-            low, high = interval(values)
             episodes = [run for episodes in runs.values() for run in episodes]
             key = _mean([run.get("student_key_steps", 0) for run in episodes])
             lines.append(
-                f"{name:<20} {_mean(values):7.2f}  [{low:6.2f}, {high:6.2f}]  {key:20.1f}"
+                f"{name:<20} {_mean(values):7.2f}  {_interval_text(values, dependent)}  {key:20.1f}"
             )
         lines += paired(scored, "tutor")
 
@@ -130,8 +146,7 @@ def report(results: dict, trials: int) -> list[str]:
         lines += ["", f"{key:<20} score    95% interval"]
         for name, runs in kept.items():
             values = per_problem(runs, key)
-            low, high = interval(values)
-            lines.append(f"{name:<20} {_mean(values):7.2f}  [{low:6.2f}, {high:6.2f}]")
+            lines.append(f"{name:<20} {_mean(values):7.2f}  {_interval_text(values, dependent)}")
         lines += paired(kept, key)
 
     # sessions show whether the tutor does better as it learns the student
@@ -148,7 +163,7 @@ def report(results: dict, trials: int) -> list[str]:
 
 
 def key_steps() -> dict[str, list[bool]]:
-    # which steps of every hard set problem teachers marked key
+    # which steps of every hard set problem are annotated as key
     return {
         problem["id"]: [importance(step) > 0 for step in problem["steps"]]
         for split in ("train", "test")
@@ -168,7 +183,9 @@ def first_choices(run: dict, keys: dict) -> dict:
 
 def adaptation(results: dict, keys: dict | None = None) -> list[str]:
     # how often each tutor asks first on key steps for each student
-    runs = [run for by_unit in results.values() for episodes in by_unit.values() for run in episodes]
+    runs = [
+        run for by_unit in results.values() for episodes in by_unit.values() for run in episodes
+    ]
     if not runs or not all({"moves", "problems", "student"} <= set(run) for run in runs):
         return []
     keys = key_steps() if keys is None else keys
@@ -202,6 +219,10 @@ def adaptation(results: dict, keys: dict | None = None) -> list[str]:
 
 def paired(results: dict, key: str) -> list[str]:
     # paired differences against the best tutor
+    units = [set(runs) for runs in results.values()]
+    if not units or any(unit != units[0] for unit in units):
+        raise ValueError("Paired comparisons require identical evaluation units")
+    dependent = _overlapping_sessions(results)
     best = max(results, key=lambda name: _mean(per_problem(results[name], key)))
     lines = ["", f"paired difference from {best}"]
     theirs = per_problem(results[best], key)
@@ -209,8 +230,7 @@ def paired(results: dict, key: str) -> list[str]:
         if name == best:
             continue
         values = [mine - other for mine, other in zip(per_problem(results[name], key), theirs)]
-        low, high = interval(values)
-        lines.append(f"{name:<20} {_mean(values):7.2f}  [{low:6.2f}, {high:6.2f}]")
+        lines.append(f"{name:<20} {_mean(values):7.2f}  {_interval_text(values, dependent)}")
     return lines
 
 
@@ -238,7 +258,12 @@ def main() -> None:
         f"sessions of {size}  students {', '.join(students)}"
     )
     # always_ask never shows by choice like a tutor that is banned from giving answers
-    policies = {"always_ask": always_ask, "try_once": try_once, "knows_labels": KnowsLabels()}
+    policies = {
+        "never_ask": never_ask,
+        "always_ask": always_ask,
+        "try_once": try_once,
+        "knows_labels": KnowsLabels(),
+    }
     if args.tutor:
         tutor = HistoryChatTutor(args.tutor) if args.history else ChatTutor(args.tutor)
         policies[args.tutor + ("+history" if args.history else "")] = tutor

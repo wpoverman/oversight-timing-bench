@@ -9,6 +9,7 @@ build/
 dist/
 
 # Generated outputs and downloaded evidence; small test fixtures belong in tests/fixtures.
+artifacts/
 .llm_cache/
 
 # Detailed experiment evidence lives on HF; keep small pointers/checksums in Git.

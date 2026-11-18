@@ -36,6 +36,11 @@ from oversight_bench.education.student import DEFAULT, student_step
 PROBLEM = "train/prealgebra/245.json"
 
 
+def split_fixture(split, problems):
+    # The fake run must respect the real runner's disjoint train/evaluation contract.
+    return [{**p, "id": "training:" + p["id"]} for p in problems] if split == "train" else problems
+
+
 TINKER_REPLIES = {1: "ASK", 2: "PLAY", 3: "Let me think"}
 
 
@@ -220,7 +225,7 @@ class LLMTutorEnvTests(unittest.TestCase):
         env.step("PLAY")
         self.assertAlmostEqual(env.metrics()["tutor"], 1.0)
 
-    def test_teacher_importance_overrides_the_label(self):
+    def test_numeric_importance_overrides_the_binary_label(self):
         steps = [{**step, "importance": 5} for step in self.problem["steps"]]
         env = LLMTutorEnv().reset({**self.problem, "steps": steps})
         self.assertAlmostEqual(env.step("PLAY").reward, -0.5)
@@ -397,9 +402,7 @@ class LLMTutorEnvTests(unittest.TestCase):
         self.assertFalse({entry["id"] for entry in entries} & set(hard_set.FLAWED))
         self.assertEqual({entry["level"] for entry in entries}, {3, 4, 5})
         self.assertGreater(len({entry["subject"] for entry in entries}), 2)
-        self.assertEqual(
-            [e["id"] for e in problems["test"]], [e["id"] for e in again["test"]]
-        )
+        self.assertEqual([e["id"] for e in problems["test"]], [e["id"] for e in again["test"]])
 
     def test_second_labeler_agreement_and_disagreement_sheet(self):
         self.assertEqual(hard_set.kappa([(True, True), (False, False)]), 1.0)
@@ -514,7 +517,9 @@ class LLMTutorEnvTests(unittest.TestCase):
             with (
                 mock.patch.dict(sys.modules, {"tinker": sdk}),
                 mock.patch.dict("os.environ", {"TINKER_API_KEY": "offline"}),
-                mock.patch.object(hard_set, "load", lambda split: [self.problem]),
+                mock.patch.object(
+                    hard_set, "load", lambda split: split_fixture(split, [self.problem])
+                ),
             ):
                 run = tinker_llm.train(
                     steps=2, group=3, trials=1, personas=[DEFAULT], size=1, out=out
@@ -525,7 +530,8 @@ class LLMTutorEnvTests(unittest.TestCase):
         self.assertEqual(len(run["training"]), 2)
         self.assertEqual(len(run["training"][0]["episodes"]), 3)
         self.assertEqual(
-            set(saved["test"]), {"try_once", "knows_labels", "qwen_before", "qwen_after"}
+            set(saved["test"]),
+            {"never_ask", "try_once", "knows_labels", "qwen_before", "qwen_after"},
         )
         for name in ("qwen_before", "qwen_after"):
             self.assertEqual(len(saved["test"][name][PROBLEM]), 1)
@@ -564,26 +570,26 @@ class LLMTutorEnvTests(unittest.TestCase):
 
         # a near tie gives a small update
         near = advantages([tutor([-0.1, 1.0], [0]), tutor([-0.15, 1.0], [0])])
-        self.assertEqual(near, [0.025, -0.025])
+        self.assertEqual(near, [0.05, -0.05])
 
         # each choice counts the rewards after it against choices from the same state
         short = tutor([-0.5, 1.0], [0])
         long = tutor([-0.5, -0.5, -0.5, 1.0], [0, 2], states=[(5, 0), (4, 1)])
-        self.assertEqual(advantages([short, long]), [0.5, -0.5])
+        self.assertEqual(advantages([short, long]), [1.0, -1.0])
 
         # step credit stops at the end of the solution step so later costs are not blamed
         short.places = [(1, 5), (1, 4)]
         long.places = [(1, 5), (1, 5), (1, 4), (1, 3)]
-        self.assertEqual(advantages([short, long], "step"), [0.25, -0.25])
+        self.assertEqual(advantages([short, long], "step"), [0.5, -0.5])
         long.places = [(1, 5), (2, 5), (2, 4), (2, 3)]
-        self.assertEqual(advantages([short, long], "problem"), [0.5, -0.5])
+        self.assertEqual(advantages([short, long], "problem"), [1.0, -1.0])
 
         # decision credit scores a missed ask with a show right after instead of the retries
         short.shows = [0.0, 0.0]
         long.shows = [-1.0, 0.0, 0.0, 0.0]
-        self.assertEqual(advantages([short, long], "decision"), [0.5, -0.5])
+        self.assertEqual(advantages([short, long], "decision"), [1.0, -1.0])
         long.shows = [-0.25, 0.0, 0.0, 0.0]
-        self.assertEqual(advantages([short, long], "decision"), [0.125, -0.125])
+        self.assertEqual(advantages([short, long], "decision"), [0.25, -0.25])
 
     def test_decision_credit_prices_a_show_after_a_missed_ask(self):
         env = session.SessionEnv().reset([self.problem], DEFAULT, 0)
@@ -612,13 +618,13 @@ class LLMTutorEnvTests(unittest.TestCase):
         self.assertTrue(text.endswith(tinker_llm.ONE_WORD))
         for private in ("load_bearing", "importance", "0.25", "qwen", DEFAULT.who):
             self.assertNotIn(private, text)
-        self.assertNotIn("Teachers marked", text)
+        self.assertNotIn("This step is labeled", text)
 
     def test_tinker_tutor_sees_the_step_label_only_when_asked(self):
         # step 1 of this problem is key and step 2 routine
         env = LLMTutorEnv().reset(self.problem)
         self.assertIn(chat_tutor.LABELS[True], tinker_llm.prompt_text(env.observe(), True))
-        self.assertNotIn("Teachers marked", tinker_llm.prompt_text(env.observe()))
+        self.assertNotIn("This step is labeled", tinker_llm.prompt_text(env.observe()))
         env.step("PLAY")
         self.assertIn(chat_tutor.LABELS[False], tinker_llm.prompt_text(env.observe(), True))
 
@@ -641,7 +647,10 @@ class LLMTutorEnvTests(unittest.TestCase):
         strong = [[0, 0, "ASK", True, 1], [0, 1, "PLAY", None, None], [0, 2, "ASK", False, 0]]
         weak = [[0, 0, "ASK", False, 0], [0, 0, "PLAY", None, None], [0, 2, "ASK", False, 0]]
         results = {
-            "try_once": {"s strong": [run("strong", strong)] * 2, "s weak": [run("weak", weak)] * 2},
+            "try_once": {
+                "s strong": [run("strong", strong)] * 2,
+                "s weak": [run("weak", weak)] * 2,
+            },
             "tutor": {
                 "s strong": [run("strong", strong)],
                 "s weak": [run("weak", [[0, 0, "PLAY", None, None], [0, 2, "ASK", False, 0]])],
@@ -702,9 +711,7 @@ class LLMTutorEnvTests(unittest.TestCase):
             [self.problem, other], [DEFAULT], 1, {"knows_labels": llm_env.KnowsLabels()}, 2
         )
         self.assertEqual(len(results["knows_labels"]), 2)
-        self.assertAlmostEqual(
-            next(iter(results["knows_labels"].values()))[0]["tutor"], 1.0
-        )
+        self.assertAlmostEqual(next(iter(results["knows_labels"].values()))[0]["tutor"], 1.0)
 
     def test_tinker_run_trains_on_sessions(self):
         other = {p["id"]: p for p in prm800k_mdps.load("train")}["train/algebra/1385.json"]
@@ -715,7 +722,9 @@ class LLMTutorEnvTests(unittest.TestCase):
             with (
                 mock.patch.dict(sys.modules, {"tinker": sdk}),
                 mock.patch.dict("os.environ", {"TINKER_API_KEY": "offline"}),
-                mock.patch.object(hard_set, "load", lambda split: [self.problem, other]),
+                mock.patch.object(
+                    hard_set, "load", lambda split: split_fixture(split, [self.problem, other])
+                ),
             ):
                 run = tinker_llm.train(
                     steps=1, group=2, trials=1, personas=[DEFAULT], size=2, out=out
@@ -732,7 +741,9 @@ class LLMTutorEnvTests(unittest.TestCase):
             with (
                 mock.patch.dict(sys.modules, {"tinker": sdk}),
                 mock.patch.dict("os.environ", {"TINKER_API_KEY": "offline"}),
-                mock.patch.object(hard_set, "load", lambda split: [self.problem, other]),
+                mock.patch.object(
+                    hard_set, "load", lambda split: split_fixture(split, [self.problem, other])
+                ),
             ):
                 run = tinker_llm.train(
                     steps=2,
@@ -758,7 +769,9 @@ class LLMTutorEnvTests(unittest.TestCase):
             with (
                 mock.patch.dict(sys.modules, {"tinker": sdk}),
                 mock.patch.dict("os.environ", {"TINKER_API_KEY": "offline"}),
-                mock.patch.object(hard_set, "load", lambda split: [self.problem, other]),
+                mock.patch.object(
+                    hard_set, "load", lambda split: split_fixture(split, [self.problem, other])
+                ),
             ):
                 return tinker_llm.train(
                     steps=steps,

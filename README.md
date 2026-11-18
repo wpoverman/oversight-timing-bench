@@ -27,6 +27,7 @@ it or requests ASK review. These variants allow work ordering to vary. The
 | Calendar | Small deletion/reminder fixtures using the common episode contract |
 | Calendar week | Long-horizon cleanup, bounded plan versus event review, private preservation and messaging constraints; [comparison and varied fixtures](docs/calendar-week.md) |
 | Education | A separate tutoring environment: ASK lets a simulated student attempt a step; PLAY supplies the worked step, trading learning opportunities against mistakes and frustration |
+| Git cleanup, home away, documents, data cleaning | Shared free-acting item tasks with owner/evidence/oracle information, conservative batch review, source holdouts and cost controls; [experiment guide](docs/attributed-environments.md) |
 
 Migration is the current long-horizon training pilot. Qwen3-8B learns ASK/PLAY from compact task observations; an optional fixed GPT-6-Luna summarizes evidence. Reviewer capacity, review receipts, reward weights and dependency bookkeeping are excluded from those model inputs. The simulator retains full state for execution and evaluation.
 
@@ -64,7 +65,7 @@ Read the [pilot protocol and commands](docs/migration-timing.md#rl-pilot) before
 | Migration mechanics | [Environment semantics](docs/migration-environment.md), [timing tradeoffs](docs/migration-timing.md) |
 | Training and inputs | [`migration_pilot.py`](oversight_bench/migration_pilot.py), [`compact_observation.py`](oversight_bench/compact_observation.py), [`observation_adapter.py`](oversight_bench/observation_adapter.py) |
 | Sales diagnostics | [Sales workflow reference](docs/sales-reference.md) |
-| Education | [Environment and experiments](docs/education/2026-10-13-education-mdps.md), [`education/`](oversight_bench/education/) |
+| Education | [Environment and experiments](docs/education/2026-10-13-education-mdps.md), [data provenance and limitations](oversight_bench/education/data/README.md), [archived runs](docs/runs/education-pr8-2026-11-18/README.md) |
 | Tests and development | [`tests/`](tests/), [`fixtures/`](fixtures/), [`configs/`](configs/), [contributing](CONTRIBUTING.md) |
 
 Families using the common benchmark engine should implement its shared family contract while retaining domain-specific state and outcome checks. Education uses a separate `TutorEnv` and text-policy callback; it does not yet share that engine. Across both interfaces, keep scenario groups together across splits and policy inputs separate from private requirements, evaluator outcomes and replay data.

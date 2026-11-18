@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import argparse
 import copy
+import hashlib
 import json
+import math
 import os
 import random
 import statistics
+from dataclasses import asdict
 from pathlib import Path
 from uuid import uuid4
 
@@ -17,9 +20,9 @@ from ..tinker_loop import (
     policy_gradient_datum,
     render_nonthinking_prompt,
 )
-from . import hard_set
+from . import hard_set, judge
 from .chat_tutor import SYSTEM, tutor_prompt
-from .llm_env import SCORINGS, KnowsLabels, chosen_reward, chosen_scoring, try_once
+from .llm_env import SCORINGS, KnowsLabels, chosen_reward, chosen_scoring, never_ask, try_once
 from .rule_scores import report, score, stored
 from .session import STUDENTS, SessionEnv, chosen_size, chosen_students, score_sessions
 from .student import Persona, chosen_persona
@@ -56,6 +59,43 @@ RESUME_SETTINGS = (
 
 # runs saved before a setting existed used these
 OLD_SETTINGS = {"credit": "episode", "labels": False, "sets": 1}
+RUN_VERSION = 2
+
+
+def _digest(value) -> str:
+    return hashlib.sha256(json.dumps(value, sort_keys=True, allow_nan=False).encode()).hexdigest()
+
+
+def _protocol(train_set, test_set, personas) -> dict:
+    """Bind continuation to actual data and semantics, not just a file name."""
+    folder = Path(__file__).parent
+    sources = sorted(folder.glob("*.py")) + [folder.parent / "tinker_loop.py"]
+    return {
+        "run_version": RUN_VERSION,
+        "train_digest": _digest(train_set),
+        "test_digest": _digest(test_set),
+        "students": [asdict(persona) for persona in personas],
+        "judge": judge.chosen_model(),
+        "source_digest": _digest(
+            {
+                str(p.relative_to(folder.parent)): hashlib.sha256(p.read_bytes()).hexdigest()
+                for p in sources
+            }
+        ),
+    }
+
+
+def _atomic_save(path: Path, payload: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.name}.{uuid4().hex}.tmp")
+    try:
+        temporary.write_text(
+            json.dumps(payload, indent=1, allow_nan=False) + "\n", encoding="utf-8"
+        )
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
 
 # pushes the model away from replies that are not ASK or PLAY
 INVALID_ADVANTAGE = -1.0
@@ -152,8 +192,13 @@ class QwenTutor:
             prompt=tinker.ModelInput.from_ints(prompt), num_samples=1, sampling_params=params
         ).result()
         sequence = result.sequences[0]
-        if sequence.logprobs is None:
-            raise RuntimeError("Tinker sample did not return token logprobs")
+        if (
+            not sequence.tokens
+            or sequence.logprobs is None
+            or len(sequence.tokens) != len(sequence.logprobs)
+            or any(not math.isfinite(p) or p > 0 for p in sequence.logprobs)
+        ):
+            raise RuntimeError("Tinker sample returned invalid token logprobs")
         return {
             "prompt": prompt,
             "tokens": list(sequence.tokens),
@@ -210,17 +255,21 @@ def credit_end(tutor: QwenTutor, turn: int, credit: str) -> int:
 
 
 def group_datums(tutors: list[QwenTutor], credit: str = "episode") -> list:
-    # each choice against the group's choices from the same step and wrong tries
+    # Other trajectories are the peers. Repeated visits in one trajectory are
+    # correlated and cannot supply their own baseline or masquerade as a group.
     choices = [
-        (row, credited(tutor, row["turn"], credit))
-        for tutor in tutors
+        (index, row, credited(tutor, row["turn"], credit))
+        for index, tutor in enumerate(tutors)
         for row in tutor.rows
     ]
     datums = []
-    for row, after in choices:
-        peers = [other for seen, other in choices if seen["state"] == row["state"]]
-        # a state only one episode reached has nothing to compare against
-        if len(peers) < 2:
+    for index, row, after in choices:
+        peer_visits: dict[int, list[float]] = {}
+        for other_index, seen, value in choices:
+            if other_index != index and seen["state"] == row["state"]:
+                peer_visits.setdefault(other_index, []).append(value)
+        peers = [statistics.fmean(values) for values in peer_visits.values()]
+        if not peers:
             continue
         spread = max(statistics.pstdev(peers), SPREAD_FLOOR)
         advantage = (after - statistics.fmean(peers)) / spread
@@ -246,7 +295,7 @@ def _episode_row(tutor: QwenTutor, episode: dict) -> dict:
 
 
 def scored(problems, personas: list[Persona], trials: int, policies: dict, size: int) -> dict:
-    if size > 1:
+    if size > 1 or len(personas) > 1:
         return score_sessions(problems, personas, trials, policies, size)
     return score(problems, personas[0], trials, policies)
 
@@ -273,14 +322,31 @@ def train(
     sets: int = SETS,
 ) -> dict:
     # spends Tinker credit
+    for name, value in (
+        ("steps", steps),
+        ("group", group),
+        ("sets", sets),
+        ("trials", trials),
+        ("save_every", save_every),
+    ):
+        if type(value) is not int or value < 1:
+            raise ValueError(f"{name} must be a positive integer")
+    if not math.isfinite(learning_rate) or learning_rate <= 0:
+        raise ValueError("learning_rate must be finite and positive")
     if not 1 <= steps * group * sets <= EPISODE_CAP:
         raise ValueError(f"Tinker runs are capped at {EPISODE_CAP} training episodes")
     if not os.environ.get("TINKER_API_KEY"):
         raise RuntimeError("TINKER_API_KEY is unset")
     import tinker
 
-    size = size or chosen_size()
-    personas = personas or (chosen_students() if size > 1 else [chosen_persona()])
+    size = chosen_size() if size is None else size
+    if type(size) is not int or size < 1:
+        raise ValueError("session size must be a positive integer")
+    personas = (
+        (chosen_students() if size > 1 else [chosen_persona()]) if personas is None else personas
+    )
+    if not personas or len({p.name for p in personas}) != len(personas):
+        raise ValueError("Provide at least one student, with unique student names")
     sessions = "-sessions" if size > 1 else ""
     # other students and rewards get their own file so earlier runs stay
     names = [persona.name for persona in personas]
@@ -290,11 +356,21 @@ def train(
     labels = "-label-known" if chosen_labels() else ""
     batch = f"-sets{sets}" if sets > 1 else ""
     stem = f"education-tinker-{hard_set.name()}{sessions}{kids}{reward}{credit}{labels}{batch}"
-    out = out or resume or ARTIFACTS / f"{stem}.json"
+    out = Path(out or resume or ARTIFACTS / f"{stem}.json")
+    if out.exists() and (resume is None or out.resolve() != Path(resume).resolve()):
+        raise ValueError("Output already exists; use --resume or a new output path")
     train_set, test_set = hard_set.load("train"), hard_set.load("test")
+    if len(train_set) < size or not test_set:
+        raise ValueError(
+            "Need enough training problems for the session and nonempty evaluation data"
+        )
+    train_ids, test_ids = ({p["id"] for p in pool} for pool in (train_set, test_set))
+    if len(train_ids) != len(train_set) or len(test_ids) != len(test_set) or train_ids & test_ids:
+        raise ValueError("Training and evaluation problem IDs must be unique and disjoint")
     picker = random.Random(seed)
     run: dict = {
         "model": BASE_MODEL,
+        "protocol": _protocol(train_set, test_set, personas),
         "students": [persona.name for persona in personas],
         "session": size,
         "steps": steps,
@@ -317,6 +393,12 @@ def train(
     start = 0
     if resume:
         earlier = json.loads(Path(resume).read_text(encoding="utf-8"))
+        if _digest(earlier.get("protocol")) != _digest(run["protocol"]):
+            raise ValueError(
+                "Resume requires matching data, student/judge configuration, and source version; legacy runs without provenance cannot be resumed"
+            )
+        if earlier.get("session_closed") is not True:
+            raise ValueError("Previous provider session has not been confirmed closed")
         changed = [
             key for key in RESUME_SETTINGS if earlier.get(key, OLD_SETTINGS.get(key)) != run[key]
         ]
@@ -335,12 +417,21 @@ def train(
             resumed_from=last["state_path"],
             training=earlier["training"][:start],
             checkpoints=earlier["checkpoints"],
-            test={key: earlier["test"][key] for key in ("try_once", "knows_labels", "qwen_before")},
+            test={
+                key: earlier["test"][key]
+                for key in ("never_ask", "try_once", "knows_labels", "qwen_before")
+            },
         )
+        # Keep received work that happened after the checkpoint as an audit trail,
+        # without claiming its optimizer update was restored.
+        run["abandoned_after_checkpoint"] = {
+            "training": earlier["training"][start:],
+            "active_step": earlier.get("active_step"),
+            "previous": earlier.get("abandoned_after_checkpoint"),
+        }
 
     def save() -> None:
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(run, indent=1, default=str) + "\n", encoding="utf-8")
+        _atomic_save(out, run)
 
     def saved(results: dict) -> dict:
         return {
@@ -370,7 +461,7 @@ def train(
             # the best fixed rule and Qwen before training on the same test trials
             print("test problems before training")
             sampling = training.save_weights_and_get_sampling_client()
-            rules = {"try_once": try_once, "knows_labels": KnowsLabels()}
+            rules = {"never_ask": never_ask, "try_once": try_once, "knows_labels": KnowsLabels()}
             results = scored(test_set, personas, trials, rules, size)
             results["qwen_before"] = evaluate(
                 sampling, tokenizer, test_set, personas, trials, seed, size, run["labels"]
@@ -387,6 +478,13 @@ def train(
             trial = 100 + step
             sampling = training.save_weights_and_get_sampling_client()
             datums, utilities, episodes, kept = [], [], [], []
+            run["active_step"] = {
+                "step": step,
+                "episodes": episodes,
+                "sets": kept,
+                "optimizer_status": "not_started",
+            }
+            save()
             for number, (problems, persona) in enumerate(drawn):
                 tutors = []
                 for member in range(group):
@@ -400,6 +498,7 @@ def train(
                     tutors.append(tutor)
                     utilities.append(episode["utility"])
                     episodes.append(_episode_row(tutor, episode))
+                    save()
                 # choices are only compared within the set that shares their problems
                 datums += group_datums(tutors, run["credit"])
                 kept.append(
@@ -407,11 +506,14 @@ def train(
                 )
             metrics = {}
             if datums:
+                run["active_step"]["optimizer_status"] = "submitted"
+                save()
                 forward = training.forward_backward(datums, "importance_sampling").result()
                 training.optim_step(
                     tinker.AdamParams(learning_rate=learning_rate, grad_clip_norm=1.0)
                 ).result()
                 metrics = dict(forward.metrics)
+                run["active_step"]["optimizer_status"] = "completed"
             asks = sum(choice == "ASK" for e in episodes for choice in e["choices"])
             sampled = sum(len(e["choices"]) for e in episodes)
             students = ",".join(chosen["student"] for chosen in kept)
@@ -436,6 +538,7 @@ def train(
             # the last step always saves so a crash in the test below keeps the training
             if (step + 1) % save_every == 0 or step + 1 == steps:
                 checkpoint(step + 1)
+            run.pop("active_step", None)
             save()
 
         print("test problems after training")
@@ -458,8 +561,20 @@ def train(
     finally:
         if run["status"] == "running":
             run["status"] = status
-        save()
-        service.close(status).result()
+        try:
+            save()
+        finally:
+            try:
+                service.close(status).result()
+            except BaseException as exc:
+                # A close failure must not leave a successful-looking artifact or
+                # discard earlier paid work. Never persist arbitrary SDK text.
+                run["status"] = "close_failed"
+                run["close_error_type"] = type(exc).__name__
+                save()
+                raise
+            run["session_closed"] = True
+            save()
 
 
 def main() -> None:

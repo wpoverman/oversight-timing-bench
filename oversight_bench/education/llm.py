@@ -38,7 +38,12 @@ def _openai(
     response = _client().chat.completions.create(
         model=model, messages=messages, seed=trial, **limits
     )
-    return response.choices[0].message.content or ""
+    choice = response.choices[0]
+    if getattr(choice, "finish_reason", None) not in (None, "stop"):
+        raise RuntimeError("Chat generation did not finish normally")
+    if getattr(choice.message, "refusal", None):
+        raise RuntimeError("Chat generation was refused")
+    return choice.message.content or ""
 
 
 def _post(url: str, payload: dict) -> dict:
@@ -54,7 +59,10 @@ def _ollama(
 ) -> str:
     options = {"temperature": temperature, "seed": trial, "num_predict": max_tokens}
     payload = {"model": model, "messages": messages, "stream": False, "options": options}
-    return _post(OLLAMA, payload)["message"]["content"]
+    response = _post(OLLAMA, payload)
+    if response.get("done_reason") not in (None, "stop"):
+        raise RuntimeError("Local generation did not finish normally")
+    return response["message"]["content"]
 
 
 def cache_key(
@@ -73,6 +81,8 @@ def ask(
     backend: str = OPENAI,
 ) -> str:
     # same request and trial gives the saved reply
+    if backend not in (LOCAL, OPENAI):
+        raise ValueError(f"Unknown LLM backend: {backend}")
     key = cache_key(messages, model, temperature, trial, max_tokens, backend)
     path = CACHE / f"{key}.json"
     if path.exists():

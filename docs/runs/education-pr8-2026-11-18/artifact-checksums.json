@@ -1,0 +1,101 @@
+{
+  "archive_files": {
+    "runs/education-pr8-2026-11-18/README.md": "aa7f1144786eca787a3567dee4349b6950b63e60a6e4501be46b2e369e56d0a4",
+    "runs/education-pr8-2026-11-18/source-files.json": "9df412431a1d56594439c0439f2d8c3930dcbb3b53572f719bcdeb5cc2e362a1",
+    "runs/education-pr8-2026-11-18/education-runs.tar.gz": "257c1ba677f79baab2633136a5ea8c65d8ccc888c0d93c8fedfec4c803aa6a55"
+  },
+  "archive_members": {
+    "artifacts/education-rules-hard-test-sessions-qwen2.5-3b.json": {
+      "sha256": "70ab3beac5b35367951fefc1833350cca268b3cb481dd0ce8639a60b95d0d457",
+      "bytes": 224404
+    },
+    "artifacts/education-rules-hard-test-sessions.json": {
+      "sha256": "d2cb17f36e72ecc5c99d28a6feaf1d380efbce5b02036dbe5b5dc9dd6e298ac2",
+      "bytes": 207432
+    },
+    "artifacts/education-rules-hard-test.json": {
+      "sha256": "f19d49c78ddb221afbd46c6405f18324d2057594959b1419c08b5a8a84b79128",
+      "bytes": 16181
+    },
+    "artifacts/education-rules-hard-train.json": {
+      "sha256": "055a4785e5dae9a64a20827f5255a1f26f6d0984e7fc5a819948dcf9122b94b1",
+      "bytes": 48637
+    },
+    "artifacts/education-tinker-hard-sessions-qwen2.5-1.5b+qwen2.5-3b-utility_key-step-labels.json": {
+      "sha256": "08b9e7248ac3cec900c11d5132de7e3286542cf5cc02613a360121dec84e015c",
+      "bytes": 798936
+    },
+    "artifacts/education-tinker-hard-sessions-qwen2.5-3b-step.json": {
+      "sha256": "802aacff7b655564f04fd9987958f77a87b88598cc945dd849964bd8e5c2f646",
+      "bytes": 408844
+    },
+    "artifacts/education-tinker-hard-sessions-qwen2.5-3b-utility_key-decision-10steps.json": {
+      "sha256": "e3c037306e74bdb8613ea1468875f53298c52cd5b74214c433707b9e09358515",
+      "bytes": 494666
+    },
+    "artifacts/education-tinker-hard-sessions-qwen2.5-3b-utility_key-decision-label-known-10steps.json": {
+      "sha256": "811d2cc60e92e1d8a8b316300ba31d560464cbb5bfec4dfd68323d97830a366b",
+      "bytes": 489030
+    },
+    "artifacts/education-tinker-hard-sessions-qwen2.5-3b-utility_key-decision-label-known-20steps.json": {
+      "sha256": "ff680de9f003a320fa59da428e002a2600f69fc3ac746b09312dbbc0f0da254e",
+      "bytes": 657429
+    },
+    "artifacts/education-tinker-hard-sessions-qwen2.5-3b-utility_key-decision-label-known.json": {
+      "sha256": "b1ac76afaed1fd99ce1b0382173a0abea522f1af46c2aecc776835c2f6dd5553",
+      "bytes": 588020
+    },
+    "artifacts/education-tinker-hard-sessions-qwen2.5-3b-utility_key-decision.json": {
+      "sha256": "ca7ab4927dc48f7e5daa5c1ca551d6ea314f63699605ee64a827a5e83d3ab9ed",
+      "bytes": 656362
+    },
+    "artifacts/education-tinker-hard-sessions-qwen2.5-3b-utility_key-label-known.json": {
+      "sha256": "6e617eb382cce9a17e65dea65e982964071a376e933f0aee7b16a142ebff431f",
+      "bytes": 408
+    },
+    "artifacts/education-tinker-hard-sessions-qwen2.5-3b-utility_key-step-10steps.json": {
+      "sha256": "f1295f82cee73816ac2c56bf223d190b2eb1d623d26e1b599f11c3b2597696aa",
+      "bytes": 487258
+    },
+    "artifacts/education-tinker-hard-sessions-qwen2.5-3b-utility_key-step-5steps.json": {
+      "sha256": "5b809de4177df41bb05e347c99169cf383829a6457bcce9421c9ef1232ff3031",
+      "bytes": 408867
+    },
+    "artifacts/education-tinker-hard-sessions-qwen2.5-3b-utility_key-step-label-known-10steps.json": {
+      "sha256": "3cd0685d4ed04f0833220a7077c42d315d36a9cfa935c833f80df96ab1b960c2",
+      "bytes": 482307
+    },
+    "artifacts/education-tinker-hard-sessions-qwen2.5-3b-utility_key-step-label-known.json": {
+      "sha256": "1bf2cc8de49e8c09d7bb62b6c5ea3593ce2c6044903276929ddc1b2339a3fdc0",
+      "bytes": 644319
+    },
+    "artifacts/education-tinker-hard-sessions-qwen2.5-3b-utility_key-step-labels.json": {
+      "sha256": "65f4500c5a77cfa7f96ce0e3569238a26286015ea40dd3517a0e775258b45bd3",
+      "bytes": 409
+    },
+    "artifacts/education-tinker-hard-sessions-qwen2.5-3b-utility_key-step.json": {
+      "sha256": "0051584d43252e20c1a69260107e7b84876e531395455fd2f5405a9e4ad7df76",
+      "bytes": 649457
+    },
+    "artifacts/education-tinker-hard-sessions-qwen2.5-3b-utility_key_tutor.json": {
+      "sha256": "f36d70cf6f3a2c65184f23ab4b1f250eadb59cf5e0c9ae13d87966cab8d5dd30",
+      "bytes": 392404
+    },
+    "artifacts/education-tinker-hard-sessions-qwen2.5-3b.json": {
+      "sha256": "9c3ab9f7c690bc331000666bef2b4bc88cd82437065ff348264a4779e2d3847b",
+      "bytes": 389119
+    },
+    "artifacts/education-tinker-hard-sessions.json": {
+      "sha256": "64344bdd74473bfeb1fdba5c578e45611d8e2912c0d71fb271a338384180c2aa",
+      "bytes": 392639
+    },
+    "artifacts/education-tinker-hard-v1.json": {
+      "sha256": "48f0e9e45afc0d5f119e1518012bb44741eac09d596e7b16d7ec5d1799c751e8",
+      "bytes": 191
+    },
+    "artifacts/education-tinker-hard.json": {
+      "sha256": "8065767f7437440d2a3e2c1fabed03a244a51dea4399b2f0dcbd4a7dc5c5ed9d",
+      "bytes": 36986
+    }
+  }
+}
