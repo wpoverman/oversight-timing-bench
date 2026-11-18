@@ -16,6 +16,7 @@ from oversight_bench.actor_pilot import (
     check_disjoint_scenarios,
     demonstrations,
     effective_sample_size,
+    estimate,
     forced_ask,
     forced_log_weight,
     group_advantages,
@@ -565,6 +566,31 @@ class PilotRunTests(unittest.TestCase):
         self.assertEqual(service.loaded, "tinker://run/weights/warm")
         self.assertEqual(settings["init_state"], "tinker://run/weights/warm")
         self.assertEqual(report["status"], "success")
+
+    def test_periodic_evaluations_and_checkpoints(self):
+        service = FakeService()
+        options = {**SMALL, "train_scenarios": 4, "scenarios_per_update": 1}
+        config = PilotConfig(**options, eval_every=2, checkpoint_every=3)
+        self.assertEqual(config.updates, 4)
+        # The final update is always evaluated as "post", so it is not repeated.
+        self.assertEqual(config.intermediate_eval_updates(), [2])
+        with tempfile.TemporaryDirectory() as directory:
+            report = run_pilot(directory, config, service_factory=lambda: service)
+            saved = json.loads((Path(directory) / "summary.json").read_text("utf-8"))
+        self.assertEqual(list(report["phases"]), ["pre", "train", "u2", "post"])
+        self.assertEqual(
+            report["checkpoints"]["u2_sampler"], "tinker://" + report["run_id"] + "-u2"
+        )
+        self.assertEqual(
+            report["checkpoints"]["state_u3"], "tinker://state/" + report["run_id"] + "-u3"
+        )
+        self.assertIn("u2", saved["phases"])
+        # Each intermediate evaluation is priced like the start and end ones.
+        plain = estimate(PilotConfig(**options))
+        extra = estimate(PilotConfig(**options, eval_every=1))
+        self.assertEqual(extra["eval_sample_tokens"], plain["eval_sample_tokens"] * 5 // 2)
+        with self.assertRaises(ValueError):
+            PilotConfig(**SMALL, eval_every=-1)
 
     def test_forced_ask_only_rewrites_executable_ids(self):
         view = {"can_ask": True, "actions": [{"id": "a_1"}]}

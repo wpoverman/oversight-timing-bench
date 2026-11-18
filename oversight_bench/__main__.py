@@ -187,6 +187,23 @@ def main(argv=None):
     )
     p.add_argument("--learning-rate", type=float, default=1e-5)
     p.add_argument("--invalid-penalty", type=float, default=5.0)
+    p.add_argument(
+        "--cost-profile",
+        default="equal",
+        help="Ledger cost profile, e.g. equal, ask_cheaper or verify_cheaper",
+    )
+    p.add_argument(
+        "--eval-every",
+        type=int,
+        default=0,
+        help="Also evaluate the held-out set after every N RL updates (0: start and end only)",
+    )
+    p.add_argument(
+        "--checkpoint-every",
+        type=int,
+        default=0,
+        help="Save a resumable training state after every N RL updates",
+    )
     p.add_argument("--seed", type=int, default=20261019)
     p.add_argument("--max-estimated-usd", type=float, default=5.0)
     p.add_argument("--dry-run", action="store_true")
@@ -439,6 +456,9 @@ def main(argv=None):
                 information_mode=args.information_mode,
                 learning_rate=args.learning_rate,
                 invalid_penalty=args.invalid_penalty,
+                cost_profile=args.cost_profile,
+                eval_every=args.eval_every,
+                checkpoint_every=args.checkpoint_every,
                 seed=args.seed,
                 max_estimated_usd=args.max_estimated_usd,
             ),
