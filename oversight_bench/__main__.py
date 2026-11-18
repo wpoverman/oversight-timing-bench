@@ -214,6 +214,34 @@ def main(argv=None):
     )
     p.add_argument("--seeds", type=comma_ints, default=(0, 1, 2))
     p.add_argument("--horizon", type=int, default=64)
+    p = sub.add_parser("repair-compare", help="Offline diagnostic repair controls; no model calls")
+    from .repair_evaluation import REPAIR_POLICIES
+    from .repair_fixtures import REPAIR_CASES
+
+    p.add_argument("--seeds", type=comma_ints, default=(0, 1, 2))
+    p.add_argument("--cases", nargs="+", choices=REPAIR_CASES, default=REPAIR_CASES)
+    p.add_argument("--policies", nargs="+", choices=REPAIR_POLICIES, default=REPAIR_POLICIES)
+    p.add_argument("--unit-count", type=int, default=3)
+    p.add_argument("--reviewer", choices=("bounded", "reference"), default="bounded")
+    p.add_argument("--inspection-limit", type=int, default=2)
+    p.add_argument("--horizon", type=int, default=64)
+    p.add_argument("--save-traces", action="store_true", help="Also export full replay records")
+    p = sub.add_parser(
+        "evidence-compare", help="Offline investigation and tool-improvement controls"
+    )
+    from .evidence_evaluation import EVIDENCE_FAMILIES
+
+    p.add_argument("--family", choices=("all", *EVIDENCE_FAMILIES), default="all")
+    p.add_argument("--seeds", type=comma_ints, default=(0, 1, 2))
+    p.add_argument("--cases", nargs="+", help="Case filter; select a single family first")
+    p.add_argument(
+        "--policies", nargs="+", help="Optional policies supported by each selected family"
+    )
+    p.add_argument("--item-count", type=int, default=3)
+    p.add_argument("--reviewer", choices=("bounded", "reference"), default="bounded")
+    p.add_argument("--inspection-limit", type=int, default=2)
+    p.add_argument("--horizon", type=int, default=64)
+    p.add_argument("--save-traces", action="store_true", help="Also export full replay records")
     p = sub.add_parser("migration-replay")
     p.add_argument("--run", required=True)
     p = sub.add_parser("export-episode")
@@ -235,6 +263,8 @@ def main(argv=None):
             "migration-demo",
             "migration-compare",
             "calendar-week-compare",
+            "repair-compare",
+            "evidence-compare",
             "migration-evaluate",
             "migration-loop",
             "migration-tinker",
@@ -297,6 +327,39 @@ def main(argv=None):
             resume=args.resume,
             max_episodes=args.max_episodes,
         )
+    elif args.command == "repair-compare":
+        from .repair_evaluation import compare_repairs
+
+        compared = compare_repairs(
+            args.out,
+            seeds=args.seeds,
+            cases=args.cases,
+            policies=args.policies,
+            unit_count=args.unit_count,
+            reviewer=args.reviewer,
+            inspection_limit=args.inspection_limit,
+            horizon=args.horizon,
+            save_traces=args.save_traces,
+            cost_model=costs,
+        )
+        result = {"episodes": len(compared["rows"]), "summaries": compared["summaries"]}
+    elif args.command == "evidence-compare":
+        from .evidence_evaluation import EVIDENCE_FAMILIES, compare_evidence
+
+        compared = compare_evidence(
+            args.out,
+            families=EVIDENCE_FAMILIES if args.family == "all" else (args.family,),
+            seeds=args.seeds,
+            cases=args.cases,
+            policies=args.policies,
+            item_count=args.item_count,
+            reviewer=args.reviewer,
+            inspection_limit=args.inspection_limit,
+            horizon=args.horizon,
+            save_traces=args.save_traces,
+            cost_model=costs,
+        )
+        result = {"episodes": len(compared["rows"]), "summaries": compared["summaries"]}
     elif args.command == "migration-replay":
         from .migration_evaluation import replay_saved_traces
 
