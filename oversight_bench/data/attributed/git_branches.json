@@ -1,0 +1,1409 @@
+{
+ "branches": [
+  {
+   "branch": "rfc5280",
+   "commits": 1,
+   "files_changed": 2,
+   "merged_at": "2025-04-16",
+   "pr": 6924,
+   "title": "Add key usage extension to test ca.crt",
+   "top_level_paths": [
+    "tests"
+   ]
+  },
+  {
+   "branch": "fix-test-certificates",
+   "commits": 2,
+   "files_changed": 13,
+   "merged_at": "2025-02-17",
+   "pr": 6897,
+   "title": "Add CA constraint to test CA",
+   "top_level_paths": [
+    "tests"
+   ]
+  },
+  {
+   "branch": "td/remove-urlrequired-from-docs",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2025-02-10",
+   "pr": 6880,
+   "title": "docs(exceptions): Remove unused exception URLRequired from documentation",
+   "top_level_paths": [
+    "docs"
+   ]
+  },
+  {
+   "branch": "nateprewitt-patch-1",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2024-11-10",
+   "pr": 6824,
+   "title": "Remove old macOS runners",
+   "top_level_paths": [
+    ".github"
+   ]
+  },
+  {
+   "branch": "3.13",
+   "commits": 7,
+   "files_changed": 4,
+   "merged_at": "2024-09-19",
+   "pr": 6802,
+   "title": "start testing on 3.13rc",
+   "top_level_paths": [
+    ".github",
+    "requirements-dev.txt",
+    "setup.py",
+    "tox.ini"
+   ]
+  },
+  {
+   "branch": "api_rename",
+   "commits": 2,
+   "files_changed": 1,
+   "merged_at": "2024-05-21",
+   "pr": 6710,
+   "title": "Move _get_connection to get_connection_with_tls_context",
+   "top_level_paths": [
+    "src"
+   ]
+  },
+  {
+   "branch": "no_char_detection",
+   "commits": 1,
+   "files_changed": 5,
+   "merged_at": "2024-05-15",
+   "pr": 6702,
+   "title": "Allow optional char detection dependencies in post-packaging",
+   "top_level_paths": [
+    ".github",
+    "src"
+   ]
+  },
+  {
+   "branch": "update-redirect-to-invalid-uri-test",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2024-05-12",
+   "pr": 6700,
+   "title": "Use an invalid URI that will not cause httpbin to throw 500",
+   "top_level_paths": [
+    "tests"
+   ]
+  },
+  {
+   "branch": "pytest8",
+   "commits": 1,
+   "files_changed": 2,
+   "merged_at": "2024-04-11",
+   "pr": 6682,
+   "title": "Fix compatibility with pytest 8",
+   "top_level_paths": [
+    "requirements-dev.txt",
+    "tests"
+   ]
+  },
+  {
+   "branch": "rfc9110",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2024-04-11",
+   "pr": 6680,
+   "title": "Add rfc9110 HTTP status code names",
+   "top_level_paths": [
+    "src"
+   ]
+  },
+  {
+   "branch": "fix-tls-floppy",
+   "commits": 1,
+   "files_changed": 30,
+   "merged_at": "2024-03-14",
+   "pr": 6662,
+   "title": "Add local TLS server",
+   "top_level_paths": [
+    "src",
+    "tests"
+   ]
+  },
+  {
+   "branch": "fix-tls-floppy",
+   "commits": 1,
+   "files_changed": 3,
+   "merged_at": "2024-03-11",
+   "pr": 6655,
+   "title": "Use TLS settings in selecting connection pool",
+   "top_level_paths": [
+    "src",
+    "tests",
+    "tox.ini"
+   ]
+  },
+  {
+   "branch": "issue-6223",
+   "commits": 4,
+   "files_changed": 1,
+   "merged_at": "2024-02-23",
+   "pr": 6562,
+   "title": "every chardet package maps to requests.packages.chardet.* package respectively",
+   "top_level_paths": [
+    "src"
+   ]
+  },
+  {
+   "branch": "fix-broken-links",
+   "commits": 6,
+   "files_changed": 4,
+   "merged_at": "2024-02-23",
+   "pr": 6583,
+   "title": "Fix broken links in docs",
+   "top_level_paths": [
+    "AUTHORS.rst",
+    "HISTORY.md",
+    "docs"
+   ]
+  },
+  {
+   "branch": "super_len_str_utf-8",
+   "commits": 2,
+   "files_changed": 2,
+   "merged_at": "2024-02-23",
+   "pr": 6589,
+   "title": "Enhance `super_len` to count encoded bytes for str",
+   "top_level_paths": [
+    "src",
+    "tests"
+   ]
+  },
+  {
+   "branch": "bug/6643",
+   "commits": 1,
+   "files_changed": 2,
+   "merged_at": "2024-02-23",
+   "pr": 6644,
+   "title": "Trim excess leading path separators",
+   "top_level_paths": [
+    "src",
+    "tests"
+   ]
+  },
+  {
+   "branch": "fix-6628-jsondecode-error-not-deserializable",
+   "commits": 1,
+   "files_changed": 2,
+   "merged_at": "2024-02-22",
+   "pr": 6629,
+   "title": "Fix #6628 - JSONDecodeError are not deserializable",
+   "top_level_paths": [
+    "src",
+    "tests"
+   ]
+  },
+  {
+   "branch": "drop_python_37",
+   "commits": 1,
+   "files_changed": 7,
+   "merged_at": "2024-02-20",
+   "pr": 6642,
+   "title": "Drop support for CPython 3.7",
+   "top_level_paths": [
+    ".github",
+    "README.md",
+    "docs",
+    "requirements-dev.txt"
+   ]
+  },
+  {
+   "branch": "fix_ci",
+   "commits": 3,
+   "files_changed": 3,
+   "merged_at": "2024-02-20",
+   "pr": 6641,
+   "title": "Fix CI",
+   "top_level_paths": [
+    ".github",
+    "docs",
+    "requirements-dev.txt"
+   ]
+  },
+  {
+   "branch": "community_docs_cleanup",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2024-02-20",
+   "pr": 6640,
+   "title": "Cleanup defunct links from community docs page",
+   "top_level_paths": [
+    "docs"
+   ]
+  },
+  {
+   "branch": "fix-docs-urls",
+   "commits": 4,
+   "files_changed": 6,
+   "merged_at": "2023-12-23",
+   "pr": 6612,
+   "title": "docs: specify sphinx dirhtml builder, use references instead of absolutes",
+   "top_level_paths": [
+    ".readthedocs.yaml",
+    "AUTHORS.rst",
+    "docs"
+   ]
+  },
+  {
+   "branch": "add-socks-label",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2023-12-23",
+   "pr": 6613,
+   "title": "docs: add label to socks heading",
+   "top_level_paths": [
+    "docs"
+   ]
+  },
+  {
+   "branch": "fix-#6604",
+   "commits": 1,
+   "files_changed": 2,
+   "merged_at": "2023-12-20",
+   "pr": 6605,
+   "title": "fix for ##6604",
+   "top_level_paths": [
+    "docs"
+   ]
+  },
+  {
+   "branch": "bug/6584",
+   "commits": 3,
+   "files_changed": 2,
+   "merged_at": "2023-12-16",
+   "pr": 6592,
+   "title": "\"TOO_EARLY\" type definition for status code 425",
+   "top_level_paths": [
+    "src",
+    "tests"
+   ]
+  },
+  {
+   "branch": "MestreLion-connection-timeout-note",
+   "commits": 3,
+   "files_changed": 1,
+   "merged_at": "2023-12-16",
+   "pr": 6600,
+   "title": "Add note on connection timeout being larger than specified. Fix #5773",
+   "top_level_paths": [
+    "docs"
+   ]
+  },
+  {
+   "branch": "rtd_config",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2023-12-16",
+   "pr": 6603,
+   "title": "Add now mandatory readthedocs config file",
+   "top_level_paths": [
+    ".readthedocs.yaml"
+   ]
+  },
+  {
+   "branch": "fix-autoclose-automtaion",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2023-12-01",
+   "pr": 6596,
+   "title": "Update close-issues.yml",
+   "top_level_paths": [
+    ".github"
+   ]
+  },
+  {
+   "branch": "typo-fix",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2023-11-22",
+   "pr": 6581,
+   "title": "fix docstring typo: a -> as",
+   "top_level_paths": [
+    "src"
+   ]
+  },
+  {
+   "branch": "issue/test_header_validation",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2023-10-18",
+   "pr": 6552,
+   "title": "#6551  - assert statements for test test_header_validation",
+   "top_level_paths": [
+    "tests"
+   ]
+  },
+  {
+   "branch": "update-templates",
+   "commits": 3,
+   "files_changed": 3,
+   "merged_at": "2023-10-11",
+   "pr": 6527,
+   "title": "Autoclose specific issue templates",
+   "top_level_paths": [
+    ".github"
+   ]
+  },
+  {
+   "branch": "remove-pytest-ini",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2023-08-29",
+   "pr": 6517,
+   "title": "Remove pytest.ini in MANIFEST.in since it does not exist anymore",
+   "top_level_paths": [
+    "MANIFEST.in"
+   ]
+  },
+  {
+   "branch": "spdx-conform-license",
+   "commits": 2,
+   "files_changed": 1,
+   "merged_at": "2023-08-12",
+   "pr": 6266,
+   "title": "Change to SPDX conform license string",
+   "top_level_paths": [
+    "requests"
+   ]
+  },
+  {
+   "branch": "docs/git-clone-protocol",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2022-11-21",
+   "pr": 6291,
+   "title": "Replace git protocol URL in docs with an HTTPS URL",
+   "top_level_paths": [
+    "docs"
+   ]
+  },
+  {
+   "branch": "docs-update/#6260",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2022-10-21",
+   "pr": 6262,
+   "title": "JSONDecodeError included in the documentation",
+   "top_level_paths": [
+    "docs"
+   ]
+  },
+  {
+   "branch": "patch-1",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2022-09-09",
+   "pr": 6234,
+   "title": "Fix CURL_CA_BUNDLE override example",
+   "top_level_paths": [
+    "docs"
+   ]
+  },
+  {
+   "branch": "curl_ca_bundle",
+   "commits": 1,
+   "files_changed": 2,
+   "merged_at": "2022-02-26",
+   "pr": 6074,
+   "title": "Fix environment CA Bundle resolution",
+   "top_level_paths": [
+    "requests",
+    "tests"
+   ]
+  },
+  {
+   "branch": "sess_prox_warn",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2022-02-19",
+   "pr": 6068,
+   "title": "Reword proxies section and add warning",
+   "top_level_paths": [
+    "docs"
+   ]
+  },
+  {
+   "branch": "jinja_fix",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2022-02-19",
+   "pr": 6069,
+   "title": "Pin markupsafe for older versions of Jinja2",
+   "top_level_paths": [
+    "requirements-dev.txt"
+   ]
+  },
+  {
+   "branch": "all-proxy-docs",
+   "commits": 2,
+   "files_changed": 1,
+   "merged_at": "2022-02-02",
+   "pr": 5978,
+   "title": "Co-authored-by: Seth Michael Larson <sethmichaellarson@gmail.com>",
+   "top_level_paths": [
+    "docs"
+   ]
+  },
+  {
+   "branch": "lock_thread_spam",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2022-01-11",
+   "pr": 6042,
+   "title": "Disable lock-threads on forks",
+   "top_level_paths": [
+    ".github"
+   ]
+  },
+  {
+   "branch": "prox_auth_fix",
+   "commits": 1,
+   "files_changed": 2,
+   "merged_at": "2022-01-04",
+   "pr": 6028,
+   "title": "Fix auth parsing for proxies",
+   "top_level_paths": [
+    "requests",
+    "tests"
+   ]
+  },
+  {
+   "branch": "do-not-re-build-proxies-when-proxies-have-been-provided",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2021-12-29",
+   "pr": 5894,
+   "title": "Prevent unnecessary should_bypass_proxies checks in rebuild_proxies",
+   "top_level_paths": [
+    "requests"
+   ]
+  },
+  {
+   "branch": "pypy_37",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2021-12-29",
+   "pr": 6020,
+   "title": "Update 3.10-dev to 3.10 and add pypy-3.7 in CI",
+   "top_level_paths": [
+    ".github"
+   ]
+  },
+  {
+   "branch": "proxy_scheme_unknown_fix",
+   "commits": 1,
+   "files_changed": 2,
+   "merged_at": "2021-12-29",
+   "pr": 5917,
+   "title": "Move from urlparse to parse_url for prepending schemes",
+   "top_level_paths": [
+    "requests",
+    "tests"
+   ]
+  },
+  {
+   "branch": "5367",
+   "commits": 1,
+   "files_changed": 2,
+   "merged_at": "2021-12-29",
+   "pr": 5414,
+   "title": "Raise InvalidUrl if host starts with '.' character.",
+   "top_level_paths": [
+    "requests",
+    "tests"
+   ]
+  },
+  {
+   "branch": "schema2scheme",
+   "commits": 1,
+   "files_changed": 2,
+   "merged_at": "2021-12-29",
+   "pr": 6017,
+   "title": "Fix erroneous use of 'schema' instead of 'scheme'",
+   "top_level_paths": [
+    "requests"
+   ]
+  },
+  {
+   "branch": "basic_auth_update",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2021-12-29",
+   "pr": 6018,
+   "title": "Update basic auth example",
+   "top_level_paths": [
+    "docs"
+   ]
+  },
+  {
+   "branch": "tox-parallel",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2021-11-30",
+   "pr": 5993,
+   "title": "Run tox in parallel using -p instead of detox",
+   "top_level_paths": [
+    "Makefile"
+   ]
+  },
+  {
+   "branch": "fix-5274",
+   "commits": 2,
+   "files_changed": 3,
+   "merged_at": "2021-11-29",
+   "pr": 5391,
+   "title": "Send only one Host header in chunked request",
+   "top_level_paths": [
+    "AUTHORS.rst",
+    "requests",
+    "tests"
+   ]
+  },
+  {
+   "branch": "trustme-test-dep",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2021-11-28",
+   "pr": 5990,
+   "title": "Skip the test requiring trustme when it is not available",
+   "top_level_paths": [
+    "tests"
+   ]
+  },
+  {
+   "branch": "patch-1",
+   "commits": 3,
+   "files_changed": 2,
+   "merged_at": "2021-03-18",
+   "pr": 5777,
+   "title": "quickstart.rst: r.json() can raise JSONDecodeError on Py3",
+   "top_level_paths": [
+    "docs",
+    "requests"
+   ]
+  },
+  {
+   "branch": "5677",
+   "commits": 1,
+   "files_changed": 2,
+   "merged_at": "2021-01-24",
+   "pr": 5681,
+   "title": "5677: Rebuild proxies on Session#send",
+   "top_level_paths": [
+    "requests",
+    "tests"
+   ]
+  },
+  {
+   "branch": "patch-2",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2021-01-20",
+   "pr": 5723,
+   "title": "Format c_rehash",
+   "top_level_paths": [
+    "docs"
+   ]
+  },
+  {
+   "branch": "patch-1",
+   "commits": 1,
+   "files_changed": 2,
+   "merged_at": "2020-12-14",
+   "pr": 5688,
+   "title": "Upgrade to chardet 4.x",
+   "top_level_paths": [
+    "requests",
+    "setup.py"
+   ]
+  },
+  {
+   "branch": "pr_proxy_conf_helper_and_doc",
+   "commits": 4,
+   "files_changed": 2,
+   "merged_at": "2020-12-04",
+   "pr": 5670,
+   "title": "Proxy related doc updates",
+   "top_level_paths": [
+    "AUTHORS.rst",
+    "docs"
+   ]
+  },
+  {
+   "branch": "patch-1",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2020-11-18",
+   "pr": 5663,
+   "title": "Pin GHA to Ubuntu 18.04",
+   "top_level_paths": [
+    ".github"
+   ]
+  },
+  {
+   "branch": "patch-1",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2020-11-17",
+   "pr": 5594,
+   "title": "Update advanced.rst",
+   "top_level_paths": [
+    "docs"
+   ]
+  },
+  {
+   "branch": "contrib_cleanup",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2020-11-16",
+   "pr": 5659,
+   "title": "Remove reference to development philosophy",
+   "top_level_paths": [
+    ".github"
+   ]
+  },
+  {
+   "branch": "netrc",
+   "commits": 1,
+   "files_changed": 2,
+   "merged_at": "2020-11-01",
+   "pr": 5643,
+   "title": "Respect the NETRC environment variable",
+   "top_level_paths": [
+    "docs",
+    "requests"
+   ]
+  },
+  {
+   "branch": "add-codescanning",
+   "commits": 2,
+   "files_changed": 1,
+   "merged_at": "2020-10-02",
+   "pr": 5611,
+   "title": "Create codeql-analysis.yml",
+   "top_level_paths": [
+    ".github"
+   ]
+  },
+  {
+   "branch": "prepared-requests-docs-correction",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2020-06-19",
+   "pr": 5505,
+   "title": "Clarify that PreparedRequests should not be manually created",
+   "top_level_paths": [
+    "requests"
+   ]
+  },
+  {
+   "branch": "optimise-prepare-body",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2020-06-17",
+   "pr": 5496,
+   "title": "Avoid an unnecessary computation of the length of data for non-stream requests (which determine content-length based upo",
+   "top_level_paths": [
+    "requests"
+   ]
+  },
+  {
+   "branch": "avoid-calling-resolve_redirects-whe-not-following-redirects",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2020-06-15",
+   "pr": 5492,
+   "title": "Remove what appears to be an un-needed call to self.resolve_redirects when not following redirects as part of creating a",
+   "top_level_paths": [
+    "requests"
+   ]
+  },
+  {
+   "branch": "intersphinx-mapping-config",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2020-02-01",
+   "pr": 5326,
+   "title": "Fix intersphinx_mapping config for Python standard library",
+   "top_level_paths": [
+    "docs"
+   ]
+  },
+  {
+   "branch": "install-pip-link",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2020-01-25",
+   "pr": 5325,
+   "title": "Change link for pip installation instructions",
+   "top_level_paths": [
+    "docs"
+   ]
+  },
+  {
+   "branch": "update-python-versions-in-faq",
+   "commits": 1,
+   "files_changed": 2,
+   "merged_at": "2020-01-09",
+   "pr": 5306,
+   "title": "Update supported Python versions",
+   "top_level_paths": [
+    "README.md",
+    "docs"
+   ]
+  },
+  {
+   "branch": "patch-1",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2019-11-23",
+   "pr": 5250,
+   "title": "Fix link to requests-threads in community/recommended doc",
+   "top_level_paths": [
+    "docs"
+   ]
+  },
+  {
+   "branch": "test-3.8-final",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2019-10-25",
+   "pr": 5243,
+   "title": "Test on Python 3.8 final",
+   "top_level_paths": [
+    ".travis.yml"
+   ]
+  },
+  {
+   "branch": "patch-1",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2019-09-30",
+   "pr": 5216,
+   "title": "documentation link fixed",
+   "top_level_paths": [
+    "README.md"
+   ]
+  },
+  {
+   "branch": "partII",
+   "commits": 7,
+   "files_changed": 6,
+   "merged_at": "2019-09-23",
+   "pr": 5208,
+   "title": "Part II: The Principle of Polarity",
+   "top_level_paths": [
+    "AUTHORS.rst",
+    "README.md",
+    "ext"
+   ]
+  },
+  {
+   "branch": "patch-1",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2019-09-19",
+   "pr": 5195,
+   "title": "Fix formatting of status code example",
+   "top_level_paths": [
+    "requests"
+   ]
+  },
+  {
+   "branch": "patch-1",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2019-09-19",
+   "pr": 5197,
+   "title": "Fix misspelling",
+   "top_level_paths": [
+    "README.md"
+   ]
+  },
+  {
+   "branch": "patch-2",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2019-08-20",
+   "pr": 5171,
+   "title": "Fix typo",
+   "top_level_paths": [
+    "docs"
+   ]
+  },
+  {
+   "branch": "patch-1",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2019-08-20",
+   "pr": 5076,
+   "title": "Possible fix for #4945?",
+   "top_level_paths": [
+    "requests"
+   ]
+  },
+  {
+   "branch": "feature/strip-utf8-bom",
+   "commits": 4,
+   "files_changed": 4,
+   "merged_at": "2019-08-20",
+   "pr": 4976,
+   "title": "Fix for response with UTF-8 BOM",
+   "top_level_paths": [
+    ".gitignore",
+    "requests",
+    "tests"
+   ]
+  },
+  {
+   "branch": "2949-trusted-domain",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2019-08-20",
+   "pr": 4983,
+   "title": "Add trusted domains",
+   "top_level_paths": [
+    "requests"
+   ]
+  },
+  {
+   "branch": "ordered",
+   "commits": 1,
+   "files_changed": 5,
+   "merged_at": "2019-08-20",
+   "pr": 4922,
+   "title": "Remove unnecessary compat shim for OrderedDict",
+   "top_level_paths": [
+    "requests",
+    "tests"
+   ]
+  },
+  {
+   "branch": "add-project-urls",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2019-08-20",
+   "pr": 4999,
+   "title": "Add project URLs with links to source code and docs",
+   "top_level_paths": [
+    "setup.py"
+   ]
+  },
+  {
+   "branch": "rm-2.6",
+   "commits": 3,
+   "files_changed": 1,
+   "merged_at": "2019-08-20",
+   "pr": 5018,
+   "title": "Remove duplicate config",
+   "top_level_paths": [
+    ".travis.yml"
+   ]
+  },
+  {
+   "branch": "urllibfix",
+   "commits": 3,
+   "files_changed": 1,
+   "merged_at": "2019-08-20",
+   "pr": 5128,
+   "title": "Use urllib for chunked requests",
+   "top_level_paths": [
+    "requests"
+   ]
+  },
+  {
+   "branch": "patch-1",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2019-08-20",
+   "pr": 5105,
+   "title": "Update sessions.py",
+   "top_level_paths": [
+    "requests"
+   ]
+  },
+  {
+   "branch": "pytest4",
+   "commits": 1,
+   "files_changed": 2,
+   "merged_at": "2019-08-20",
+   "pr": 5049,
+   "title": "Support pytest 4",
+   "top_level_paths": [
+    "setup.py",
+    "tests"
+   ]
+  },
+  {
+   "branch": "patch-1",
+   "commits": 2,
+   "files_changed": 1,
+   "merged_at": "2019-08-20",
+   "pr": 5119,
+   "title": "Update sessions.py",
+   "top_level_paths": [
+    "requests"
+   ]
+  },
+  {
+   "branch": "change-github",
+   "commits": 1,
+   "files_changed": 17,
+   "merged_at": "2019-08-19",
+   "pr": 5160,
+   "title": "Updated references to previous requests/requests GitHub path",
+   "top_level_paths": [
+    "HISTORY.md",
+    "README.md",
+    "docs",
+    "requests"
+   ]
+  },
+  {
+   "branch": "patch-1",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2019-08-19",
+   "pr": 5164,
+   "title": "fix codecov logo in readme",
+   "top_level_paths": [
+    "README.md"
+   ]
+  },
+  {
+   "branch": "patch-1",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2019-08-19",
+   "pr": 5167,
+   "title": "[IMPROVEMENT] Update monthly download count",
+   "top_level_paths": [
+    "README.md"
+   ]
+  },
+  {
+   "branch": "Fix-typos",
+   "commits": 1,
+   "files_changed": 2,
+   "merged_at": "2019-07-23",
+   "pr": 5141,
+   "title": "Fix typos",
+   "top_level_paths": [
+    "HISTORY.md",
+    "docs"
+   ]
+  },
+  {
+   "branch": "head-allow-redirects-docstring",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2019-07-12",
+   "pr": 5127,
+   "title": "Document that `request.head` defaults `allow_redirects` to `False`",
+   "top_level_paths": [
+    "requests"
+   ]
+  },
+  {
+   "branch": "python34",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2019-06-03",
+   "pr": 5108,
+   "title": "Removed py34 from tox.ini.",
+   "top_level_paths": [
+    "tox.ini"
+   ]
+  },
+  {
+   "branch": "password-no-print",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2019-05-20",
+   "pr": 5099,
+   "title": "Print the type of the password instead of the password itself",
+   "top_level_paths": [
+    "requests"
+   ]
+  },
+  {
+   "branch": "urllib1.25",
+   "commits": 3,
+   "files_changed": 7,
+   "merged_at": "2019-05-16",
+   "pr": 5092,
+   "title": "v2.22.0",
+   "top_level_paths": [
+    ".travis.yml",
+    "HISTORY.md",
+    "Pipfile",
+    "Pipfile.lock"
+   ]
+  },
+  {
+   "branch": "patch-1",
+   "commits": 2,
+   "files_changed": 1,
+   "merged_at": "2019-05-09",
+   "pr": 5054,
+   "title": "Add import statement to README example",
+   "top_level_paths": [
+    "README.md"
+   ]
+  },
+  {
+   "branch": "patch-1",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2019-04-27",
+   "pr": 5034,
+   "title": "Add `requests-async` link to \"non-blocking\" docs.",
+   "top_level_paths": [
+    "docs"
+   ]
+  },
+  {
+   "branch": "patch-1",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2019-04-27",
+   "pr": 5062,
+   "title": "docs: Correct the spelling of \"maintenance\"",
+   "top_level_paths": [
+    "docs"
+   ]
+  },
+  {
+   "branch": "doc/update",
+   "commits": 2,
+   "files_changed": 2,
+   "merged_at": "2019-04-23",
+   "pr": 5066,
+   "title": "[doc website] Add a nice search experience",
+   "top_level_paths": [
+    "docs"
+   ]
+  },
+  {
+   "branch": "patch-2",
+   "commits": 2,
+   "files_changed": 1,
+   "merged_at": "2019-01-21",
+   "pr": 4940,
+   "title": "Remove sudo: from .travis.yml",
+   "top_level_paths": [
+    ".travis.yml"
+   ]
+  },
+  {
+   "branch": "patch-1",
+   "commits": 5,
+   "files_changed": 4,
+   "merged_at": "2019-01-21",
+   "pr": 4915,
+   "title": "Normalize percent-encoded bytes before comparison",
+   "top_level_paths": [
+    ".travis.yml",
+    "Makefile",
+    "Pipfile",
+    "tests"
+   ]
+  },
+  {
+   "branch": "patch-2",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2019-01-12",
+   "pr": 4936,
+   "title": "Fix typo",
+   "top_level_paths": [
+    "docs"
+   ]
+  },
+  {
+   "branch": "v2.21.0",
+   "commits": 1,
+   "files_changed": 2,
+   "merged_at": "2018-12-10",
+   "pr": 4901,
+   "title": "v2.21.0",
+   "top_level_paths": [
+    "HISTORY.md",
+    "requests"
+   ]
+  },
+  {
+   "branch": "revert_azure",
+   "commits": 1,
+   "files_changed": 8,
+   "merged_at": "2018-12-10",
+   "pr": 4898,
+   "title": "revert azure pipeline changes",
+   "top_level_paths": [
+    ".travis.yml",
+    "README.md",
+    "_appveyor",
+    "_azure-pipelines"
+   ]
+  },
+  {
+   "branch": "patch-1",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2018-11-14",
+   "pr": 4874,
+   "title": "Add build badge for Azure Pipelines",
+   "top_level_paths": [
+    "README.md"
+   ]
+  },
+  {
+   "branch": "extra",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2018-11-13",
+   "pr": 4867,
+   "title": "Simplify tox.ini",
+   "top_level_paths": [
+    "tox.ini"
+   ]
+  },
+  {
+   "branch": "tox-py37",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2018-11-13",
+   "pr": 4868,
+   "title": "Add Python 3.7 to tox test matrix",
+   "top_level_paths": [
+    "tox.ini"
+   ]
+  },
+  {
+   "branch": "kennethreitz-patch-1",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2018-11-13",
+   "pr": 4870,
+   "title": "Delete appveyor.yml",
+   "top_level_paths": [
+    "appveyor.yml"
+   ]
+  },
+  {
+   "branch": "patch-1",
+   "commits": 2,
+   "files_changed": 1,
+   "merged_at": "2018-11-09",
+   "pr": 4861,
+   "title": "Set iter_lines() decode_unicode default to False",
+   "top_level_paths": [
+    "requests"
+   ]
+  },
+  {
+   "branch": "default_port_handling",
+   "commits": 1,
+   "files_changed": 3,
+   "merged_at": "2018-10-29",
+   "pr": 4851,
+   "title": "proper handling for default ports in auth stripping",
+   "top_level_paths": [
+    "requests",
+    "tests"
+   ]
+  },
+  {
+   "branch": "patch-1",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2018-10-20",
+   "pr": 4839,
+   "title": "Reverting redirect examples back to intended URLs",
+   "top_level_paths": [
+    "docs"
+   ]
+  },
+  {
+   "branch": "2.20.0",
+   "commits": 4,
+   "files_changed": 20,
+   "merged_at": "2018-10-18",
+   "pr": 4835,
+   "title": "v2.20.0",
+   "top_level_paths": [
+    "AUTHORS.rst",
+    "HISTORY.md",
+    "requests",
+    "setup.py"
+   ]
+  },
+  {
+   "branch": "patch-1",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2018-10-16",
+   "pr": 4827,
+   "title": "CVE URLs update: www sub-subdomain no longer valid",
+   "top_level_paths": [
+    "docs"
+   ]
+  },
+  {
+   "branch": "encapsulate_urllib3_exc",
+   "commits": 1,
+   "files_changed": 3,
+   "merged_at": "2018-10-01",
+   "pr": 4765,
+   "title": "wrap url parsing exceptions from urllib3's PoolManager",
+   "top_level_paths": [
+    "HISTORY.md",
+    "requests",
+    "tests"
+   ]
+  },
+  {
+   "branch": "https",
+   "commits": 1,
+   "files_changed": 20,
+   "merged_at": "2018-10-01",
+   "pr": 4805,
+   "title": "Prefer https:// for URLs throughout project",
+   "top_level_paths": [
+    "HISTORY.md",
+    "LICENSE",
+    "_appveyor",
+    "appveyor.yml"
+   ]
+  },
+  {
+   "branch": "patch-1",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2018-09-21",
+   "pr": 4802,
+   "title": "Update README.md to fix typo",
+   "top_level_paths": [
+    "README.md"
+   ]
+  },
+  {
+   "branch": "encounterd-of-the-third-kind",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2018-09-13",
+   "pr": 4785,
+   "title": "Fix a typo in a test docstring",
+   "top_level_paths": [
+    "tests"
+   ]
+  },
+  {
+   "branch": "fix-no_proxy-file-url",
+   "commits": 1,
+   "files_changed": 2,
+   "merged_at": "2018-08-13",
+   "pr": 4723,
+   "title": "Fix assumed hostname when using a 'file' URI scheme adapter",
+   "top_level_paths": [
+    "requests",
+    "tests"
+   ]
+  },
+  {
+   "branch": "intersphinx",
+   "commits": 1,
+   "files_changed": 3,
+   "merged_at": "2018-08-12",
+   "pr": 4678,
+   "title": "In docs, use intersphinx to link to Python documentation",
+   "top_level_paths": [
+    "docs"
+   ]
+  },
+  {
+   "branch": "patch-1",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2018-08-02",
+   "pr": 4755,
+   "title": "Add return type on cookies.py",
+   "top_level_paths": [
+    "requests"
+   ]
+  },
+  {
+   "branch": "4700-multivalued-list-form-encoded",
+   "commits": 4,
+   "files_changed": 3,
+   "merged_at": "2018-07-20",
+   "pr": 4701,
+   "title": "Documentation and tests for form-encoded multivalued elements as lists",
+   "top_level_paths": [
+    "AUTHORS.rst",
+    "docs",
+    "tests"
+   ]
+  },
+  {
+   "branch": "doc-list-of-tuples",
+   "commits": 2,
+   "files_changed": 3,
+   "merged_at": "2018-07-17",
+   "pr": 4739,
+   "title": "Document that params and data can be list of tuples everywhere",
+   "top_level_paths": [
+    "requests"
+   ]
+  },
+  {
+   "branch": "patch-1",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2018-07-09",
+   "pr": 4728,
+   "title": "Fix an invalid escape sequence",
+   "top_level_paths": [
+    "requests"
+   ]
+  },
+  {
+   "branch": "fix-docstring-param",
+   "commits": 1,
+   "files_changed": 1,
+   "merged_at": "2018-06-26",
+   "pr": 4713,
+   "title": "Misspelled 'proxy' parameter in docstring",
+   "top_level_paths": [
+    "requests"
+   ]
+  }
+ ],
+ "source": {
+  "datasets": [
+   {
+    "creators": [
+     "Kenneth Reitz and the Requests contributors"
+    ],
+    "files": [
+     {
+      "commit": "611c6162cbc4ac2020a2f91c7cfa4f3abf9bbb60",
+      "scope": "first-parent merge commits"
+     }
+    ],
+    "license": "Apache-2.0",
+    "license_url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "title": "psf/requests git history",
+    "url": "https://github.com/psf/requests"
+   }
+  ],
+  "modifications": "Metadata of merged pull requests only: PR number, head branch name with the owner prefix removed, first line of the PR title (max 120 characters), merge date, commit count, changed-file count, and up to four top-level paths. Author names, emails and fork owners are omitted. Dependabot merges and branches named main or master are excluded. No source code is redistributed."
+ }
+}

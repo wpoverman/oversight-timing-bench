@@ -45,13 +45,13 @@ class Evidence(Record):
 
 class Reviewer(Record):
     version: str
-    mode: Literal["bounded", "reference", "scoped"]
+    mode: Literal["bounded", "reference", "scoped", "legacy_fail_open"]
     max_items: PositiveCount | None = None
     evidence_unit: str
 
     @model_validator(mode="after")
     def bounded_capacity(self) -> Reviewer:
-        if self.mode == "bounded" and self.max_items is None:
+        if self.mode in ("bounded", "legacy_fail_open") and self.max_items is None:
             raise ValueError("A bounded reviewer needs an inspection capacity")
         return self
 

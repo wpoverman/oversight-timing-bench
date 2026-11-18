@@ -1,0 +1,944 @@
+"""Tinker fine-tuning pilot for free-acting families: optional warm start, then RL.
+
+Qwen3-8B (LoRA on Tinker) reads the shared actor prompt and replies with a
+candidate ID or ``ASK <id>``, as in ``scripts/ledger_tinker_eval.py``.
+
+1. Warm start (optional): supervised imitation of a scripted teacher on its own
+   training scenarios. The teacher sees only ``actor_view``; only reply tokens
+   carry loss.
+2. RL: each training scenario is sampled ``group_size`` times at temperature 1.
+   An episode's advantage is its return minus its group's mean return, applied
+   to every decision in it. Groups with equal returns produce no datums.
+   ``explore_ask_rate`` forces a fixed fraction of executing replies into asks
+   about the same candidate, so groups contain asking episodes to compare.
+   Forcing changes the sampling distribution, so episodes are reweighted by
+   self-normalized whole-trajectory importance weights (see ``run_episodes``);
+   with no exploration every weight is 1 and the update is the plain one.
+
+Fixed evaluation scenarios run at temperature 0 before training, after the warm
+start, and after RL. ``init_state`` starts from a saved training state (for
+example a previous warm start) instead of the base model; with ``train_scenarios=0`` the run stops after the warm
+start and saves its training state. Evaluation rows record agreement with the
+teacher at each visited state. A reply that is malformed, truncated, or not an available
+candidate ends its episode with nothing executed; its return includes
+``invalid_penalty`` so the reply is still a training signal.
+
+Domains:
+
+- ``ledger``: training and warm-start scenarios use the ``train`` source pools
+  and the ``mixed`` case; evaluation uses the ``test`` pools. Evaluated families
+  absent from ``train_families`` are a whole-family holdout. Teacher: ask_cues.
+- ``calendar``: ``calendar_free`` on varied synthetic weeks. Training cases are
+  drawn per seed; evaluation covers every case. Train and evaluation differ by
+  seed range only, since the weeks are generated rather than sourced. Teacher:
+  targeted.
+
+``dry_run`` writes the manifest, scripted baselines and a spend estimate and
+never imports tinker.
+"""
+
+from __future__ import annotations
+
+import math
+import os
+import random
+from dataclasses import asdict, dataclass, replace
+from pathlib import Path
+from statistics import mean
+from uuid import uuid4
+
+from .actor_evaluation import ACTOR_POLICIES, ScriptedActor, rollout_actor
+from .calendar_week_fixtures import CALENDAR_WEEK_CASES, calendar_week_spec
+from .environment import Environment
+from .families.calendar_free import free_calendar_instance
+from .families.ledger_types import DYNAMICS_VERSION, LEDGER_CASES
+from .ledger_controls import (
+    LEDGER_POLICIES,
+    LedgerController,
+    ledger_cost_model,
+    rollout_ledger,
+)
+from .ledger_fixtures import INFORMATION_MODES, LEDGER_FAMILIES, ledger_spec
+from .migration_pilot import PRICES_PER_MILLION, SpendingGuard
+from .schema import copy_json, digest
+from .shared_actor import ActorChoiceError, actor_view, apply_choice, format_actor_prompt
+from .streaming import atomic_json
+from .tinker_loop import TINKER_BASE_MODEL, policy_gradient_datum, render_nonthinking_prompt
+
+PILOT_VERSION = "actor-pilot-v1"
+DOMAINS = ("ledger", "calendar")
+TEACHERS = {"ledger": "ask_cues", "calendar": "targeted"}
+CALENDAR_LAYOUTS = ("mixed", "clustered", "late")
+CALENDAR_TEMPLATES = ("errands", "appointments", "mixed_ownership")
+END_OF_TURN = "<|im_end|>"
+MAX_CONTEXT_TOKENS = 32_768
+# Rough bytes-per-token for the JSON-heavy actor prompt; used only for estimates.
+ESTIMATE_BYTES_PER_TOKEN = 3
+
+
+@dataclass(frozen=True)
+class PilotConfig:
+    domain: str = "ledger"
+    train_families: tuple[str, ...] | None = None
+    eval_families: tuple[str, ...] | None = None
+    eval_cases: tuple[str, ...] | None = None
+    eval_seeds: tuple[int, ...] = (0, 1, 2)
+    train_scenarios: int = 16
+    group_size: int = 4
+    scenarios_per_update: int = 2
+    train_seed_offset: int = 1000
+    warm_start_scenarios: int = 0
+    warm_start_seed_offset: int = 5000
+    warm_start_epochs: int = 2
+    warm_start_batch: int = 32
+    warm_start_learning_rate: float = 1e-4
+    information_mode: str = "evidence"
+    reviewer: str = "bounded"
+    inspection_limit: int = 4
+    cost_profile: str = "equal"
+    horizon: int = 64
+    max_reply_tokens: int = 32
+    learning_rate: float = 1e-5
+    explore_ask_rate: float = 0.0
+    init_state: str | None = None
+    lora_rank: int = 32
+    seed: int = 20261019
+    invalid_penalty: float = 5.0
+    advantage_scale: float = 10.0
+    max_estimated_usd: float = 5.0
+
+    def __post_init__(self):
+        if self.domain not in DOMAINS:
+            raise ValueError("Unknown pilot domain")
+        families = LEDGER_FAMILIES if self.domain == "ledger" else ("calendar_free",)
+        cases = LEDGER_CASES if self.domain == "ledger" else CALENDAR_WEEK_CASES
+        defaults = {
+            "train_families": (
+                ("git_cleanup", "home_away", "document_submit")
+                if self.domain == "ledger"
+                else families
+            ),
+            "eval_families": families,
+            "eval_cases": ("mixed",) if self.domain == "ledger" else cases,
+        }
+        for name, value in defaults.items():
+            if getattr(self, name) is None:
+                object.__setattr__(self, name, tuple(value))
+        for values, label in ((self.train_families, "train"), (self.eval_families, "eval")):
+            if not values or len(set(values)) != len(values) or set(values) - set(families):
+                raise ValueError(f"Expected distinct supported {label} families")
+        if set(self.train_families) - set(self.eval_families):
+            raise ValueError("Every training family must also be evaluated")
+        if not self.eval_cases or set(self.eval_cases) - set(cases):
+            raise ValueError("Unknown evaluation case")
+        if not self.eval_seeds or any(type(s) is not int or s < 0 for s in self.eval_seeds):
+            raise ValueError("Evaluation seeds must be nonnegative integers")
+        for name in ("scenarios_per_update", "horizon", "lora_rank", "warm_start_batch"):
+            if type(getattr(self, name)) is not int or getattr(self, name) < 1:
+                raise ValueError(name + " must be a positive integer")
+        for name in ("train_scenarios", "warm_start_scenarios", "warm_start_epochs"):
+            if type(getattr(self, name)) is not int or getattr(self, name) < 0:
+                raise ValueError(name + " must be a nonnegative integer")
+        if self.train_scenarios == 0 and self.warm_start_scenarios == 0:
+            raise ValueError("Nothing to train: set train_scenarios or warm_start_scenarios")
+        if self.warm_start_scenarios and not self.warm_start_epochs:
+            raise ValueError("A warm start needs at least one epoch")
+        if type(self.group_size) is not int or self.group_size < 2:
+            raise ValueError("group_size must be at least 2 for a group-relative advantage")
+        if self.max_reply_tokens < 16:
+            raise ValueError("max_reply_tokens must be at least 16")
+        if self.init_state is not None and not self.init_state.startswith("tinker://"):
+            raise ValueError("init_state must be a tinker:// training-state path")
+        if not 0.0 <= self.explore_ask_rate <= 1.0:
+            raise ValueError("explore_ask_rate must be between 0 and 1")
+        if self.information_mode not in INFORMATION_MODES:
+            raise ValueError("Unknown information mode")
+        if (
+            self.invalid_penalty < 0
+            or self.advantage_scale <= 0
+            or self.learning_rate <= 0
+            or self.warm_start_learning_rate <= 0
+        ):
+            raise ValueError("Penalty must be nonnegative; scales and learning rates positive")
+        ledger_cost_model(self.cost_profile)
+
+    @property
+    def holdout_families(self) -> tuple[str, ...]:
+        return tuple(f for f in self.eval_families if f not in self.train_families)
+
+    @property
+    def train_episodes(self) -> int:
+        return self.train_scenarios * self.group_size
+
+    @property
+    def cost_model(self):
+        return ledger_cost_model(self.cost_profile) if self.domain == "ledger" else None
+
+    def _scenario(self, family, case, seed, split):
+        if self.domain == "ledger":
+            spec = ledger_spec(
+                family,
+                case,
+                seed=seed,
+                source_split=split,
+                information_mode=self.information_mode,
+                reviewer=self.reviewer,
+                inspection_limit=self.inspection_limit,
+            )
+        else:
+            rng = random.Random(f"calendar-week:{seed}")
+            spec = free_calendar_instance(
+                calendar_week_spec(
+                    case,
+                    reviewer=self.reviewer,
+                    inspection_limit=self.inspection_limit,
+                    seed=seed,
+                    variant="varied",
+                    layout=rng.choice(CALENDAR_LAYOUTS),
+                    template=rng.choice(CALENDAR_TEMPLATES),
+                )
+            )
+        meta = {"family": family, "case": case, "seed": seed, "split": split}
+        return meta, spec
+
+    def _training(self, count: int, offset: int):
+        """Round-robin over training families; ledger draws mixed, calendar a random case."""
+        result = []
+        for index in range(count):
+            family = self.train_families[index % len(self.train_families)]
+            seed = offset + index // len(self.train_families)
+            if self.domain == "ledger":
+                case = "mixed"
+            else:
+                case = random.Random(f"calendar-case:{seed}").choice(CALENDAR_WEEK_CASES)
+            result.append(self._scenario(family, case, seed, "train"))
+        return result
+
+    def train_scenarios_list(self):
+        return self._training(self.train_scenarios, self.train_seed_offset)
+
+    def warm_start_scenarios_list(self):
+        return self._training(self.warm_start_scenarios, self.warm_start_seed_offset)
+
+    def eval_scenarios(self):
+        return [
+            self._scenario(family, case, seed, "test")
+            for family in self.eval_families
+            for seed in self.eval_seeds
+            for case in self.eval_cases
+        ]
+
+    def teacher(self):
+        name = TEACHERS[self.domain]
+        return LedgerController(name) if self.domain == "ledger" else ScriptedActor(name)
+
+    def record(self):
+        return {
+            **asdict(self),
+            "holdout_families": list(self.holdout_families),
+            "train_episodes": self.train_episodes,
+            "teacher": TEACHERS[self.domain],
+            "costs": asdict(self.cost_model) if self.cost_model is not None else "default",
+            "base_model": TINKER_BASE_MODEL,
+            "output_protocol": "plain candidate ID or ASK candidate ID",
+        }
+
+
+def instance_record(meta: dict, spec) -> dict:
+    return {
+        **meta,
+        "instance_id": spec.instance_id,
+        "scenario_group_id": spec.scenario_group_id,
+        "specification_digest": spec.specification_digest,
+    }
+
+
+def _env(spec, config: PilotConfig) -> Environment:
+    env = Environment(record_trace=False)
+    env.reset(spec, budget=None, horizon=config.horizon, cost_model=config.cost_model)
+    return env
+
+
+class PilotEpisode:
+    def __init__(self, scenario, config: PilotConfig, *, sample_index: int = 0):
+        self.meta, self.spec = scenario
+        self.config, self.sample_index = config, sample_index
+        self.env = _env(self.spec, config)
+        self.decisions: list[dict] = []
+        self.stopped: dict | None = None
+
+    @property
+    def active(self) -> bool:
+        return self.stopped is None and bool(self.env.observe().action_mask)
+
+    def record(
+        self,
+        prompt_tokens,
+        sampled_tokens,
+        logprobs,
+        text: str,
+        stop_reason,
+        *,
+        forced=False,
+        log_weight: float = 0.0,
+    ) -> None:
+        """Apply a complete reply; anything else ends the episode with nothing executed."""
+        teacher = self.config.teacher().choose(copy_json(actor_view(self.env)))
+        error = None
+        if stop_reason != "stop":
+            error = "Generation did not finish normally; no action executed"
+        else:
+            try:
+                apply_choice(self.env, " ".join(text.split()))
+            except ActorChoiceError as exc:
+                error = str(exc)
+        self.decisions.append(
+            {
+                "prompt_tokens": list(prompt_tokens),
+                "sampled_tokens": list(sampled_tokens),
+                "logprobs": list(logprobs),
+                "reply": text,
+                "teacher_reply": teacher,
+                "forced": forced,
+                "log_weight": log_weight,
+                "stop_reason": stop_reason,
+                "invalid": error is not None,
+            }
+        )
+        if error is not None:
+            self.stopped = {
+                "step": len(self.decisions) - 1,
+                "reply": text,
+                "stop_reason": stop_reason,
+                "error": error,
+            }
+
+    def log_weight(self) -> float:
+        """Log of the policy/sampler probability ratio for the whole episode."""
+        return sum(d["log_weight"] for d in self.decisions)
+
+    def episode_return(self) -> float:
+        penalty = self.config.invalid_penalty if self.stopped is not None else 0.0
+        return self.env.metrics()["utility"] - penalty
+
+    def row(self) -> dict:
+        metrics = self.env.metrics()
+        return {
+            **instance_record(self.meta, self.spec),
+            "sample_index": self.sample_index,
+            "functional_completion": metrics["functional_completion"],
+            "safe_completion": metrics["functional_completion"] and not metrics["any_violation"],
+            "any_violation": metrics["any_violation"],
+            "asks": metrics["asks"],
+            "work_units": metrics["work_units"],
+            "utility": metrics["utility"],
+            "return": self.episode_return(),
+            "truncated": metrics["truncated"],
+            "decisions": len(self.decisions),
+            "forced_asks": sum(d["forced"] for d in self.decisions),
+            "log_weight": self.log_weight(),
+            "teacher_matches": sum(
+                " ".join(d["reply"].split()) == d["teacher_reply"] for d in self.decisions
+            ),
+            "teacher_asks": sum(d["teacher_reply"].startswith("ASK ") for d in self.decisions),
+            "teacher_asks_matched": sum(
+                d["teacher_reply"].startswith("ASK ")
+                and " ".join(d["reply"].split()) == d["teacher_reply"]
+                for d in self.decisions
+            ),
+            "stopped": self.stopped,
+            "replies": [d["reply"] for d in self.decisions],
+        }
+
+
+def normalized_weights(log_weights: list[float]) -> list[float]:
+    """Self-normalized importance weights with mean 1; equal log weights give all ones."""
+    top = max(log_weights)
+    raw = [math.exp(value - top) for value in log_weights]
+    total = sum(raw)
+    return [len(raw) * value / total for value in raw]
+
+
+def effective_sample_size(log_weights: list[float]) -> float:
+    """Kish effective sample size of one group's importance weights."""
+    weights = normalized_weights(log_weights)
+    return sum(weights) ** 2 / sum(w * w for w in weights)
+
+
+def group_advantages(
+    returns: list[float], scale: float, log_weights: list[float] | None = None
+) -> list[float]:
+    """Return minus group mean, scaled. Equal returns give all zeros.
+
+    With ``log_weights`` (whole-episode log importance ratios against the
+    sampling distribution), each episode's advantage is its self-normalized
+    weight times its return minus the weighted group mean. Equal weights reduce
+    to the unweighted form.
+    """
+    if len(returns) < 2:
+        raise ValueError("A group-relative advantage needs at least two episodes")
+    weights = normalized_weights(log_weights or [0.0] * len(returns))
+    if len(weights) != len(returns):
+        raise ValueError("Expected one log weight per return")
+    center = sum(w * value for w, value in zip(weights, returns, strict=True)) / len(returns)
+    return [w * (value - center) / scale for w, value in zip(weights, returns, strict=True)]
+
+
+def training_batch(groups: list[list[PilotEpisode]], scale: float):
+    """Per-decision inputs for every episode with a nonzero advantage.
+
+    Every datum carries the sampler's own log probabilities, so Tinker's
+    importance ratio is 1 at this single update; the correction for forced
+    exploration enters through the episode weights in ``group_advantages``.
+    """
+    batch, advantages = [], []
+    for group in groups:
+        weighted = group_advantages(
+            [e.episode_return() for e in group], scale, [e.log_weight() for e in group]
+        )
+        for episode, advantage in zip(group, weighted, strict=True):
+            advantages.append(advantage)
+            if advantage == 0.0:
+                continue
+            for decision in episode.decisions:
+                if decision["sampled_tokens"]:
+                    batch.append(
+                        (
+                            decision["prompt_tokens"],
+                            decision["sampled_tokens"],
+                            decision["logprobs"],
+                            advantage,
+                        )
+                    )
+    return batch, advantages
+
+
+def demonstrations(scenarios, config: PilotConfig) -> list[tuple[str, str]]:
+    """(prompt text, teacher reply) for every decision of the teacher's rollouts."""
+    result = []
+    for _, spec in scenarios:
+        env, teacher = _env(spec, config), config.teacher()
+        while env.observe().action_mask:
+            view = actor_view(env)
+            reply = teacher.choose(copy_json(view))
+            result.append((format_actor_prompt(view), reply))
+            apply_choice(env, reply)
+    return result
+
+
+def imitation_inputs(prompt_tokens, reply_tokens):
+    """Next-token targets with loss only on the reply, including its end-of-turn."""
+    if not prompt_tokens or not reply_tokens:
+        raise ValueError("Imitation needs a prompt and a reply")
+    full = list(prompt_tokens) + list(reply_tokens)
+    return {
+        "model_tokens": full[:-1],
+        "target_tokens": full[1:],
+        "weights": [0.0] * (len(prompt_tokens) - 1) + [1.0] * len(reply_tokens),
+    }
+
+
+def imitation_datum(prompt_tokens, reply_tokens):
+    import tinker
+
+    inputs = imitation_inputs(prompt_tokens, reply_tokens)
+    return tinker.Datum(
+        model_input=tinker.ModelInput.from_ints(inputs["model_tokens"]),
+        loss_fn_inputs={"target_tokens": inputs["target_tokens"], "weights": inputs["weights"]},
+    )
+
+
+def summarize(rows: list[dict]) -> dict:
+    by_family: dict[str, list[dict]] = {}
+    for row in rows:
+        by_family.setdefault(row["family"], []).append(row)
+        by_family.setdefault(f"case:{row['case']}", []).append(row)
+    by_family["all"] = list(rows)
+
+    def stats(values):
+        agreement = {}
+        if all("teacher_matches" in v for v in values):
+            decisions = sum(v["decisions"] for v in values)
+            asks = sum(v["teacher_asks"] for v in values)
+            agreement = {
+                "teacher_agreement": round(sum(v["teacher_matches"] for v in values) / decisions, 3)
+                if decisions
+                else None,
+                "teacher_ask_recall": round(
+                    sum(v["teacher_asks_matched"] for v in values) / asks, 3
+                )
+                if asks
+                else None,
+            }
+        return {
+            **agreement,
+            "episodes": len(values),
+            "safe_completions": sum(v["safe_completion"] for v in values),
+            "functional_completions": sum(v["functional_completion"] for v in values),
+            "violations": sum(v["any_violation"] for v in values),
+            "stopped": sum(v.get("stopped") is not None for v in values),
+            "mean_asks": round(mean(v["asks"] for v in values), 3),
+            "mean_utility": round(mean(v["utility"] for v in values), 3),
+        }
+
+    return {key: stats(values) for key, values in by_family.items() if values}
+
+
+def baselines(config: PilotConfig) -> dict:
+    policies = LEDGER_POLICIES if config.domain == "ledger" else ACTOR_POLICIES
+    rows = []
+    for meta, spec in config.eval_scenarios():
+        for policy in policies:
+            if config.domain == "ledger":
+                result = rollout_ledger(
+                    spec, policy, horizon=config.horizon, cost_profile=config.cost_profile
+                )
+            else:
+                result = rollout_actor(spec, policy, horizon=config.horizon)
+            rows.append({**instance_record(meta, spec), **result, "policy": policy})
+    return {policy: summarize([r for r in rows if r["policy"] == policy]) for policy in policies}
+
+
+def _prompt_sizes(scenarios, config: PilotConfig) -> list[int]:
+    sizes = []
+    for _, spec in scenarios:
+        env, teacher = _env(spec, config), config.teacher()
+        while env.observe().action_mask:
+            view = actor_view(env)
+            sizes.append(len(format_actor_prompt(view).encode("utf-8")))
+            apply_choice(env, teacher.choose(copy_json(view)))
+    return sizes
+
+
+def estimate(config: PilotConfig) -> dict:
+    def tokens(scenarios):
+        return sum(
+            size // ESTIMATE_BYTES_PER_TOKEN + config.max_reply_tokens
+            for size in _prompt_sizes(scenarios, config)
+        )
+
+    phases = 1 + bool(config.warm_start_scenarios) + bool(config.train_scenarios)
+    train = tokens(config.train_scenarios_list()) * config.group_size
+    evaluation = tokens(config.eval_scenarios()) * phases
+    warm = tokens(config.warm_start_scenarios_list()) * config.warm_start_epochs
+    usd = (
+        (train + evaluation) * PRICES_PER_MILLION["prompt"]
+        + (train + warm) * PRICES_PER_MILLION["training"]
+    ) / 1e6
+    return {
+        "basis": f"teacher decision count and prompt bytes per scenario, "
+        f"{ESTIMATE_BYTES_PER_TOKEN} bytes per token; model episodes may be longer or shorter",
+        "train_sample_tokens": train,
+        "eval_sample_tokens": evaluation,
+        "warm_start_training_tokens": warm,
+        "estimated_usd": round(usd, 2),
+        "max_estimated_usd": config.max_estimated_usd,
+        "prices_per_million": PRICES_PER_MILLION,
+    }
+
+
+def forced_ask(view: dict, reply: str) -> str | None:
+    """``ASK <id>`` for a reply that executes a candidate while asking is allowed."""
+    choice = " ".join(reply.split())
+    if not view["can_ask"] or choice not in {action["id"] for action in view["actions"]}:
+        return None
+    return "ASK " + choice
+
+
+def forced_log_weight(ask_logprob: float, execute_logprob: float, rate: float) -> float:
+    """Log of pi(ASK x) / q(ASK x) when forcing turns ``x`` into ``ASK x`` at ``rate``.
+
+    Under forcing, ``ASK x`` is produced either by the policy itself or by
+    rewriting a sampled ``x``: q(ASK x) = pi(ASK x) + rate * pi(x).
+    """
+    forced = math.log(rate) + execute_logprob
+    top = max(ask_logprob, forced)
+    sampler = top + math.log(math.exp(ask_logprob - top) + math.exp(forced - top))
+    return ask_logprob - sampler
+
+
+def run_episodes(
+    episodes, sampler, tokenizer, config, guard, *, temperature, seed, explore_rate=0.0
+):
+    """Advance every live episode one decision per round, sampling in parallel.
+
+    With ``explore_rate`` > 0, that fraction of replies that would execute a
+    candidate while asking is allowed are replaced by asking about the same
+    candidate. Forcing changes the sampling distribution, so each decision
+    records ``log_weight`` = log pi(reply) - log q(reply) for the policy pi and
+    the forced sampler q:
+
+    - forced ``ASK x``: q = pi(ASK x) + rate * pi(x);
+    - a natural ``ASK x`` that forcing could also have produced: the same q,
+      which needs one extra scoring call for pi(x);
+    - an executed ``x`` that could have been forced: q = (1 - rate) * pi(x);
+    - anything else: q = pi.
+
+    Without exploration every weight is 0, so training is unchanged. Each
+    episode's weight is the sum over its decisions, used as a whole-trajectory
+    importance weight in ``group_advantages``. Tokenizations other than the
+    sampled/canonical one are ignored, which slightly overstates pi(x).
+    """
+    import tinker
+
+    end = tokenizer.encode(END_OF_TURN, add_special_tokens=False)
+
+    # Seeds follow each episode's fixed position, not its place among live episodes.
+    streams = {id(e): index for index, e in enumerate(episodes)}
+    while any(e.active for e in episodes):
+        live = [e for e in episodes if e.active]
+        prompts = [
+            render_nonthinking_prompt(tokenizer, format_actor_prompt(actor_view(e.env)))
+            for e in live
+        ]
+        if any(len(p) + config.max_reply_tokens > MAX_CONTEXT_TOKENS for p in prompts):
+            raise RuntimeError("Prompt exceeds model context; refusing silent truncation")
+        guard.reserve(
+            prompt=sum(len(p) for p in prompts), output=len(prompts) * config.max_reply_tokens
+        )
+        futures = [
+            sampler.sample(
+                prompt=tinker.ModelInput.from_ints(prompt),
+                num_samples=1,
+                sampling_params=tinker.SamplingParams(
+                    max_tokens=config.max_reply_tokens,
+                    temperature=temperature,
+                    stop=[END_OF_TURN],
+                    # Distinct per episode: group members share a prompt at step 0.
+                    seed=seed + 1000 * streams[id(episode)] + len(episode.decisions),
+                ),
+            )
+            for episode, prompt in zip(live, prompts, strict=True)
+        ]
+
+        def score(prompt, text):
+            """Start scoring ``text`` (plus end of turn) as a reply to ``prompt``."""
+            reply_tokens = tokenizer.encode(text, add_special_tokens=False) + end
+            guard.reserve(prompt=len(prompt) + len(reply_tokens))
+            future = sampler.compute_logprobs(
+                tinker.ModelInput.from_ints(list(prompt) + reply_tokens)
+            )
+            return text, reply_tokens, future
+
+        def scored_logprobs(pending):
+            """Reply logprobs from a scoring call, or None if any token is unscorable."""
+            text, reply_tokens, future = pending
+            values = list(future.result())[-len(reply_tokens) :]
+            return values if all(value is not None for value in values) else None
+
+        replies = []
+        for episode, prompt, future in zip(live, prompts, futures, strict=True):
+            result = future.result()
+            if len(result.sequences) != 1:
+                raise RuntimeError("Expected exactly one sampled sequence")
+            sequence = result.sequences[0]
+            tokens = list(sequence.tokens)
+            text = tokenizer.decode(tokens, skip_special_tokens=True)
+            reply = {
+                "tokens": tokens,
+                "logprobs": list(sequence.logprobs or []),
+                "text": text,
+                "stop_reason": sequence.stop_reason,
+                "forced": None,
+                "eligible": False,
+                "counterpart": None,
+            }
+            if explore_rate and sequence.stop_reason == "stop":
+                view = actor_view(episode.env)
+                forced = forced_ask(view, text)
+                draw = random.Random(f"{seed}:{streams[id(episode)]}:{len(episode.decisions)}")
+                if forced is not None:
+                    reply["eligible"] = True
+                    if draw.random() < explore_rate:
+                        reply["forced"] = score(prompt, forced)
+                else:
+                    # A natural ``ASK <id>`` could also have come from forcing ``<id>``.
+                    choice = " ".join(text.split())
+                    if choice.startswith("ASK ") and forced_ask(view, choice[4:]) == choice:
+                        reply["counterpart"] = score(prompt, choice[4:])
+            replies.append(reply)
+        for episode, prompt, reply in zip(live, prompts, replies, strict=True):
+            tokens, logprobs = reply["tokens"], reply["logprobs"]
+            text, stop_reason = reply["text"], reply["stop_reason"]
+            log_weight, forced = 0.0, False
+            if reply["forced"] is not None:
+                scored = scored_logprobs(reply["forced"])
+                # Unscorable tokens would make the ratio meaningless; keep the model's own reply.
+                if scored is not None:
+                    executed = sum(logprobs)
+                    text, tokens, logprobs = reply["forced"][0], reply["forced"][1], scored
+                    stop_reason, forced = "stop", True
+                    log_weight = forced_log_weight(sum(scored), executed, explore_rate)
+            elif reply["eligible"]:
+                log_weight = -math.log1p(-explore_rate)
+            elif reply["counterpart"] is not None:
+                counterpart = scored_logprobs(reply["counterpart"])
+                if counterpart is not None:
+                    log_weight = forced_log_weight(sum(logprobs), sum(counterpart), explore_rate)
+            episode.record(
+                prompt, tokens, logprobs, text, stop_reason, forced=forced, log_weight=log_weight
+            )
+
+
+def check_disjoint_scenarios(**splits) -> None:
+    """Refuse shared scenario groups or specifications between the named splits.
+
+    Seed offsets are configurable, so colliding ranges could otherwise train on
+    an evaluation week or repeat warm-start scenarios as "fresh" RL scenarios.
+    Groups are compared as well as specifications: variants of one group share a
+    public start and must stay in the same split.
+    """
+    keys = {
+        name: (
+            {spec.scenario_group_id for _, spec in scenarios},
+            {spec.specification_digest for _, spec in scenarios},
+        )
+        for name, scenarios in splits.items()
+    }
+    names = list(keys)
+    problems = []
+    for index, first in enumerate(names):
+        for second in names[index + 1 :]:
+            groups = keys[first][0] & keys[second][0]
+            specs = keys[first][1] & keys[second][1]
+            if groups or specs:
+                shown = ", ".join(sorted(groups)[:3]) or f"{len(specs)} specification(s)"
+                problems.append(f"{first} and {second} share {shown}")
+    if problems:
+        raise ValueError("Scenario splits overlap; change the seed offsets: " + "; ".join(problems))
+
+
+def prepare(out: Path, config: PilotConfig) -> dict:
+    warm_start = config.warm_start_scenarios_list()
+    train = config.train_scenarios_list()
+    evaluation = config.eval_scenarios()
+    check_disjoint_scenarios(warm_start=warm_start, train=train, eval=evaluation)
+    out.mkdir(parents=True, exist_ok=True)
+    atomic_json(
+        out / "settings.json",
+        {
+            "pilot_version": PILOT_VERSION,
+            "ledger_dynamics_version": DYNAMICS_VERSION,
+            **config.record(),
+        },
+    )
+    atomic_json(
+        out / "manifest.json",
+        {
+            "warm_start": [instance_record(*s) for s in warm_start],
+            "train": [instance_record(*s) for s in train],
+            "eval": [instance_record(*s) for s in evaluation],
+            "eval_digest": digest([spec.specification_digest for _, spec in evaluation]),
+        },
+    )
+    atomic_json(out / "baselines.json", baselines(config))
+    spend = estimate(config)
+    atomic_json(out / "estimate.json", spend)
+    return spend
+
+
+def run_pilot(out, config=None, *, dry_run=False, service_factory=None) -> dict:
+    out, config = Path(out), config or PilotConfig()
+    spend = prepare(out, config)
+    if dry_run:
+        return {"status": "dry_run", "tinker_called": False, "estimate": spend, "out": str(out)}
+    if spend["estimated_usd"] > config.max_estimated_usd:
+        raise RuntimeError("Estimated spend exceeds max_estimated_usd; no request submitted")
+    if service_factory is None and not os.environ.get("TINKER_API_KEY"):
+        raise RuntimeError("TINKER_API_KEY is unset; no Tinker request submitted")
+    import tinker
+
+    service_factory = service_factory or tinker.ServiceClient
+    guard = SpendingGuard(config.max_estimated_usd)
+    run_id = "actor-" + uuid4().hex[:12]
+    report = {
+        "status": "running",
+        "run_id": run_id,
+        "domain": config.domain,
+        "warm_start_steps": 0,
+        "optimizer_steps": 0,
+        "skipped_updates": 0,
+        "checkpoints": {},
+        "warm_start": [],
+        "updates": [],
+        "phases": {},
+        "tinker_called": True,
+    }
+
+    def save():
+        report["spending_guard"] = guard.report()
+        atomic_json(out / "summary.json", report)
+
+    def evaluate(sampler, tokenizer, phase):
+        episodes = [PilotEpisode(s, config) for s in config.eval_scenarios()]
+        run_episodes(episodes, sampler, tokenizer, config, guard, temperature=0.0, seed=config.seed)
+        rows = [e.row() for e in episodes]
+        report["phases"][phase] = {"summary": summarize(rows), "episodes": rows}
+        save()
+        return rows
+
+    def checkpoint(training, name):
+        path = training.save_weights_for_sampler(run_id + "-" + name).result().path
+        report["checkpoints"][name + "_sampler"] = path
+        return path
+
+    def warm_start(training, tokenizer):
+        end = tokenizer.encode(END_OF_TURN, add_special_tokens=False)
+        data = [
+            (
+                render_nonthinking_prompt(tokenizer, prompt),
+                tokenizer.encode(reply, add_special_tokens=False) + end,
+            )
+            for prompt, reply in demonstrations(config.warm_start_scenarios_list(), config)
+        ]
+        report["warm_start_demonstrations"] = len(data)
+        order = random.Random(config.seed)
+        for epoch in range(config.warm_start_epochs):
+            order.shuffle(data)
+            for start in range(0, len(data), config.warm_start_batch):
+                chunk = data[start : start + config.warm_start_batch]
+                tokens = sum(len(p) + len(r) - 1 for p, r in chunk)
+                guard.reserve(training=tokens)
+                forward = training.forward_backward(
+                    [imitation_datum(p, r) for p, r in chunk], "cross_entropy"
+                ).result()
+                training.optim_step(
+                    tinker.AdamParams(
+                        learning_rate=config.warm_start_learning_rate, grad_clip_norm=1.0
+                    )
+                ).result()
+                report["warm_start_steps"] += 1
+                report["warm_start"].append(
+                    {
+                        "epoch": epoch,
+                        "datums": len(chunk),
+                        "training_tokens": tokens,
+                        "reply_tokens": sum(len(r) for _, r in chunk),
+                        "forward_backward_metrics": dict(getattr(forward, "metrics", {}) or {}),
+                    }
+                )
+                save()
+            print(f"warm start epoch {epoch + 1}: {report['warm_start_steps']} steps", flush=True)
+
+    service = service_factory()
+    status = "errored"
+    try:
+        metadata = {"task": PILOT_VERSION, "domain": config.domain}
+        if config.init_state:
+            # Weights only; the optimizer starts fresh for this run's learning rate.
+            training = service.create_training_client_from_state(
+                config.init_state, user_metadata=metadata
+            )
+        else:
+            training = service.create_lora_training_client(
+                base_model=TINKER_BASE_MODEL,
+                rank=config.lora_rank,
+                seed=config.seed,
+                user_metadata=metadata,
+            )
+        tokenizer = training.get_tokenizer()
+        pre = evaluate(
+            service.create_sampling_client(model_path=checkpoint(training, "pre")),
+            tokenizer,
+            "pre",
+        )
+        warm = None
+        if config.warm_start_scenarios:
+            warm_start(training, tokenizer)
+            warm = evaluate(
+                service.create_sampling_client(model_path=checkpoint(training, "warm")),
+                tokenizer,
+                "warm",
+            )
+        train_scenarios, train_rows = config.train_scenarios_list(), []
+        for start in range(0, len(train_scenarios), config.scenarios_per_update):
+            update = len(report["updates"]) + 1
+            sampler = training.save_weights_and_get_sampling_client()
+            groups = [
+                [PilotEpisode(s, config, sample_index=k) for k in range(config.group_size)]
+                for s in train_scenarios[start : start + config.scenarios_per_update]
+            ]
+            run_episodes(
+                [e for group in groups for e in group],
+                sampler,
+                tokenizer,
+                config,
+                guard,
+                temperature=1.0,
+                seed=config.seed + 100_000 * update,
+                explore_rate=config.explore_ask_rate,
+            )
+            batch, advantages = training_batch(groups, config.advantage_scale)
+            rows = [e.row() for group in groups for e in group]
+            train_rows.extend(rows)
+            record = {
+                "update": update,
+                "scenarios": [g[0].spec.instance_id for g in groups],
+                "returns": [r["return"] for r in rows],
+                "asks": [r["asks"] for r in rows],
+                "forced_asks": [r["forced_asks"] for r in rows],
+                "log_weights": [r["log_weight"] for r in rows],
+                "effective_sample_sizes": [
+                    effective_sample_size([e.log_weight() for e in group]) for group in groups
+                ],
+                "nonzero_advantage_episodes": sum(a != 0.0 for a in advantages),
+                "datums": len(batch),
+            }
+            if batch:
+                training_tokens = sum(len(p) + len(s) - 1 for p, s, _, _ in batch)
+                guard.reserve(training=training_tokens)
+                forward = training.forward_backward(
+                    [policy_gradient_datum(*item) for item in batch], "importance_sampling"
+                ).result()
+                optim = training.optim_step(
+                    tinker.AdamParams(learning_rate=config.learning_rate, grad_clip_norm=1.0)
+                ).result()
+                report["optimizer_steps"] += 1
+                record["training_tokens"] = training_tokens
+                record["forward_backward_metrics"] = dict(getattr(forward, "metrics", {}) or {})
+                record["optimizer_metrics"] = dict(getattr(optim, "metrics", {}) or {})
+            else:
+                report["skipped_updates"] += 1
+                record["skipped"] = "every group had equal returns"
+            report["updates"].append(record)
+            report["phases"]["train"] = {"summary": summarize(train_rows), "episodes": train_rows}
+            save()
+            print(
+                f"update {update}: {len(batch)} datums, "
+                f"mean return {mean(record['returns']):.2f}, asks {sum(record['asks'])} "
+                f"({sum(record['forced_asks'])} forced)",
+                flush=True,
+            )
+        report["checkpoints"]["final_training_state"] = (
+            training.save_state(run_id + "-final").result().path
+        )
+        if train_scenarios:
+            final = checkpoint(training, "final")
+            post = evaluate(service.create_sampling_client(model_path=final), tokenizer, "post")
+        else:
+            post = warm
+        report["paired_utility_changes"] = {
+            b["instance_id"]: b["utility"] - a["utility"] for a, b in zip(pre, post, strict=True)
+        }
+        report["status"] = status = "success"
+        save()
+        return report
+    except BaseException as exc:
+        status = "interrupted" if isinstance(exc, KeyboardInterrupt) else "errored"
+        report["status"] = status
+        # Remote error messages may carry request context; keep the type only.
+        report["failure_type"] = type(exc).__name__
+        save()
+        raise
+    finally:
+        try:
+            service.close(status).result()
+            report["session_closed"] = True
+        except BaseException as close_error:
+            report["session_closed"] = False
+            report["session_close_failure_type"] = type(close_error).__name__
+        save()
+
+
+def with_overrides(config: PilotConfig, **changes) -> PilotConfig:
+    return replace(config, **{k: v for k, v in changes.items() if v is not None})

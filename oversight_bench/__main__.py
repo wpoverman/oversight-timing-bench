@@ -144,6 +144,53 @@ def main(argv=None):
     p.add_argument("--eval-every-updates", type=int, default=0)
     p.add_argument("--dry-run", action="store_true")
     p = sub.add_parser(
+        "actor-pilot",
+        help="Tinker fine-tune of the free actor (optional imitation warm start, then "
+        "group-relative RL); --dry-run writes the manifest, baselines and spend estimate only",
+    )
+    p.add_argument("--domain", choices=("ledger", "calendar"), default="ledger")
+    p.add_argument(
+        "--train-families",
+        nargs="+",
+        help="Ledger only; evaluated families left out here are a whole-family holdout",
+    )
+    p.add_argument("--train-scenarios", type=int, default=16)
+    p.add_argument(
+        "--warm-start-scenarios",
+        type=int,
+        default=0,
+        help="Scripted-teacher scenarios to imitate before RL; 0 skips the warm start",
+    )
+    p.add_argument("--warm-start-epochs", type=int, default=2)
+    p.add_argument(
+        "--train-seed-offset",
+        type=int,
+        default=1000,
+        help="First RL training seed; raise it when continuing a run on fresh scenarios",
+    )
+    p.add_argument(
+        "--init-state",
+        help="tinker:// training-state path to start from, e.g. a previous run's final state",
+    )
+    p.add_argument(
+        "--explore-ask-rate",
+        type=float,
+        default=0.0,
+        help="During RL, fraction of executing replies forced into ASK about the same candidate",
+    )
+    p.add_argument("--warm-start-learning-rate", type=float, default=1e-4)
+    p.add_argument("--group-size", type=int, default=4)
+    p.add_argument("--scenarios-per-update", type=int, default=2)
+    p.add_argument("--eval-seeds", type=comma_ints, default=(0, 1, 2))
+    p.add_argument(
+        "--information-mode", choices=("oracle", "owner", "evidence"), default="evidence"
+    )
+    p.add_argument("--learning-rate", type=float, default=1e-5)
+    p.add_argument("--invalid-penalty", type=float, default=5.0)
+    p.add_argument("--seed", type=int, default=20261019)
+    p.add_argument("--max-estimated-usd", type=float, default=5.0)
+    p.add_argument("--dry-run", action="store_true")
+    p = sub.add_parser(
         "migration-act",
         help="Agent names a migration tool or ASK. scripted is offline; local and tinker are one episode",
     )
@@ -371,6 +418,44 @@ def main(argv=None):
             resume_checkpoint=args.resume_checkpoint,
             eval_every_updates=args.eval_every_updates,
         )
+    elif args.command == "actor-pilot":
+        from .actor_pilot import PilotConfig, run_pilot
+
+        result = run_pilot(
+            args.out,
+            PilotConfig(
+                domain=args.domain,
+                train_families=tuple(args.train_families) if args.train_families else None,
+                train_scenarios=args.train_scenarios,
+                warm_start_scenarios=args.warm_start_scenarios,
+                warm_start_epochs=args.warm_start_epochs,
+                warm_start_learning_rate=args.warm_start_learning_rate,
+                explore_ask_rate=args.explore_ask_rate,
+                init_state=args.init_state,
+                train_seed_offset=args.train_seed_offset,
+                group_size=args.group_size,
+                scenarios_per_update=args.scenarios_per_update,
+                eval_seeds=tuple(args.eval_seeds),
+                information_mode=args.information_mode,
+                learning_rate=args.learning_rate,
+                invalid_penalty=args.invalid_penalty,
+                seed=args.seed,
+                max_estimated_usd=args.max_estimated_usd,
+            ),
+            dry_run=args.dry_run,
+        )
+        if not args.dry_run:
+            result = {
+                "status": result["status"],
+                "warm_start_steps": result["warm_start_steps"],
+                "optimizer_steps": result["optimizer_steps"],
+                **{
+                    phase: result["phases"][phase]["summary"]["all"]
+                    for phase in ("pre", "warm", "post")
+                    if phase in result["phases"]
+                },
+                "summary": str(Path(args.out) / "summary.json"),
+            }
     elif args.command == "migration-loop":
         from .tinker_loop import train
 

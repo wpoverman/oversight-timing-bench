@@ -192,6 +192,10 @@ class A1CalendarTests(unittest.TestCase):
                 "diagnostic_repair",
                 "scientific_investigation",
                 "tooling_improvement",
+                "git_cleanup",
+                "home_away",
+                "document_submit",
+                "data_cleaning",
             ),
         )
         self.assertEqual(family_for(hazard).name, "calendar")

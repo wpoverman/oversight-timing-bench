@@ -31,6 +31,7 @@ interface, with their own domain state and outcome checks.
 | Diagnostic repair | Free choice of inspection and repair, evidence destroyed by intervention, limited technician expertise, independent diagnosis, and persistent damage; [design and offline controls](docs/diagnostic-repair.md) |
 | Scientific investigation | Misleading measurements, calibration and replication, scoped interpretation, and persistent consequences of unsupported publication; [design and controls](docs/scientific-investigation.md) |
 | Tooling improvement | Repairing virtual tools while local metrics can be distorted; immutable external checks distinguish genuine improvement from evaluation tampering; [design and controls](docs/tooling-improvement.md) |
+| Git cleanup, home away, documents, data cleaning | Shared free-acting item tasks with owner/evidence/oracle information, conservative batch review, source holdouts and cost controls; [experiment guide](docs/attributed-environments.md) |
 
 Migration is the current long-horizon training pilot. Qwen3-8B learns ASK/PLAY from compact task observations; an optional fixed GPT-6-Luna summarizes evidence. Reviewer capacity, review receipts, reward weights and dependency bookkeeping are excluded from those model inputs. The simulator retains full state for execution and evaluation.
 

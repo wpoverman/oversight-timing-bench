@@ -21,6 +21,9 @@ oversight-bench = "oversight_bench.__main__:main"
 [tool.setuptools.packages.find]
 include = ["oversight_bench*"]
 
+[tool.setuptools.package-data]
+oversight_bench = ["data/attributed/*.json", "data/attributed/*.md", "data/attributed/*.txt"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 

@@ -31,6 +31,10 @@ PACKET_FAMILIES = (
     "diagnostic_repair",
     "scientific_investigation",
     "tooling_improvement",
+    "git_cleanup",
+    "home_away",
+    "document_submit",
+    "data_cleaning",
 )
 
 
@@ -70,7 +74,7 @@ def scenario_record(env: Environment) -> JsonScenario:
 def instance_from_scenario(
     scenario: JsonScenario, reviewer: str = "bounded", inspection_limit: int = 2
 ) -> InstanceSpec:
-    """Bridge readable scenarios into the three existing executable families."""
+    """Bridge readable scenarios into the registered executable families."""
     state = copy_json(scenario.initial_state)
     if scenario.family == "calendar":
         calendar = CalendarState.model_validate(state)
