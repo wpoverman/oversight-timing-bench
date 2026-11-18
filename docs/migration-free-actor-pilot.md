@@ -1,6 +1,6 @@
 # Migration free-actor pilot
 
-This experiment extends the unmerged actor pilot to the existing
+This experiment extends the shared actor pilot to the existing
 `migration_free` environment. It establishes a repository-grounded ordinary RL
 baseline in which the model chooses both:
 
@@ -22,7 +22,11 @@ Training cycles deterministically through the four migration timing mechanisms:
 Each mechanism has an `archive_required` and an `archive_forbidden` private
 twin. Twins share a scenario group and the same initial model-facing view; only
 the hidden owner retention requirement differs. Training and evaluation use
-disjoint seed ranges. Seeds also vary record counts and evidence order.
+disjoint seed ranges. A preflight check rejects overlapping scenario groups or
+specifications across warm-start, training, and evaluation. Seeds also vary
+record counts and evidence order. The default 16 training scenarios expand two
+world seeds across four mechanisms and two retention variants; they are not
+16 independent world seeds.
 
 The existing `targeted` scripted actor is the teacher and one offline control.
 It asks before source retirement. The environment reviewer can approve or
@@ -50,7 +54,9 @@ trajectories. Every decision in an episode receives the episode return minus
 the group's mean return, divided by `advantage_scale`. Nonzero-advantage reply
 tokens are submitted with Tinker's `importance_sampling` loss, followed by one
 Adam optimizer step per nonempty update. An optional imitation warm start and
-forced-ASK exploration are inherited unchanged from the actor pilot.
+forced-ASK exploration are inherited from the actor pilot. When exploration is
+enabled, self-normalized whole-trajectory importance weights account for the
+changed sampling distribution.
 
 ## Interpretation limits
 

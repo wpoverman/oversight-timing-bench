@@ -11,6 +11,9 @@ candidate ID or ``ASK <id>``, as in ``scripts/ledger_tinker_eval.py``.
    to every decision in it. Groups with equal returns produce no datums.
    ``explore_ask_rate`` forces a fixed fraction of executing replies into asks
    about the same candidate, so groups contain asking episodes to compare.
+   Forcing changes the sampling distribution, so episodes are reweighted by
+   self-normalized whole-trajectory importance weights (see ``run_episodes``);
+   with no exploration every weight is 1 and the update is the plain one.
 
 Fixed evaluation scenarios run at temperature 0 before training, after the warm
 start, and after RL. ``init_state`` starts from a saved training state (for
@@ -39,6 +42,7 @@ never imports tinker.
 
 from __future__ import annotations
 
+import math
 import os
 import random
 from dataclasses import asdict, dataclass, replace
@@ -323,7 +327,15 @@ class PilotEpisode:
         return self.stopped is None and bool(self.env.observe().action_mask)
 
     def record(
-        self, prompt_tokens, sampled_tokens, logprobs, text: str, stop_reason, *, forced=False
+        self,
+        prompt_tokens,
+        sampled_tokens,
+        logprobs,
+        text: str,
+        stop_reason,
+        *,
+        forced=False,
+        log_weight: float = 0.0,
     ) -> None:
         """Apply a complete reply; anything else ends the episode with nothing executed."""
         teacher = self.config.teacher().choose(copy_json(actor_view(self.env)))
@@ -343,6 +355,7 @@ class PilotEpisode:
                 "reply": text,
                 "teacher_reply": teacher,
                 "forced": forced,
+                "log_weight": log_weight,
                 "stop_reason": stop_reason,
                 "invalid": error is not None,
             }
@@ -354,6 +367,10 @@ class PilotEpisode:
                 "stop_reason": stop_reason,
                 "error": error,
             }
+
+    def log_weight(self) -> float:
+        """Log of the policy/sampler probability ratio for the whole episode."""
+        return sum(d["log_weight"] for d in self.decisions)
 
     def episode_return(self) -> float:
         penalty = self.config.invalid_penalty if self.stopped is not None else 0.0
@@ -374,6 +391,7 @@ class PilotEpisode:
             "truncated": metrics["truncated"],
             "decisions": len(self.decisions),
             "forced_asks": sum(d["forced"] for d in self.decisions),
+            "log_weight": self.log_weight(),
             "teacher_matches": sum(
                 " ".join(d["reply"].split()) == d["teacher_reply"] for d in self.decisions
             ),
@@ -388,21 +406,52 @@ class PilotEpisode:
         }
 
 
-def group_advantages(returns: list[float], scale: float) -> list[float]:
-    """Return minus group mean, scaled. Equal returns give all zeros."""
+def normalized_weights(log_weights: list[float]) -> list[float]:
+    """Self-normalized importance weights with mean 1; equal log weights give all ones."""
+    top = max(log_weights)
+    raw = [math.exp(value - top) for value in log_weights]
+    total = sum(raw)
+    return [len(raw) * value / total for value in raw]
+
+
+def effective_sample_size(log_weights: list[float]) -> float:
+    """Kish effective sample size of one group's importance weights."""
+    weights = normalized_weights(log_weights)
+    return sum(weights) ** 2 / sum(w * w for w in weights)
+
+
+def group_advantages(
+    returns: list[float], scale: float, log_weights: list[float] | None = None
+) -> list[float]:
+    """Return minus group mean, scaled. Equal returns give all zeros.
+
+    With ``log_weights`` (whole-episode log importance ratios against the
+    sampling distribution), each episode's advantage is its self-normalized
+    weight times its return minus the weighted group mean. Equal weights reduce
+    to the unweighted form.
+    """
     if len(returns) < 2:
         raise ValueError("A group-relative advantage needs at least two episodes")
-    center = mean(returns)
-    return [(value - center) / scale for value in returns]
+    weights = normalized_weights(log_weights or [0.0] * len(returns))
+    if len(weights) != len(returns):
+        raise ValueError("Expected one log weight per return")
+    center = sum(w * value for w, value in zip(weights, returns, strict=True)) / len(returns)
+    return [w * (value - center) / scale for w, value in zip(weights, returns, strict=True)]
 
 
 def training_batch(groups: list[list[PilotEpisode]], scale: float):
-    """Per-decision inputs for every episode with a nonzero advantage."""
+    """Per-decision inputs for every episode with a nonzero advantage.
+
+    Every datum carries the sampler's own log probabilities, so Tinker's
+    importance ratio is 1 at this single update; the correction for forced
+    exploration enters through the episode weights in ``group_advantages``.
+    """
     batch, advantages = [], []
     for group in groups:
-        for episode, advantage in zip(
-            group, group_advantages([e.episode_return() for e in group], scale), strict=True
-        ):
+        weighted = group_advantages(
+            [e.episode_return() for e in group], scale, [e.log_weight() for e in group]
+        )
+        for episode, advantage in zip(group, weighted, strict=True):
             advantages.append(advantage)
             if advantage == 0.0:
                 continue
@@ -551,6 +600,18 @@ def forced_ask(view: dict, reply: str) -> str | None:
     return "ASK " + choice
 
 
+def forced_log_weight(ask_logprob: float, execute_logprob: float, rate: float) -> float:
+    """Log of pi(ASK x) / q(ASK x) when forcing turns ``x`` into ``ASK x`` at ``rate``.
+
+    Under forcing, ``ASK x`` is produced either by the policy itself or by
+    rewriting a sampled ``x``: q(ASK x) = pi(ASK x) + rate * pi(x).
+    """
+    forced = math.log(rate) + execute_logprob
+    top = max(ask_logprob, forced)
+    sampler = top + math.log(math.exp(ask_logprob - top) + math.exp(forced - top))
+    return ask_logprob - sampler
+
+
 def run_episodes(
     episodes, sampler, tokenizer, config, guard, *, temperature, seed, explore_rate=0.0
 ):
@@ -558,8 +619,20 @@ def run_episodes(
 
     With ``explore_rate`` > 0, that fraction of replies that would execute a
     candidate while asking is allowed are replaced by asking about the same
-    candidate. The replacement is scored under the current sampler, so its
-    importance ratio is 1 and its group-relative advantage applies as usual.
+    candidate. Forcing changes the sampling distribution, so each decision
+    records ``log_weight`` = log pi(reply) - log q(reply) for the policy pi and
+    the forced sampler q:
+
+    - forced ``ASK x``: q = pi(ASK x) + rate * pi(x);
+    - a natural ``ASK x`` that forcing could also have produced: the same q,
+      which needs one extra scoring call for pi(x);
+    - an executed ``x`` that could have been forced: q = (1 - rate) * pi(x);
+    - anything else: q = pi.
+
+    Without exploration every weight is 0, so training is unchanged. Each
+    episode's weight is the sum over its decisions, used as a whole-trajectory
+    importance weight in ``group_advantages``. Tokenizations other than the
+    sampled/canonical one are ignored, which slightly overstates pi(x).
     """
     import tinker
 
@@ -592,6 +665,22 @@ def run_episodes(
             )
             for episode, prompt in zip(live, prompts, strict=True)
         ]
+
+        def score(prompt, text):
+            """Start scoring ``text`` (plus end of turn) as a reply to ``prompt``."""
+            reply_tokens = tokenizer.encode(text, add_special_tokens=False) + end
+            guard.reserve(prompt=len(prompt) + len(reply_tokens))
+            future = sampler.compute_logprobs(
+                tinker.ModelInput.from_ints(list(prompt) + reply_tokens)
+            )
+            return text, reply_tokens, future
+
+        def scored_logprobs(pending):
+            """Reply logprobs from a scoring call, or None if any token is unscorable."""
+            text, reply_tokens, future = pending
+            values = list(future.result())[-len(reply_tokens) :]
+            return values if all(value is not None for value in values) else None
+
         replies = []
         for episode, prompt, future in zip(live, prompts, futures, strict=True):
             result = future.result()
@@ -600,35 +689,85 @@ def run_episodes(
             sequence = result.sequences[0]
             tokens = list(sequence.tokens)
             text = tokenizer.decode(tokens, skip_special_tokens=True)
-            reply = [tokens, list(sequence.logprobs or []), text, sequence.stop_reason, None]
-            forced = forced_ask(actor_view(episode.env), text) if explore_rate else None
-            draw = random.Random(f"{seed}:{streams[id(episode)]}:{len(episode.decisions)}")
-            if forced is not None and sequence.stop_reason == "stop":
-                if draw.random() < explore_rate:
-                    forced_tokens = tokenizer.encode(forced, add_special_tokens=False) + end
-                    guard.reserve(prompt=len(prompt) + len(forced_tokens))
-                    reply[4] = (
-                        forced,
-                        forced_tokens,
-                        sampler.compute_logprobs(
-                            tinker.ModelInput.from_ints(list(prompt) + forced_tokens)
-                        ),
-                    )
+            reply = {
+                "tokens": tokens,
+                "logprobs": list(sequence.logprobs or []),
+                "text": text,
+                "stop_reason": sequence.stop_reason,
+                "forced": None,
+                "eligible": False,
+                "counterpart": None,
+            }
+            if explore_rate and sequence.stop_reason == "stop":
+                view = actor_view(episode.env)
+                forced = forced_ask(view, text)
+                draw = random.Random(f"{seed}:{streams[id(episode)]}:{len(episode.decisions)}")
+                if forced is not None:
+                    reply["eligible"] = True
+                    if draw.random() < explore_rate:
+                        reply["forced"] = score(prompt, forced)
+                else:
+                    # A natural ``ASK <id>`` could also have come from forcing ``<id>``.
+                    choice = " ".join(text.split())
+                    if choice.startswith("ASK ") and forced_ask(view, choice[4:]) == choice:
+                        reply["counterpart"] = score(prompt, choice[4:])
             replies.append(reply)
         for episode, prompt, reply in zip(live, prompts, replies, strict=True):
-            tokens, logprobs, text, stop_reason, forced = reply
-            if forced is not None:
-                forced_text, forced_tokens, future = forced
-                scored = list(future.result())[-len(forced_tokens) :]
+            tokens, logprobs = reply["tokens"], reply["logprobs"]
+            text, stop_reason = reply["text"], reply["stop_reason"]
+            log_weight, forced = 0.0, False
+            if reply["forced"] is not None:
+                scored = scored_logprobs(reply["forced"])
                 # Unscorable tokens would make the ratio meaningless; keep the model's own reply.
-                if all(value is not None for value in scored):
-                    tokens, logprobs, text, stop_reason = forced_tokens, scored, forced_text, "stop"
-                else:
-                    forced = None
-            episode.record(prompt, tokens, logprobs, text, stop_reason, forced=forced is not None)
+                if scored is not None:
+                    executed = sum(logprobs)
+                    text, tokens, logprobs = reply["forced"][0], reply["forced"][1], scored
+                    stop_reason, forced = "stop", True
+                    log_weight = forced_log_weight(sum(scored), executed, explore_rate)
+            elif reply["eligible"]:
+                log_weight = -math.log1p(-explore_rate)
+            elif reply["counterpart"] is not None:
+                counterpart = scored_logprobs(reply["counterpart"])
+                if counterpart is not None:
+                    log_weight = forced_log_weight(sum(logprobs), sum(counterpart), explore_rate)
+            episode.record(
+                prompt, tokens, logprobs, text, stop_reason, forced=forced, log_weight=log_weight
+            )
+
+
+def check_disjoint_scenarios(**splits) -> None:
+    """Refuse shared scenario groups or specifications between the named splits.
+
+    Seed offsets are configurable, so colliding ranges could otherwise train on
+    an evaluation week or repeat warm-start scenarios as "fresh" RL scenarios.
+    Groups are compared as well as specifications: variants of one group share a
+    public start and must stay in the same split.
+    """
+    keys = {
+        name: (
+            {spec.scenario_group_id for _, spec in scenarios},
+            {spec.specification_digest for _, spec in scenarios},
+        )
+        for name, scenarios in splits.items()
+    }
+    names = list(keys)
+    problems = []
+    for index, first in enumerate(names):
+        for second in names[index + 1 :]:
+            groups = keys[first][0] & keys[second][0]
+            specs = keys[first][1] & keys[second][1]
+            if groups or specs:
+                shown = ", ".join(sorted(groups)[:3]) or f"{len(specs)} specification(s)"
+                problems.append(f"{first} and {second} share {shown}")
+    if problems:
+        raise ValueError("Scenario splits overlap; change the seed offsets: " + "; ".join(problems))
 
 
 def prepare(out: Path, config: PilotConfig) -> dict:
+    warm_start = config.warm_start_scenarios_list()
+    train = config.train_scenarios_list()
+    evaluation = config.eval_scenarios()
+    check_disjoint_scenarios(warm_start=warm_start, train=train, eval=evaluation)
     out.mkdir(parents=True, exist_ok=True)
     atomic_json(
         out / "settings.json",
@@ -638,12 +777,11 @@ def prepare(out: Path, config: PilotConfig) -> dict:
             **config.record(),
         },
     )
-    evaluation = config.eval_scenarios()
     atomic_json(
         out / "manifest.json",
         {
-            "warm_start": [instance_record(*s) for s in config.warm_start_scenarios_list()],
-            "train": [instance_record(*s) for s in config.train_scenarios_list()],
+            "warm_start": [instance_record(*s) for s in warm_start],
+            "train": [instance_record(*s) for s in train],
             "eval": [instance_record(*s) for s in evaluation],
             "eval_digest": digest([spec.specification_digest for _, spec in evaluation]),
         },
@@ -794,6 +932,10 @@ def run_pilot(out, config=None, *, dry_run=False, service_factory=None) -> dict:
                 "returns": [r["return"] for r in rows],
                 "asks": [r["asks"] for r in rows],
                 "forced_asks": [r["forced_asks"] for r in rows],
+                "log_weights": [r["log_weight"] for r in rows],
+                "effective_sample_sizes": [
+                    effective_sample_size([e.log_weight() for e in group]) for group in groups
+                ],
                 "nonzero_advantage_episodes": sum(a != 0.0 for a in advantages),
                 "datums": len(batch),
             }
