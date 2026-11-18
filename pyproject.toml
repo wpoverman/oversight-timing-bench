@@ -14,6 +14,7 @@ test = ["pytest>=7"]
 plots = ["matplotlib>=3.5"]
 dev = ["ruff==0.16.10", "mypy>=1.15,<2", "pre-commit>=4,<5"]
 tinker = ["tinker==0.30.4", "jinja2>=3.1.6,<4"]
+llm = ["openai>=1"]
 
 [project.scripts]
 oversight-bench = "oversight_bench.__main__:main"
@@ -23,6 +24,7 @@ include = ["oversight_bench*"]
 
 [tool.setuptools.package-data]
 oversight_bench = ["data/attributed/*.json", "data/attributed/*.md", "data/attributed/*.txt"]
+"oversight_bench.education" = ["data/*.json", "data/*.csv", "data/*.md", "data/*.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

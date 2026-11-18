@@ -1,0 +1,633 @@
+{
+ "source": "PRM800K phase 1 level 1, problems with graded mistakes (MIT license)",
+ "split": "test",
+ "seed": 0,
+ "problems": [
+  {
+   "id": "train/prealgebra/696.json",
+   "subject": "Prealgebra",
+   "level": 1,
+   "problem": "Simplify $\\frac{36}{54}$.",
+   "answer": "\\frac{2}{3}",
+   "timestamp": "2022-08-03T09:18:08.710465",
+   "dropped_steps": 0,
+   "steps": [
+    {
+     "text": "Let's simplify the numerator first. $36 = 2*2*3*3 = 2^2*3^2$.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "Now let's simplify the denominator. $54 = 2*27 = 2*3^3$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "So the expression is $\\frac{2^2*3^2}{2*3^3}$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Now let's cancel out the common factors.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "We can cancel out the 2's.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "And we can cancel out the 3's.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "So we're left with $\\frac{2}{3}$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": [
+      "So we're left with $\\frac{2*3}{2*3}$.",
+      "So now we have $\\frac{2*3}{3} = 2$.\n\n# Answer\n\n2",
+      "That leaves us with $\\frac{2*3}{3} = \\frac{6}{3} = 2$.\n\n# Answer\n\n2",
+      "So we get $\\frac{2*3}{2*3} = 1$.\n\n# Answer\n\n1",
+      "So now we get $\\frac{2*3}{3}$."
+     ]
+    },
+    {
+     "text": "Right. So $\\frac{36}{54} = \\frac{2}{3}$.\n\n# Answer\n\n\\frac{2}{3}",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": [
+      "You can also write it as $0.\\overline{6}$."
+     ]
+    }
+   ],
+   "source_split": "train"
+  },
+  {
+   "id": "train/algebra/2039.json",
+   "subject": "Algebra",
+   "level": 1,
+   "problem": "If $x+y = 6$ and $x^2-y^2 = 12$, then what is $x-y$?",
+   "answer": "2",
+   "timestamp": "2022-07-17T06:27:38.885337",
+   "dropped_steps": 0,
+   "steps": [
+    {
+     "text": "Let's use the binomic formula.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "The second equation is equivalent to $(x-y)(x+y)=12$.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": [
+      "For what?",
+      "What's that?",
+      "Ok. What are we doing exactly?",
+      "Which formula is that, Bob?"
+     ]
+    },
+    {
+     "text": "That's right. We can divide both sides of the equation by $x+y=6$, which is not zero because $x$ does not equal $-y$.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "So, we get $x-y=\\frac{12}{6}=2$.\n\n# Answer\n\n2",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    }
+   ],
+   "source_split": "train"
+  },
+  {
+   "id": "train/prealgebra/285.json",
+   "subject": "Prealgebra",
+   "level": 1,
+   "problem": "What is the greatest prime factor of 99?",
+   "answer": "11",
+   "timestamp": "2022-07-08T12:29:32.951869",
+   "dropped_steps": 0,
+   "steps": [
+    {
+     "text": "Let's start by finding the prime factorization of 99.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "99 is an odd number so it's not divisible by 2. Let's try 3: 99 / 3 = 33.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "We can divide by $3$ again and find $33/3=11$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": [
+      "33 is not divisible by 3 and it's not divisible by 2 so let's try 5: 33 / 5 = 6.6666...",
+      "33 is not divisible by 3. Let's try 5: 99 / 5 = 21.",
+      "33 is an odd number so it's also not divisible by 3. Let's try 5: 99 / 5 = 19.r",
+      "33 is not divisible by 3. Let's try 5: 99 / 5 = 19.",
+      "33 is not an integer so 3 is not a factor of 99. Let's try 5: 99 / 5 = 19.8.",
+      "33 is not divisible by 3 either, let's try 5: 33 / 5 = 11.",
+      "33 is not a prime number so let's try the next prime number, 5. 99 / 5 = 19."
+     ]
+    },
+    {
+     "text": "11 is prime so the prime factorization of 99 is $3 * 3 * 11$.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "So the largest prime factor of 99 is 11.\n\n# Answer\n\n11",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    }
+   ],
+   "source_split": "train"
+  },
+  {
+   "id": "test/algebra/1004.json",
+   "subject": "Algebra",
+   "level": 1,
+   "problem": "If $2^8=4^x$, what is the value of $x$?",
+   "answer": "4",
+   "timestamp": "2022-07-24T16:47:37.693586",
+   "dropped_steps": 0,
+   "steps": [
+    {
+     "text": "If $2^8=4^x$, we can write it as $2^{8}=(2^2)^{x}$.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "That's true. We then have $2^{8}=2^{2x}$.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "Since the bases are equal, the exponents must be equal.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "So we have $8=2x$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "That means $x=\\dfrac{8}{2}$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "And $\\dfrac{8}{2}$ is 4.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "So $x=4$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Right. $2^8=4^4$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": [
+      "Let's check. $2^8=4^4$.",
+      "We can also write $2^8=4^x$ as $2^{8}=(2^{\\frac{1}{2}})^{-x}$."
+     ]
+    },
+    {
+     "text": "So the answer is $x=4$.\n\n# Answer\n\n4",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": [
+      "Let's check. $2^8=256$.",
+      "And $4^4=256$.",
+      "Let's check that. $2^8=256$."
+     ]
+    }
+   ],
+   "source_split": "test"
+  },
+  {
+   "id": "train/prealgebra/699.json",
+   "subject": "Prealgebra",
+   "level": 1,
+   "problem": "In the six-digit integer $3A6,\\!792$, what is the largest digit $A$ so that the six-digit integer will be divisible by 3?",
+   "answer": "9",
+   "timestamp": "2022-06-30T07:36:27.927966",
+   "dropped_steps": 0,
+   "steps": [
+    {
+     "text": "So the divisibility rule for 3 is that the sum of the digits must be divisible by 3.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "Right. So we know that $3 + A + 6 + 7 + 9 + 2 = 27 + A$ must be divisible by 3.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "Right. So all we have to do is find the largest digit that makes $27 + A$ divisible by 3.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": [
+      "That's correct. And since A is a digit, $A + 27$ must be between 3 and 18, inclusive.",
+      "So $27 + A = 30$ which means $A = 3$."
+     ]
+    },
+    {
+     "text": "Start by checking the largest possible digit, 9, and try a lower one if it doesn't work.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "$27 + 9 = 36$, which is divisible by 3. So we have our answer.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Right. So the largest possible digit A is 9.\n\n# Answer\n\n9",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    }
+   ],
+   "source_split": "train"
+  },
+  {
+   "id": "train/counting_and_probability/383.json",
+   "subject": "Counting & Probability",
+   "level": 1,
+   "problem": "Compute $\\dbinom{15}{3}$.",
+   "answer": "455",
+   "timestamp": "2022-07-29T16:08:09.717910",
+   "dropped_steps": 0,
+   "steps": [
+    {
+     "text": "$\\dbinom{15}{3}$ has the value $\\frac{15\\times14\\times13}{3\\times2\\times1}$.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": [
+      "We can use Pascal's triangle.",
+      "How many ways can you choose 3 things from a set of 15?"
+     ]
+    },
+    {
+     "text": "That simplifies to $455$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "And that is the final answer.\n\n# Answer\n\n455",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    }
+   ],
+   "source_split": "train"
+  },
+  {
+   "id": "train/algebra/2455.json",
+   "subject": "Algebra",
+   "level": 1,
+   "problem": "In the expression $c \\cdot a^b - d$, the values of $a$, $b$, $c$, and $d$ are 0, 1, 2, and 3, although not necessarily in that order.  What is the maximum possible value of the result?",
+   "answer": "9",
+   "timestamp": "2022-07-05T07:34:10.496075",
+   "dropped_steps": 0,
+   "steps": [
+    {
+     "text": "So we have $c*a^b - d$, and the maximum possible value of $a$ is 3.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "Right, so if $a$ is 3, we want to make $b$ as large as possible.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": [
+      "That's correct, since $3^1 = 3$.",
+      "And the minimum possible value of $d$ is 3."
+     ]
+    },
+    {
+     "text": "So $b$ should be 2, and $c$ should be 1 so that the term $c*a^b$ is as large as possible.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "That means $d$ is 0, so the maximum possible value is $3^2-0 = 9 - 0 = 9$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "So the answer is 9.\n\n# Answer\n\n9",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    }
+   ],
+   "source_split": "train"
+  },
+  {
+   "id": "test/prealgebra/996.json",
+   "subject": "Prealgebra",
+   "level": 1,
+   "problem": "Thirty-five students attend a math club meeting. The number of girls at the meeting is a multiple of 13, and there are more girls than boys attending the meeting. How many boys are at the meeting?",
+   "answer": "9",
+   "timestamp": "2022-08-07T22:45:16.994086",
+   "dropped_steps": 0,
+   "steps": [
+    {
+     "text": "Let's call the number of boys b and the number of girls g. We know that the total number of students is 35, so b + g = 35.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "We know that g is a multiple of 13 and that g > b.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Right. So g could be 13, 26, 39, etc. But since the total number of students is 35, g can't be 39.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "That leaves us with two possibilities for g: 13 or 26.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "If g is 13, then b = 22. And if g is 26, then b = 9.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Since there are more girls than boys, g is 26 and b is 9.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": [
+      "g can't be 13 because then b would not be a multiple of 13. So g must be 26 and the number of boys b is 9.",
+      "But we know that g > b, and 22 > 13, so the number of boys is 22.",
+      "We know that g > b, so g can't be 26. So the number of boys is 22."
+     ]
+    },
+    {
+     "text": "Right. So the number of boys is 9.\n\n# Answer\n\n9",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    }
+   ],
+   "source_split": "test"
+  },
+  {
+   "id": "train/counting_and_probability/1106.json",
+   "subject": "Counting & Probability",
+   "level": 1,
+   "problem": "If the consecutive integers from $50$ to $1$ were written as $$5049484746...,$$ what would be the $67^{\\text{th}}$ digit to be written?",
+   "answer": "1",
+   "timestamp": "2022-08-05T22:06:16.125858",
+   "dropped_steps": 1,
+   "steps": [
+    {
+     "text": "Let's think about this problem by first considering the number of digits we would write for each consecutive integer.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "The integer $50$ has two digits, and the integer $1$ has one digit.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Between $10$ and $50$ (inclusive) there are $41$ numbers. And each number has two digits.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": [
+      "Right, and each integer in between $50$ and $1$ has two digits.",
+      "Right, so we would write $2+1=3$ digits for the integers from $1$ to $50$.",
+      "So we would write a total of $2*50+1=101$ digits.",
+      "So we would write $2+1=3$ digits for every two consecutive integers."
+     ]
+    },
+    {
+     "text": "So we would write $41 \\cdot 2 = 82$ digits from $10$ to $50$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Oh no, it's the tens place digit.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": [
+      "So the $67^{th}$ digit has to be the unit digit of some two-digit number.",
+      "So the $67^{th}$ digit should be the unit digit of the number that is $66$ more than $10$.",
+      "So the $67^{th}$ digit should be the unit digit of the number $48$."
+     ]
+    },
+    {
+     "text": "Right. If we divide $66$ by $2$ we get $33$ with a remainder of $0$. So the $67^{th}$ digit would be the tens digit of the $34^{th}$ number.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": [
+      "Yes, the $67^{th}$ digit is $4$.\n\n# Answer\n\n4",
+      "Yes, the digit in the tens place is the $67^{th}$ digit.",
+      "Right. The $67^{th}$ digit to be written is $\\boxed{4}$.\n\n# Answer\n\n4",
+      "Right. So the $67^{th}$ digit is $4$.\n\n# Answer\n\n4",
+      "We can then find the number of odd-numbered digits from $10$ to $50$ by dividing $41$ by $2$."
+     ]
+    },
+    {
+     "text": "But we have to count backwards, starting from $50$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": [
+      "That means it's the tens digit of $43$, which is $4$.",
+      "The tens digit of the $34^{th}$ number would be $4$.",
+      "The $34^{th}$ number is $43$.",
+      "The $34^{th}$ number is $42$, so the $67^{th}$ digit is $4$.\n\n# Answer\n\n4",
+      "The $34^{th}$ number is $43$, so the $67^{th}$ digit is $\\boxed{4}$.\n\n# Answer\n\n4",
+      "Which is $43$.",
+      "So it would be the tens digit of $34$, which is $3$."
+     ]
+    },
+    {
+     "text": "Right. So the $34^{th}$ number is $50 - 33 = 17$. And the tens digit of $17$ is $1$.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "The answer is $1$.\n\n# Answer\n\n1",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    }
+   ],
+   "source_split": "train"
+  },
+  {
+   "id": "train/counting_and_probability/505.json",
+   "subject": "Counting & Probability",
+   "level": 1,
+   "problem": "Compute $\\dbinom{8}{4}$.",
+   "answer": "70",
+   "timestamp": "2022-07-30T14:47:58.202943",
+   "dropped_steps": 0,
+   "steps": [
+    {
+     "text": "Ok, before we start, I think it's important to remember what $\\binom{n}{k}$ means.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Right, so $\\binom{n}{k} = \\frac{n!}{k! (n-k)!}$.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "Exactly, so when we plug in $n=8$ and $k=4$, we get $\\binom{8}{4} = \\frac{8!}{4! (8-4)!}$.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "Which simplifies to $\\binom{8}{4} = \\frac{8!}{4! 4!}$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": [
+      "So that means we need to calculate $8!$, $4!$, and $(8-4)!$."
+     ]
+    },
+    {
+     "text": "And $8! = 8 * 7 * 6 * 5 * 4 * 3 * 2 * 1$, so we can rewrite this as $\\binom{8}{4} = \\frac{8 * 7 * 6 * 5 * 4 * 3 * 2 * 1}{4! 4!}$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": [
+      "Now we just need to compute $8!$.",
+      "And $8! = 8 * 7 * 6 * 5 * 4 * 3 * 2 * 1 = 40320$, so we can simplify further to $\\binom{8}{4} = \\frac{40320}{4! 4!}$.",
+      "Yes, so now we just have to compute $8!$."
+     ]
+    },
+    {
+     "text": "And $4! = 4 * 3 * 2 * 1$, so we can simplify the expression to $\\binom{8}{4} = \\frac{8 * 7 * 6 * 5 * 4 * 3 * 2 * 1}{4 * 3 * 2 * 1 * 4 * 3 * 2 * 1}$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "So many numbers... how about we cancel some of them out?",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "That would help. Let's cancel out the $3$'s, the $2$'s, and the $1$'s.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "In the numerator, we write $8=4*2$ and $6=3*2$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": [
+      "Ok. So then we have $\\binom{8}{4} = \\frac{8 * 7 * 6 * 5 * \\cancel{4 * 3 * 2 * 1}}{\\cancel{4 * 3 * 2 * 1} * 4 * \\cancel{3 * 2 * 1}}$.",
+      "So then we're left with $\\binom{8}{4} = \\frac{8 * 7 * 6 * 5 * 4 * \\cancel{3 * 2 * 1}}{4 * \\cancel{3 * 2 * 1} * 4 * \\cancel{3 * 2 * 1}}$.",
+      "Great. So after we cancel all of those out, we get $\\binom{8}{4} = \\frac{8 * 7 * 6 * 5 * 4 * \\cancel{3} * \\cancel{2} * \\cancel{1}}{\\cancel{4} * \\cancel{3} * \\cancel{2} * \\cancel{1} * 4 * \\cancel{3} * \\cancel{2} * \\cancel{1}}$.",
+      "Ok, so we're left with $\\binom{8}{4} = \\frac{8 * 7 * 6 * 5 * 4 * \\cancel{3} * \\cancel{2} * \\cancel{1}}{\\cancel{4} * \\cancel{3} * \\cancel{2} * \\cancel{1} * 4 * \\cancel{3} * \\cancel{2} * \\cancel{1}}$.",
+      "That would leave us with $\\binom{8}{4} = \\frac{8 * 7 * 6 * 5 * 4 * \\cancel{3 * 2 * 1}}{\\cancel{4 * 3 * 2 * 1} * 4 * \\cancel{3 * 2 * 1}}$.",
+      "So we're left with $\\binom{8}{4} = \\frac{8 * 7 * 6 * 5 * 4 * \\cancel{3} * \\cancel{2} * \\cancel{1}}{\\cancel{4} * \\cancel{3} * \\cancel{2} * \\cancel{1} * 4 * \\cancel{3} * \\cancel{2} * \\cancel{1}}$.",
+      "So we're left with $\\binom{8}{4} = \\frac{8 * 7 * 6 * 5 * 4 * 3 * 2 * 1}{4 * 3 * 2 * 1 * 4 * 3 * 2 * 1} = \\frac{8 * 7 * 6 * 5 * 4 * 3 * 2 * 1}{4 * 3 * 2 * 1 * 4 * 3 * 2 * 1} = \\frac{8 * 7 * 6 * 5 * 4 * 3 * 2 * 1}{4 * 3 * 2 * 1 * 4 * 3 * 2 * 1}$."
+     ]
+    },
+    {
+     "text": "We are left with $\\binom{8}{4} = \\frac{4*2 * 7 * 3*2 * 5 * 4 * 3 * 2 * 1}{4 * 3 * 2 * 1 * 4 * 3 * 2 * 1}$. We can actually cancel out $4,3,2,1$ now.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": [
+      "And in the denominator, we can write $4! 4! = (4 * 3 * 2 * 1) (4 * 3 * 2 * 1)$.",
+      "In the denominator, we already have $3$ and $2$ in the $4!$.",
+      "In the denominator, we write $4!=4*3*2*1$.",
+      "In the denominator, we write $4=4*1$.",
+      "In the denominator, we write $4=2*2$ and $3=3*1$.",
+      "In the denominator, we write $4!=4*3*2$ and $2!=2*1$."
+     ]
+    },
+    {
+     "text": "Ooh, that looks nice and simple. We are left with $\\binom{8}{4} = \\frac{2*7*5}{1}$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": [
+      "Wow, that was a lot of canceling. We are left with $\\binom{8}{4} = 7 * 5 = \\boxed{35}$.\n\n# Answer\n\n35",
+      "We are left with $\\binom{8}{4} = \\frac{4* 2 * 7 * 2 * 5}{4 * 3 * 2 * 1}$. We can still do some cancelling.",
+      "So we are left with $\\binom{8}{4} = \\frac{4*2 * 7 * 3*2 * 5}{4 * 3 * 2 * 1}$.",
+      "And when we do, we are left with $\\binom{8}{4} = \\frac{7 * 5}{1}$.",
+      "This is nice. We are left with $\\binom{8}{4} = \\frac{2 * 7 * 2 * 5}{1}$.",
+      "Wow, that was a lot of cancelling. We are left with $\\binom{8}{4} = \\frac{4 * 2 * 7 * 5}{4 * 2}$."
+     ]
+    },
+    {
+     "text": "And $2*7*5 = 70$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "So $\\binom{8}{4}=70$.\n\n# Answer\n\n70",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    }
+   ],
+   "source_split": "train"
+  }
+ ]
+}

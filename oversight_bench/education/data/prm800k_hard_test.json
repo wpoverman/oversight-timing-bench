@@ -1,0 +1,892 @@
+{
+ "source": "PRM800K phase 1 MATH level 5, problems with graded mistakes (MIT license)",
+ "split": "test",
+ "seed": 0,
+ "problems": [
+  {
+   "id": "test/algebra/305.json",
+   "subject": "Algebra",
+   "level": 5,
+   "problem": "The graph of $f(x)=\\frac{2x}{x^2-5x-14}$ has vertical asymptotes $x=a$ and $x=b$, and horizontal asymptote $y=c$.  Find $a+b+c$.",
+   "answer": "5",
+   "timestamp": "2022-08-03T20:32:37.798167",
+   "dropped_steps": 0,
+   "steps": [
+    {
+     "text": "First, let's find $c$ the horizontal asymptote.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "To do that we look at the leading terms of the numerator and denominator, which are $2x$ and $x^2$ respectively.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "The quotient of those is $\\frac{2}{x}$, so $c=0$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": [
+      "And the quotient of those is just $2$ so $c=2$.",
+      "So the horizontal asymptote is $y=\\frac{2x}{x^2}$.",
+      "So the horizontal asymptote is $\\frac{2x}{x^2}$, which is $y=\\frac{2}{x}$.",
+      "So the horizontal asymptote is the ratio of the leading terms, which is $\\frac{2x}{x^2}$.",
+      "Then we divide the leading term of the numerator by the leading term of the denominator to obtain $c = \\frac{2}{1} = 2$."
+     ]
+    },
+    {
+     "text": "Next, let's find the vertical asymptotes.  To do that, we set the denominator equal to zero and solve for $x$.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "The denominator is $x^2-5x-14$.  Setting that equal to zero, we get $x^2-5x-14=0$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Factoring the left side, we get $(x-7)(x+2)=0$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": [
+      "Since we can't factor that, we'll have to use the quadratic formula.",
+      "We can solve that using the quadratic formula, which says $x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}$.  Here, $a=1$, $b=-5$, and $c=-14$."
+     ]
+    },
+    {
+     "text": "So either $x-7$ is zero or $x+2$ is zero.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "If $x-7$ is zero, then $x=7$. If $x+2$ is zero, then $x=-2$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Therefore, the vertical asymptotes are $x=7$ and $x=-2$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Adding those together with the horizontal asymptote, we get $7+(-2)+0=5$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Right.  So $a+b+c=5$.\n\n# Answer\n\n5",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    }
+   ]
+  },
+  {
+   "id": "train/algebra/2030.json",
+   "subject": "Algebra",
+   "level": 5,
+   "problem": "Define $g$ by $g(x)=5x-4$. If $g(x)=f^{-1}(x)-3$ and $f^{-1}(x)$ is the inverse of the function $f(x)=ax+b$, find $5a+5b$.",
+   "answer": "2",
+   "timestamp": "2022-07-02T13:19:57.956498",
+   "dropped_steps": 0,
+   "steps": [
+    {
+     "text": "First, we find the inverse of the function $f(x)$.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": [
+      "In order to find $f^{-1}(x)$, we need to swap the $x$ and $y$ variables of $f(x)$."
+     ]
+    },
+    {
+     "text": "That would be $f^{-1}(x) = \\dfrac{x-b}{a}$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": [
+      "The function $f(x)$ can be written as $y=ax+b$, so the inverse function is $x=ay+b$.",
+      "Ok. We need to switch $x$ and $y$ in the equation and then solve for $y$.",
+      "Ok, let's replace $f(x)$ with $y$."
+     ]
+    },
+    {
+     "text": "Now we plug that into where we are told $g(x) = f^{-1}(x) - 3$. This gives us $5x-4 = \\dfrac{x-b}{a} - 3$.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "Then, we multiply every term by $a$ to get $5ax - 4a = x-b-3a$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "After that, we can move everything to one side of the equation to get $5ax-x = 4a-b-3a$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": [
+      "We can also multiply every term by $-1$ to get $-5ax + 4a = -x+b+3a$.",
+      "We can move all the terms with an $x$ on one side, so we get $5ax - x = b + 3a - 4a$.",
+      "We can rearrange the terms to get $4a-b=5ax-x$."
+     ]
+    },
+    {
+     "text": "So we can factor out an $x$ to get $x(5a-1) = a-b$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": [
+      "Now we plug in $x=0$ to get that $-b = a-4a$.",
+      "Then, we can factor out the $x$ to get $x(5a-1) = a-b-3a$.",
+      "We factor out the $x$ to get $x(5a-1) = a-b-3a$."
+     ]
+    },
+    {
+     "text": "Since we are trying to find $5a+5b$, we don't need to solve for $x$. We can just solve for $a$ and $b$.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": [
+      "If we divide both sides by $(5a-1)$, then we get $x = \\dfrac{a-b}{5a-1}$.",
+      "We know that $g(x) = 5x-4$, so $5a-1=5$, which means $a=1$.",
+      "Next, we move everything to one side to get $x = \\dfrac{a-b}{5a-1}$.",
+      "Finally, we can divide both sides by $(5a-1)$ to get $x = \\dfrac{a-b}{5a-1}$.",
+      "And we can divide both sides by $5a-1$ to get $x = \\dfrac{a-b}{5a-1}$.",
+      "And now we can divide both sides by $(5a-1)$ to get $x = \\dfrac{a-b}{5a-1}$."
+     ]
+    },
+    {
+     "text": "So we have $5a-1 = 0$ and $a-b = 0$. Then, $5a = 1$ and $a = b$.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": [
+      "Yeah, we can solve for $a$ by dividing both sides by $5a-1$ to get $x=\\dfrac{a-b}{5a-1}$.",
+      "To solve for $a$, we divide by $5a-1$ to get $x = \\dfrac{a-b}{5a-1}$.",
+      "Looking at the equation, we can see that $5a-1$ is our common factor.",
+      "To solve for $a$, we can just divide both sides by $5a-1$ to get $x = \\dfrac{a-b}{5a-1}$.",
+      "Right. So we can divide by $5a-1$ to get $x = \\dfrac{a-b}{5a-1}$."
+     ]
+    },
+    {
+     "text": "That means $a = \\dfrac{1}{5}$ and $b = \\dfrac{1}{5}$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "So $5a + 5b = 5 \\cdot \\dfrac{1}{5} + 5 \\cdot \\dfrac{1}{5} = \\boxed{2}$.\n\n# Answer\n\n2",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    }
+   ]
+  },
+  {
+   "id": "train/algebra/2308.json",
+   "subject": "Algebra",
+   "level": 5,
+   "problem": "The equation $x^2-kx-12=0$ has only integer solutions for certain positive integers $k$. What is the sum of all such values of $k$?",
+   "answer": "16",
+   "timestamp": "2022-07-19T14:30:45.907638",
+   "dropped_steps": 0,
+   "steps": [
+    {
+     "text": "Let's call the two integer solutions $a$ and $b$.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "Then we know $a+b=k$ and $ab=-12$.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "Since $a$ and $b$ are integers, they must be factors of $-12$.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "So we could have $(a,b)=(1,-12), (-1,12), (2,-6), (-2,6), (3,-4), (-3,4)$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "And all of these pairs of numbers add up to $k$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": [
+      "That means $k$ could be $-11, 13, -4, 8, -1, 7$.",
+      "But since $a+b=k$, $k$ must be positive, so we can't have $(-1,12)$ or $(-2,6)$.",
+      "Notice that $k=a+b$ is positive only in the cases $(1,-12), (2,-6), (3,-4)$."
+     ]
+    },
+    {
+     "text": "So $k$ could be $-11, 11, -4, 4, -1,$ or $1$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": [
+      "So the answer is $1+(-1)+2+(-2)+3+(-3)=1+2+3=6$.",
+      "So the sum of all possible values of $k$ is $1-12+2-6+3-4+(-3+4)=\\boxed{2}$.\n\n# Answer\n\n2",
+      "We can find $k$ by adding the pairs so $k=1+(-12)=13$ or $k=(-1)+12=11$ or $k=2+(-6)=8$ or $k=(-2)+6=4$ or $k=3+(-4)=1$ or $k=(-3)+4=1$."
+     ]
+    },
+    {
+     "text": "But $k$ has to be positive",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": [
+      "And the sum of all of these possible values of $k$ is $\\boxed{0}$.\n\n# Answer\n\n0",
+      "So the sum of all such values of k is $-11+11-4+4-1+1=0$.\n\n# Answer\n\n0",
+      "And the sum of all these values is $0$.\n\n# Answer\n\n0",
+      "Those are all of the positive values of $k$."
+     ]
+    },
+    {
+     "text": "So $k$ can only be $1, 4,$ or $11$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "And the sum of all possible values of $k$ is $1+4+11=16$.\n\n# Answer\n\n16",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    }
+   ]
+  },
+  {
+   "id": "train/algebra/24079.json",
+   "subject": "Algebra",
+   "level": 5,
+   "problem": "A line through the points $(2, -9)$ and $(j, 17)$ is parallel to the line $2x + 3y = 21$. What is the value of $j$?",
+   "answer": "-37",
+   "timestamp": "2022-08-07T19:55:23.786337",
+   "dropped_steps": 0,
+   "steps": [
+    {
+     "text": "We know that any line can be written as $y=mx+b$, where $m$ is the slope and $b$ is the y-intercept.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "We also know that lines are parallel if and only if their slopes are equal.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "So, let's first rewrite the equation $2x+3y=21$ in slope intercept form.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "If we subtract 2x from both sides, we get $3y=-2x+21$, and if we divide both sides by 3, we get $y=-\\frac{2}{3}x+7$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Now we know that the slope of the line $2x+3y=21$ is $-\\frac{2}{3}$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "So, we need to find the equation of the line that goes through $(2,-9)$ and $(j,17)$ and has a slope of $-\\frac{2}{3}$.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "Let's start by finding the equation of the line that goes through $(2,-9)$ and $(j,17)$. We know that the slope of this line is $\\frac{17-(-9)}{j-2}=\\frac{26}{j-2}$.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "Therefore, we need to solve the equation $\\frac{26}{j-2}=-\\frac{2}{3}$ for $j$.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "If we multiply both sides by $3(j-2)$, we get $78=-2(j-2)$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "That simplifies to $78=-2j+4$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "And if we subtract 4 from both sides and divide both sides by -2, we get $j=-37$.\n\n# Answer\n\n-37",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": [
+      "So, $2j=82$, which means $j=41$.",
+      "So, $2j=82$, which means $j=41$.\n\n# Answer\n\n41",
+      "So $2j=82$, which means that $j=41$.",
+      "So, $2j=82$.",
+      "So, $2j=82$, which means that $j=41$.\n\n# Answer\n\n41"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "train/algebra/25272.json",
+   "subject": "Algebra",
+   "level": 5,
+   "problem": "What is the intersection of the lines given by $2y=-x+3$ and $-y=5x+1$?  Enter the answer as an ordered pair.",
+   "answer": "\\left(-\\frac{5}{9}, \\frac{16}{9}\\right)",
+   "timestamp": "2022-07-03T04:15:47.917698",
+   "dropped_steps": 0,
+   "steps": [
+    {
+     "text": "Let's begin by finding the intersection point of these lines by setting them equal to each other.\nC: That means we want $2y=-x+3$ to equal $-y=5x+1$.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "Right. So we can multiply the first equation by $-1$ to get rid of the negative signs.\nC: That gives us $-2y=x-3$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "The equation of the second line can be written as $y=-5x-1$. And then we can substitute this in the equation of the first line.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": [
+      "So if we set that equal to the second equation, we get $x-3=5x+1$.\nC: So $x=1$ and $y=\\dfrac{1}{2}$.",
+      "Now we can add this equation to the second one to eliminate $y$.\nC: So we have $-2y+(-y)=x-3+5x+1$.",
+      "Now we can add this equation to the second one to get rid of the $y$ variable.\nC: We then have $-2y+(-y)=x-3+5x+1$.",
+      "Now if we add this equation to the second equation, we can cancel out the $x$ and $y$ terms.\nC: So now we have $-2y+(-y)=x-3+5x+1$.",
+      "Now we can add that to the second equation to get rid of $y$.\nC: That means we want to add $-2y=x-3$ and $-y=5x+1$."
+     ]
+    },
+    {
+     "text": "That gives us $-2(-5x-1)=x-3$.\nC: We can then distribute the $-2$ on the left side of the equation. That gives us $10x+2=x-3$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "If we subtract $x$ from both sides of the equation, we get $9x+2=-3$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "And if we subtract $2$ from both sides of the equation, we get $9x=-5$.\nC: If we divide both sides of the equation by $9$, we get $x=-\\dfrac{5}{9}$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Now we can substitute this back into the equation of the second line to find the value of $y$.\nC: That gives us $y=-5\\left(-\\dfrac{5}{9}\\right)-1$.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": [
+      "And if we substitute this value of $x$ into the equation of the second line, we get $-y=5\\left(-\\dfrac{5}{9}\\right)+1$.\nC: This equation simplifies to $-y=\\dfrac{13}{9}$."
+     ]
+    },
+    {
+     "text": "If we multiply the terms in the parentheses, we get $y=\\dfrac{25}{9}-1$.\nC: And if we subtract $1$ from $\\dfrac{25}{9}$, we get $y=\\dfrac{16}{9}$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "So the intersection point is $\\left(-\\dfrac{5}{9},\\dfrac{16}{9}\\right)$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "And that is our answer.\n\n# Answer\n\n(-\\dfrac{5}{9},\\dfrac{16}{9})",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    }
+   ]
+  },
+  {
+   "id": "train/algebra/2589.json",
+   "subject": "Algebra",
+   "level": 5,
+   "problem": "Joe and JoAnn each bought 12 ounces of coffee in a 16-ounce  cup. Joe drank 2 ounces  of his coffee and then added 2 ounces  of cream. JoAnn added 2 ounces  of cream, stirred the coffee well, and then drank 2 ounces. What is the resulting ratio of the amount of cream in Joe's coffee to that in JoAnn's coffee? Express your answer as a fraction.",
+   "answer": "\\frac{7}{6}",
+   "timestamp": "2022-07-01T06:26:56.714518",
+   "dropped_steps": 0,
+   "steps": [
+    {
+     "text": "So Joe has 12 ounces of coffee.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "And JoAnn has 12 ounces of coffee.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Joe drank 2 ounces of his coffee.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Which means he has 12 - 2 = 10 ounces of coffee.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Joe added 2 ounces of cream.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "So he has 10 + 2 = 12 ounces of coffee and cream.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "JoAnn added 2 ounces of cream.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "So she has 12 + 2 = 14 ounces of coffee and cream.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "JoAnn stirred the coffee well and drank 2 ounces.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": [
+      "JoAnn stirred the coffee well.",
+      "JoAnn stirred the mixture well."
+     ]
+    },
+    {
+     "text": "That means she drank 2 / 14 = 1/7 of the liquid.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": [
+      "So she has 14 - 2 = 12 ounces of coffee and cream.",
+      "So she drank 14 * 2 / 14 = 2 ounces of coffee and cream."
+     ]
+    },
+    {
+     "text": "So she has 14 - 2 = 12 ounces of coffee and cream.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "We are asked for the ratio of the amount of cream in Joe's coffee to that in JoAnn's coffee.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": [
+      "The ratio of cream in Joe's coffee to cream in JoAnn's coffee is 12 / 12 = 1.",
+      "So the ratio of cream in Joe's coffee to cream in JoAnn's coffee is 12 / 12 = 1.",
+      "So, the ratio of the amount of cream in Joe's coffee to that in JoAnn's coffee is 2 / 2 = 1.\n\n# Answer\n\n1",
+      "Right, so the ratio of cream in Joe's coffee to cream in JoAnn's coffee is 12 / 12 = 1.",
+      "The ratio of cream in Joe's coffee to cream in JoAnn's coffee is 2 / 2 = 1.",
+      "Which means she has 2 / 12 = 1/6 of cream."
+     ]
+    },
+    {
+     "text": "With $\\frac{6}{7}$ of 14 ounces of coffee and cream mixture left for JoAnn, there are $2\\cdot\\frac{6}{7}=\\frac{12}{7}$ ounces of cream left. ",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": [
+      "So we have 2 / 2 = 1.",
+      "That would be 2 / 12 = 1/6.",
+      "That's 12 / 12 = 1.",
+      "That is 2 / 2 = 1.",
+      "Well, that is just 2 / 2 = 1.\n\n# Answer\n\n1/1",
+      "The amount of cream in Joe's coffee is 2 ounces.",
+      "That is 2 / 2 = 1.\n\n# Answer\n\n1"
+     ]
+    },
+    {
+     "text": "We get the ratio of 2 ounces of cream in Joe's coffee with the $\\frac{12}{7}$ ounces of cream in JoAnn's coffee.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": [
+      "So the ratio of the amount of cream in Joe's coffee to that in JoAnn's coffee is $\\frac{6}{\\frac{12}{7}}=\\frac{7}{2}$.\n\n# Answer\n\n7/2",
+      "Meanwhile, there are 12 ounces of coffee and cream for Joe with 2 ounces of cream.",
+      "So the ratio is $\\frac{12}{7}:\\frac{12}{7}=\\boxed{1}$.\n\n# Answer\n\n1"
+     ]
+    },
+    {
+     "text": "So the ratio is $\\frac{2}{\\frac{12}{7}}=\\frac{7}{6}$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "So the ratio of the amount of cream in Joe's coffee to that in JoAnn's coffee is $\\frac{7}{6}$.\n\n# Answer\n\n\\frac{7}{6}",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    }
+   ]
+  },
+  {
+   "id": "train/algebra/712.json",
+   "subject": "Algebra",
+   "level": 5,
+   "problem": "What is the $y$-coordinate of the point on the $y$-axis that is equidistant from points $A( -2, 0)$ and $B(-1,4)$?",
+   "answer": "\\frac{13}{8}",
+   "timestamp": "2022-07-11T05:29:06.509262",
+   "dropped_steps": 0,
+   "steps": [
+    {
+     "text": "Let's call the point we're trying to find $(0, y)$. We can use the distance formula to figure out the distance between the point and A.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": [
+      "Can you remind me what the $y$-axis is?",
+      "First let's find the midpoint of points A and B.",
+      "Hi Alice. What's the question?",
+      "We need to find the midpoint of the line segment between (-2,0) and (-1,4)."
+     ]
+    },
+    {
+     "text": "The distance between $(0, y)$ and $(-2, 0)$ is $\\sqrt{(-2-0)^2 + (0-y)^2}$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Which simplifies to $\\sqrt{4 + y^2}$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Now let's figure out the distance between $(0, y)$ and $(-1, 4)$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "That's $\\sqrt{(-1-0)^2 + (4-y)^2}$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Which simplifies to $\\sqrt{1 + (4-y)^2}$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Now we just need to set those two distances equal.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "$\\sqrt{4 + y^2} = \\sqrt{1 + (4-y)^2}$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "So $4 + y^2 = 1 + (4-y)^2$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "If we FOIL, we get $4 + y^2 = 1 + 16 -8y + y^2$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "So $3 = 16 - 8y$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "So $8y = 13$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "And $y = \\frac{13}{8}$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "So the point we're looking for is $(0, \\frac{13}{8})$.\n\n# Answer\n\n13/8",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    }
+   ]
+  },
+  {
+   "id": "train/algebra/788.json",
+   "subject": "Algebra",
+   "level": 5,
+   "problem": "What is the domain of the function $$j(x) = \\frac{1}{x+8} + \\frac{1}{x^2+8} + \\frac{1}{x^3+8}~?$$Express your answer as a union of intervals.",
+   "answer": "(-\\infty,-8)\\cup (-8,-2)\\cup (-2,\\infty)",
+   "timestamp": "2022-07-08T15:53:06.552994",
+   "dropped_steps": 0,
+   "steps": [
+    {
+     "text": "To find the domain, all we need to do is to find the values of $x$ for which the function is defined.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "The function won't be defined if the denominator equals 0. So we need to find when that happens.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "The first fraction won't be defined when $x+8=0$.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "That happens when $x=-8$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "The second fraction won't be defined when $x^2+8=0$.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "That never happens because $x^2+8$ is always positive.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Right. The third fraction won't be defined when $x^3+8=0$.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "That happens when $x=-2$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Other than those two values, the function will always be defined. So the domain is $x\\in\\boxed{(-\\infty,-8)\\cup(-8,-2)\\cup(-2,\\infty)}$.\n\n# Answer\n\n(-\\infty,-8)\\cup(-8,-2)\\cup(-2,\\infty)",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": [
+      "So the domain is $x \\geq -8$ and $x \\leq -2$."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "train/algebra/83.json",
+   "subject": "Algebra",
+   "level": 5,
+   "problem": "What is the length of the segment of the number line whose endpoints satisfy $|x-\\sqrt[5]{16}|=3$?",
+   "answer": "6",
+   "timestamp": "2022-07-17T15:08:31.257351",
+   "dropped_steps": 0,
+   "steps": [
+    {
+     "text": "The expression $|x-\\sqrt[5]{16}|=3$ can be read as \"the distance between $x$ and $\\sqrt[5]{16}$ is $3$.\"",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "Yeah. We can make two cases: $x-\\sqrt[5]{16}=3$ and $x-\\sqrt[5]{16}=-3$.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": [
+      "Right. And $\\sqrt[5]{16}$ is just $2$.",
+      "And since we know that $\\sqrt[5]{16}=2$, we can rewrite the expression as $|x-2|=3$.",
+      "The distance between two points is just the length of the segment that connects them, so we are looking for the length of a segment whose endpoints are $x$ and $\\sqrt[5]{16}$."
+     ]
+    },
+    {
+     "text": "In the first case, $x=3+\\sqrt[5]{16}$. In the second case, $x=-3+\\sqrt[5]{16}$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "So the distance between those two numbers is $3+\\sqrt[5]{16}-(-3+\\sqrt[5]{16})=6$.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "Right. So the length of the segment of the number line whose endpoints satisfy $|x-\\sqrt[5]{16}|=3$ is $\\boxed{6}$.\n\n# Answer\n\n6",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    }
+   ]
+  },
+  {
+   "id": "train/prealgebra/1406.json",
+   "subject": "Prealgebra",
+   "level": 5,
+   "problem": "Find $53\\cdot\\left(3\\frac{1}{5} - 4\\frac{1}{2}\\right) \\div \\left(2\\frac{3}{4} + 1\\frac{2}{3} \\right)$. Express your answer as a mixed number.",
+   "answer": "-15\\frac{3}{5}",
+   "timestamp": "2022-07-01T14:29:05.292858",
+   "dropped_steps": 0,
+   "steps": [
+    {
+     "text": "Let's start by simplifying the expression inside the parentheses.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "So $3\\frac{1}{5} - 4\\frac{1}{2} = \\frac{16}{5} - \\frac{9}{2}$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "To subtract those fractions, we need to find a common denominator. The least common multiple of 5 and 2 is 10, so let's use that.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "So $\\frac{16}{5} = \\frac{16 \\cdot 2}{5 \\cdot 2} = \\frac{32}{10}$ and $\\frac{9}{2} = \\frac{9 \\cdot 5}{2 \\cdot 5} = \\frac{45}{10}$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Now we can subtract. $\\frac{32}{10} - \\frac{45}{10} = \\frac{32 - 45}{10} = -\\frac{13}{10}$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "So $53\\cdot\\left(3\\frac{1}{5} - 4\\frac{1}{2}\\right) \\div \\left(2\\frac{3}{4} + 1\\frac{2}{3} \\right) = 53 \\cdot -\\frac{13}{10} \\div \\left(2\\frac{3}{4} + 1\\frac{2}{3} \\right)$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Let's simplify the expression inside the other set of parentheses.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "$2\\frac{3}{4} + 1\\frac{2}{3} = \\frac{11}{4} + \\frac{5}{3}$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Again, we need to find a common denominator to add the fractions, so let's use 12.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "So $\\frac{11}{4} = \\frac{11 \\cdot 3}{4 \\cdot 3} = \\frac{33}{12}$ and $\\frac{5}{3} = \\frac{5 \\cdot 4}{3 \\cdot 4} = \\frac{20}{12}$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Then we add. $\\frac{33}{12} + \\frac{20}{12} = \\frac{33 + 20}{12} = \\frac{53}{12}$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "So $53 \\cdot -\\frac{13}{10} \\div \\left(2\\frac{3}{4} + 1\\frac{2}{3} \\right) = 53 \\cdot -\\frac{13}{10} \\div \\frac{53}{12}$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "To divide fractions, we multiply by the reciprocal.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": []
+    },
+    {
+     "text": "So $53 \\cdot -\\frac{13}{10} \\div \\frac{53}{12} = 53 \\cdot -\\frac{13}{10} \\cdot \\frac{12}{53}$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "Now we just need to simplify.",
+     "skill": "key",
+     "load_bearing": true,
+     "wrong": [
+      "And that simplifies to $-\\frac{52}{5}$.",
+      "And that simplifies to $-\\frac{13}{2}$.",
+      "And that simplifies to $-\\frac{156}{565}$."
+     ]
+    },
+    {
+     "text": "$53 \\cdot -\\frac{13}{10} \\cdot \\frac{12}{53} = \\frac{53 \\cdot -13 \\cdot 12}{10 \\cdot 53} = -\\frac{13 \\cdot 12}{10} = -\\frac{156}{10} = -\\frac{78}{5}$.",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    },
+    {
+     "text": "And since $\\frac{78}{5}$ is equivalent to $15\\frac{3}{5}$, our answer is $-15\\frac{3}{5}$.\n\n# Answer\n\n-15\\frac{3}{5}",
+     "skill": "routine",
+     "load_bearing": false,
+     "wrong": []
+    }
+   ]
+  }
+ ]
+}
