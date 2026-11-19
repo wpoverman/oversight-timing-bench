@@ -107,6 +107,6 @@ result, not a learning curve and not evidence comparing RL algorithms.
 
 The detailed JSON bundle remains local and is not committed because it contains
 episode-level evidence. See [artifact-location.json](artifact-location.json)
-for its current location and archival status, and
+for its archival status, and
 [artifact-checksums.json](artifact-checksums.json) for verification hashes.
 
