@@ -20,10 +20,10 @@
 ## Changes
 
 - `--max-repeated-actions N` (actor pilot; default 0 = off): an episode that
-  chooses the same reply N times in a row stops with the invalid-reply penalty.
-  This turns a 64-step loop into a cheap, clearly penalized failure. The
-  teacher never repeats a reply, even with N = 2, so this does not change
-  what a correct policy can do.
+  chooses the same reply N times in a row ends there, scored on the work done.
+  There is no invalid-reply penalty, because the replies were valid; the stop
+  only keeps a looping policy from spending the rest of the horizon. The
+  teacher never repeats a reply, even with N = 2.
 - `scripts/ledger_tinker_eval.py openai --domain calendar` evaluates OpenAI
   models on exactly the actor pilot's calendar evaluation weeks (every case for
   each seed), to check that the interface is solvable by a strong model and to
@@ -40,3 +40,18 @@
 
 Go on to step 2 only if the warm-started model completes some weeks without
 invalid replies; otherwise increase the warm start first.
+
+## Nov 18 warm start (48 scenarios, 3 epochs, 3e-4; $10.51)
+
+| | Safe | Completed | Violations | Asks/week | Utility |
+|---|---|---|---|---|---|
+| Base Qwen3-8B | 0/10 | 0/10 | 4 | 0 | -24.15 (stopped after 3 repeats) |
+| After warm start | **10/10** | 10/10 | 0 | 4.5 | **+7.14** |
+| targeted teacher | 10/10 | 10/10 | 0 | 4.5 | +7.23 |
+
+No invalid candidate IDs. The warm-started model does every week's work
+correctly but never chooses "Finish the task": after the last real step it
+re-sets automatic replies, and 9 of 10 weeks ended on the repeated-action stop.
+That stop originally applied the invalid-reply penalty, which would have
+penalized nearly every finished week during RL; it now ends the episode
+without a penalty.

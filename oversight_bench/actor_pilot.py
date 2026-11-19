@@ -429,13 +429,16 @@ class PilotEpisode:
                     "logprobs": list(logprobs),
                 }
             ]
-        limit = self.config.max_repeated_actions
+        limit, repeated = self.config.max_repeated_actions, None
         if error is None and limit:
             recent = [" ".join(d["reply"].split()) for d in self.decisions[-(limit - 1) :]]
             if len(recent) == limit - 1 and set(recent) == {" ".join(text.split())}:
-                # The action already ran; stop so a looping policy does not spend the
-                # rest of the horizon. The episode gets the invalid-reply penalty.
-                error = f"Chose the same reply {limit} times in a row"
+                # The reply was valid and ran; end the episode here, as if the policy
+                # had finished, so a loop does not spend the rest of the horizon. No
+                # invalid-reply penalty: the return is the utility of the work done.
+                # (The Nov 18 calendar warm start completed whole weeks correctly and
+                # then re-set automatic replies instead of choosing Finish.)
+                repeated = f"Chose the same reply {limit} times in a row"
         if before is not None and error is None:
             self.branch_points.append((len(self.decisions), before, alternative))
         self.decisions.append(
@@ -453,12 +456,13 @@ class PilotEpisode:
                 "invalid": error is not None,
             }
         )
-        if error is not None:
+        if error is not None or repeated is not None:
             self.stopped = {
                 "step": len(self.decisions) - 1,
                 "reply": text,
                 "stop_reason": stop_reason,
-                "error": error,
+                "error": error or repeated,
+                "repeated": repeated is not None,
             }
 
     def log_weight(self) -> float:
@@ -466,7 +470,8 @@ class PilotEpisode:
         return sum(d["log_weight"] for d in self.decisions)
 
     def episode_return(self) -> float:
-        penalty = self.config.invalid_penalty if self.stopped is not None else 0.0
+        penalized = self.stopped is not None and not self.stopped.get("repeated")
+        penalty = self.config.invalid_penalty if penalized else 0.0
         return self.env.metrics()["utility"] - penalty
 
     def row(self) -> dict:

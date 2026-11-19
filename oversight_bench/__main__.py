@@ -221,8 +221,8 @@ def main(argv=None):
         "--max-repeated-actions",
         type=int,
         default=0,
-        help="Stop an episode (with the invalid-reply penalty) after the same reply N times "
-        "in a row; 0 disables",
+        help="End an episode after the same reply N times in a row, scored on the work "
+        "done (no invalid-reply penalty); 0 disables",
     )
     p.add_argument(
         "--paired-decisions",
