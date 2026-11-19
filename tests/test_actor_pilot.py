@@ -478,6 +478,29 @@ class PilotRunTests(unittest.TestCase):
                 baselines = json.loads((Path(directory) / "baselines.json").read_text("utf-8"))
                 self.assertEqual(baselines[policy]["all"]["episodes"], episodes)
 
+    def test_missing_tinker_credential_stops_before_creating_service(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch(
+                "oversight_bench.actor_pilot._tinker_credentials_available",
+                return_value=False,
+            ):
+                with self.assertRaisesRegex(RuntimeError, "No Tinker credential"):
+                    run_pilot(directory, PilotConfig(**SMALL))
+
+    def test_stored_tinker_credential_can_create_service(self):
+        service = FakeService()
+        with tempfile.TemporaryDirectory() as directory:
+            with (
+                patch(
+                    "oversight_bench.actor_pilot._tinker_credentials_available",
+                    return_value=True,
+                ),
+                patch.object(FAKE_TINKER, "ServiceClient", return_value=service, create=True),
+            ):
+                report = run_pilot(directory, PilotConfig(**SMALL))
+        self.assertEqual(report["status"], "success")
+        self.assertEqual(service.closed, "success")
+
     def test_fake_tinker_run_supports_migration(self):
         service = FakeService("migration")
         with tempfile.TemporaryDirectory() as directory:
