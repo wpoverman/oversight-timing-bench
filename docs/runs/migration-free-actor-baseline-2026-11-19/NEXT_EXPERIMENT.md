@@ -1,5 +1,10 @@
 # Next controlled experiment: forced ASK exploration
 
+> **Completed November 19, 2026.** See the
+> [result report](../migration-free-actor-explore-025-2026-11-19/README.md).
+> The run inserted 322 forced ASKs but learned zero unforced ASK behavior; its
+> mean importance-weight effective sample size was 1.170 out of 4.
+
 ## Question
 
 Does exposing the ordinary RL baseline to ASK trajectories let it learn a
