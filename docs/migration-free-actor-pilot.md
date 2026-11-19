@@ -69,3 +69,13 @@ changed sampling distribution.
   it is not evidence that one RL algorithm is better than another.
 - A paid run should be configured and capped only after the offline dry-run
   artifacts have been reviewed.
+
+## First completed Tinker run
+
+The [November 19 baseline report](runs/migration-free-actor-baseline-2026-11-19/README.md)
+records the first completed paid run of this pilot. All eight optimizer updates
+and the pre/post evaluations completed, checkpoints were saved, and the Tinker
+session closed cleanly. The policy sampled zero ASK actions across 64 training
+episodes and did not learn task completion. The report proposes an otherwise
+identical run using the existing importance-weighted forced-ASK exploration as
+the next controlled comparison.
