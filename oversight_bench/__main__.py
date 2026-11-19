@@ -218,6 +218,13 @@ def main(argv=None):
         "counterfactual ASK-vs-EXECUTE advantage for the oversight reply",
     )
     p.add_argument(
+        "--max-repeated-actions",
+        type=int,
+        default=0,
+        help="Stop an episode (with the invalid-reply penalty) after the same reply N times "
+        "in a row; 0 disables",
+    )
+    p.add_argument(
         "--paired-decisions",
         type=int,
         default=2,
@@ -481,6 +488,7 @@ def main(argv=None):
                 protocol=args.protocol,
                 estimator=args.estimator,
                 paired_decisions=args.paired_decisions,
+                max_repeated_actions=args.max_repeated_actions,
                 seed=args.seed,
                 max_estimated_usd=args.max_estimated_usd,
             ),

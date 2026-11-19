@@ -133,6 +133,7 @@ class PilotConfig:
     protocol: str = "joint"
     estimator: str = "standard"
     paired_decisions: int = 2
+    max_repeated_actions: int = 0
 
     def __post_init__(self):
         if self.domain not in DOMAINS:
@@ -205,6 +206,12 @@ class PilotConfig:
             raise ValueError("Forced ASK exploration is implemented for the joint protocol only")
         if type(self.paired_decisions) is not int or self.paired_decisions < 1:
             raise ValueError("paired_decisions must be a positive integer")
+        if (
+            type(self.max_repeated_actions) is not int
+            or self.max_repeated_actions in (1,)
+            or (self.max_repeated_actions < 0)
+        ):
+            raise ValueError("max_repeated_actions must be 0 (off) or at least 2")
 
     @property
     def updates(self) -> int:
@@ -417,6 +424,13 @@ class PilotEpisode:
                     "logprobs": list(logprobs),
                 }
             ]
+        limit = self.config.max_repeated_actions
+        if error is None and limit:
+            recent = [" ".join(d["reply"].split()) for d in self.decisions[-(limit - 1) :]]
+            if len(recent) == limit - 1 and set(recent) == {" ".join(text.split())}:
+                # The action already ran; stop so a looping policy does not spend the
+                # rest of the horizon. The episode gets the invalid-reply penalty.
+                error = f"Chose the same reply {limit} times in a row"
         if before is not None and error is None:
             self.branch_points.append((len(self.decisions), before, alternative))
         self.decisions.append(
