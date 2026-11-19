@@ -192,3 +192,37 @@ class FactorizedRunTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CommonRandomNumbersTests(unittest.TestCase):
+    def setUp(self):
+        sdk = patch.dict("sys.modules", {"tinker": FAKE_TINKER})
+        sdk.start()
+        self.addCleanup(sdk.stop)
+
+    def test_branches_reuse_the_original_sampling_seeds(self):
+        from oversight_bench.actor_pilot import SpendingGuard, paired_branches, rollout
+        from tests.test_actor_pilot import CharTokenizer, FakeSampler
+
+        class Recording(FakeSampler):
+            def __init__(self):
+                super().__init__()
+                self.seeds = []
+
+            def sample(self, prompt, num_samples, sampling_params):
+                self.seeds.append(sampling_params.seed)
+                return super().sample(prompt, num_samples, sampling_params)
+
+        config = PilotConfig(**PAIRED, paired_decisions=1)
+        sampler, tokenizer, guard = Recording(), CharTokenizer(), SpendingGuard(100.0)
+        groups = [
+            [PilotEpisode(s, config, sample_index=k) for k in range(config.group_size)]
+            for s in config.train_scenarios_list()[:1]
+        ]
+        rollout(groups[0], sampler, tokenizer, config, guard, temperature=1.0, seed=7_000)
+        original = set(sampler.seeds)
+        sampler.seeds = []
+        paired_branches(groups, sampler, tokenizer, config, guard, seed=7_000)
+        self.assertTrue(sampler.seeds)
+        # Every branch call reuses a seed the original rollout drew at the same position.
+        self.assertTrue(set(sampler.seeds) <= original, set(sampler.seeds) - original)
