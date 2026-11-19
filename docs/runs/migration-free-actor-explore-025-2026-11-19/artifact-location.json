@@ -1,0 +1,9 @@
+{
+  "status": "local_pending_private_archive",
+  "local_bundle": "retained by the run owner; not committed",
+  "planned_archive_path": "runs/migration-free-actor-explore-025-2026-11-19",
+  "source_git_commit": "0536968a721a6b52622d27d1fb91b9228c0027e1",
+  "run_id": "actor-1af71e92dcf9",
+  "checksums": "artifact-checksums.json",
+  "note": "Upload to a unique directory in the team's private artifact archive, verify the downloaded hashes, then replace this local pointer with the immutable remote revision."
+}
