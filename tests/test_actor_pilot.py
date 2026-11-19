@@ -92,7 +92,19 @@ class CharTokenizer:
 def view_from_prompt(tokens):
     text = "".join(chr(t) for t in tokens)
     body = text.split("\n\n", 1)[1]
-    return json.loads(body[: body.index("<|im_end|>")])
+    body = body[: body.index("<|im_end|>")]
+    return json.loads(body.split("\n\nPROPOSAL: ", 1)[0])
+
+
+def factorized_stage(tokens):
+    """None for a joint prompt, else ("action", None) or ("oversight", proposal id)."""
+    text = "".join(chr(t) for t in tokens)
+    if "You proposed the candidate action" in text:
+        proposal = text.split("\n\nPROPOSAL: ", 1)[1]
+        return "oversight", json.loads(proposal[: proposal.index("<|im_end|>")])["id"]
+    if "Reply with only the candidate ID" in text:
+        return "action", None
+    return None
 
 
 class FakeSampler:
@@ -120,6 +132,11 @@ class FakeSampler:
                 text = LedgerController("rush" if careless else "ask_cues").choose(view)
             else:
                 text = ScriptedActor("rush" if careless else "targeted").choose(view)
+            stage = factorized_stage(prompt.to_ints())
+            if stage is not None:
+                asking = text.startswith("ASK ")
+                candidate = text[4:] if asking else text
+                text = candidate if stage[0] == "action" else ("ASK" if asking else "EXECUTE")
         tokens = [ord(c) for c in text]
         sequence = SimpleNamespace(tokens=tokens, logprobs=[-0.5] * len(tokens), stop_reason="stop")
         return done(SimpleNamespace(sequences=[sequence]))
