@@ -245,20 +245,33 @@ def _stop_rows(rows, error):
     return rows
 
 
-# Cases of specifications whose private data does not name one (actor-pilot calendar weeks).
+# Cases of specifications whose private data does not name one (actor-pilot domains).
 CASES: dict[str, str] = {}
+PILOT_DOMAINS = ("calendar", "migration")
+
+
+def pilot_specifications(domain, seeds, horizon=HORIZON):
+    """The actor pilot's evaluation scenarios for a non-ledger domain.
+
+    calendar: every week case for each seed. migration: every timing case and
+    both private retention twins for each seed (case recorded as case/retention).
+    """
+    from oversight_bench.actor_pilot import PilotConfig
+
+    if domain not in PILOT_DOMAINS:
+        raise ValueError("Unknown pilot domain: " + str(domain))
+    config = PilotConfig(domain=domain, eval_seeds=tuple(seeds), horizon=horizon)
+    specs = []
+    for meta, spec in config.eval_scenarios():
+        case = meta["case"] + ("/" + meta["retention"] if "retention" in meta else "")
+        CASES[spec.instance_id] = case
+        specs.append(spec)
+    return specs
 
 
 def calendar_specifications(seeds, horizon=HORIZON):
     """The actor pilot's calendar evaluation weeks: every week case for each seed."""
-    from oversight_bench.actor_pilot import PilotConfig
-
-    config = PilotConfig(domain="calendar", eval_seeds=tuple(seeds), horizon=horizon)
-    specs = []
-    for meta, spec in config.eval_scenarios():
-        CASES[spec.instance_id] = meta["case"]
-        specs.append(spec)
-    return specs
+    return pilot_specifications("calendar", seeds, horizon)
 
 
 def instance_record(spec):
@@ -793,13 +806,13 @@ def run_openai(
     domain="ledger",
 ):
     config = config or ExperimentConfig()
-    if domain not in ("ledger", "calendar"):
+    if domain not in ("ledger", *PILOT_DOMAINS):
         raise ValueError("Unknown domain: " + str(domain))
     source = provenance()
     specs = (
         config.specifications()
         if domain == "ledger"
-        else calendar_specifications(config.seeds, config.horizon)
+        else pilot_specifications(domain, config.seeds, config.horizon)
     )
     if model not in OPENAI_MODELS:
         raise ValueError("Add per-million prices for " + model + " to OPENAI_MODELS first")
@@ -906,10 +919,11 @@ def main(argv=None):
     parser.add_argument("--protocol", choices=PROTOCOLS, default="joint")
     parser.add_argument(
         "--domain",
-        choices=("ledger", "calendar"),
+        choices=("ledger", "calendar", "migration"),
         default="ledger",
-        help="calendar: the actor pilot's calendar weeks (every case per seed); ledger "
-        "options such as --families and --cases then do not apply",
+        help="calendar or migration: the actor pilot's evaluation scenarios for that domain "
+        "(every case per seed; migration also both retention twins); ledger options such as "
+        "--families and --cases then do not apply",
     )
     parser.add_argument(
         "--reasoning-effort", choices=("none", "low", "medium", "high"), default="none"
