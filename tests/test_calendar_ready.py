@@ -40,7 +40,11 @@ class RepeatedActionTests(unittest.TestCase):
         episode = self.loop(3)
         self.assertEqual(len(episode.decisions), 3)
         self.assertIn("same reply 3 times", episode.stopped["error"])
-        self.assertLess(episode.episode_return(), episode.env.metrics()["utility"])
+        self.assertTrue(episode.stopped["repeated"])
+        self.assertFalse(episode.active)
+        # Valid replies: the episode ends without the invalid-reply penalty.
+        self.assertEqual(episode.episode_return(), episode.env.metrics()["utility"])
+        self.assertFalse(episode.decisions[-1]["invalid"])
         self.assertEqual(len(self.loop(0).decisions), 6)
 
     def test_the_teacher_never_trips_the_stop(self):
