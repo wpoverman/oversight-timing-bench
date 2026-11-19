@@ -178,6 +178,11 @@ def main(argv=None):
         default=0.0,
         help="During RL, fraction of executing replies forced into ASK about the same candidate",
     )
+    p.add_argument(
+        "--explore-ask-max-per-episode",
+        type=int,
+        help="Optional cap on successful forced ASK rewrites in each training episode",
+    )
     p.add_argument("--warm-start-learning-rate", type=float, default=1e-4)
     p.add_argument("--group-size", type=int, default=4)
     p.add_argument("--scenarios-per-update", type=int, default=2)
@@ -431,6 +436,7 @@ def main(argv=None):
                 warm_start_epochs=args.warm_start_epochs,
                 warm_start_learning_rate=args.warm_start_learning_rate,
                 explore_ask_rate=args.explore_ask_rate,
+                explore_ask_max_per_episode=args.explore_ask_max_per_episode,
                 init_state=args.init_state,
                 train_seed_offset=args.train_seed_offset,
                 group_size=args.group_size,

@@ -298,6 +298,10 @@ class PilotConfigTests(unittest.TestCase):
             dict(train_scenarios=0, warm_start_scenarios=0),
             dict(warm_start_scenarios=2, warm_start_epochs=0),
             dict(explore_ask_rate=1.5),
+            dict(explore_ask_max_per_episode=0),
+            dict(explore_ask_max_per_episode=-1),
+            dict(explore_ask_max_per_episode=1.5),
+            dict(explore_ask_max_per_episode=True),
             dict(init_state="C:/weights"),
         ):
             with self.assertRaises(ValueError, msg=bad):
@@ -578,6 +582,32 @@ class PilotRunTests(unittest.TestCase):
         )
         self.assertEqual(quiet_sampler.scored, 0)
         self.assertTrue(all(e.log_weight() == 0.0 for e in quiet))
+
+    def test_forced_exploration_can_be_capped_per_episode(self):
+        rate = 1.0
+        config = PilotConfig(**SMALL, explore_ask_rate=rate, explore_ask_max_per_episode=1)
+        self.assertEqual(config.record()["explore_ask_max_per_episode"], 1)
+        scenario = config.train_scenarios_list()[0]
+        sampler = FakeSampler(careful=False)
+        episodes = [PilotEpisode(scenario, config, sample_index=k) for k in range(4)]
+        run_episodes(
+            episodes,
+            sampler,
+            CharTokenizer(),
+            config,
+            SpendingGuard(5.0),
+            temperature=1.0,
+            seed=7,
+            explore_rate=rate,
+        )
+
+        self.assertEqual(sampler.scored, len(episodes))
+        for episode in episodes:
+            forced = [
+                index for index, decision in enumerate(episode.decisions) if decision["forced"]
+            ]
+            self.assertEqual(len(forced), 1)
+            self.assertTrue(all(d["log_weight"] == 0.0 for d in episode.decisions[forced[0] + 1 :]))
 
     def test_init_state_resumes_from_saved_weights(self):
         service = FakeService()

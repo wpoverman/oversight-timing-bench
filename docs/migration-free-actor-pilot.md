@@ -56,7 +56,10 @@ tokens are submitted with Tinker's `importance_sampling` loss, followed by one
 Adam optimizer step per nonempty update. An optional imitation warm start and
 forced-ASK exploration are inherited from the actor pilot. When exploration is
 enabled, self-normalized whole-trajectory importance weights account for the
-changed sampling distribution.
+changed sampling distribution. `--explore-ask-max-per-episode` can cap
+successful forced rewrites in each trajectory; after the cap is reached, the
+effective exploration rate is zero and subsequent decisions receive no
+exploration correction.
 
 ## Interpretation limits
 
@@ -79,3 +82,9 @@ session closed cleanly. The policy sampled zero ASK actions across 64 training
 episodes and did not learn task completion. The report proposes an otherwise
 identical run using the existing importance-weighted forced-ASK exploration as
 the next controlled comparison.
+
+The [25% forced-ASK comparison](runs/migration-free-actor-explore-025-2026-11-19/README.md)
+inserted 322 forced ASKs but produced no learned ASK behavior or task
+completion. Whole-trajectory importance-weight effective sample size averaged
+1.170 out of 4. The [capped follow-up plan](runs/migration-free-actor-explore-025-2026-11-19/CAPPED_FOLLOW_UP.md)
+therefore limits the intervention to one successful forced ASK per episode.

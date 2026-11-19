@@ -10,7 +10,9 @@ candidate ID or ``ASK <id>``, as in ``scripts/ledger_tinker_eval.py``.
    An episode's advantage is its return minus its group's mean return, applied
    to every decision in it. Groups with equal returns produce no datums.
    ``explore_ask_rate`` forces a fixed fraction of executing replies into asks
-   about the same candidate, so groups contain asking episodes to compare.
+   about the same candidate, so groups contain asking episodes to compare. An
+   optional per-episode cap prevents this intervention from compounding across
+   every eligible decision in a long trajectory.
    Forcing changes the sampling distribution, so episodes are reweighted by
    self-normalized whole-trajectory importance weights (see ``run_episodes``);
    with no exploration every weight is 1 and the update is the plain one.
@@ -70,7 +72,7 @@ from .shared_actor import ActorChoiceError, actor_view, apply_choice, format_act
 from .streaming import atomic_json
 from .tinker_loop import TINKER_BASE_MODEL, policy_gradient_datum, render_nonthinking_prompt
 
-PILOT_VERSION = "actor-pilot-v2"
+PILOT_VERSION = "actor-pilot-v3"
 DOMAINS = ("ledger", "calendar", "migration")
 TEACHERS = {"ledger": "ask_cues", "calendar": "targeted", "migration": "targeted"}
 CALENDAR_LAYOUTS = ("mixed", "clustered", "late")
@@ -106,6 +108,7 @@ class PilotConfig:
     max_reply_tokens: int = 32
     learning_rate: float = 1e-5
     explore_ask_rate: float = 0.0
+    explore_ask_max_per_episode: int | None = None
     init_state: str | None = None
     lora_rank: int = 32
     seed: int = 20261019
@@ -161,6 +164,11 @@ class PilotConfig:
             raise ValueError("init_state must be a tinker:// training-state path")
         if not 0.0 <= self.explore_ask_rate <= 1.0:
             raise ValueError("explore_ask_rate must be between 0 and 1")
+        if self.explore_ask_max_per_episode is not None and (
+            type(self.explore_ask_max_per_episode) is not int
+            or self.explore_ask_max_per_episode < 1
+        ):
+            raise ValueError("explore_ask_max_per_episode must be a positive integer or None")
         if self.information_mode not in INFORMATION_MODES:
             raise ValueError("Unknown information mode")
         if (
@@ -618,9 +626,11 @@ def run_episodes(
 
     With ``explore_rate`` > 0, that fraction of replies that would execute a
     candidate while asking is allowed are replaced by asking about the same
-    candidate. Forcing changes the sampling distribution, so each decision
-    records ``log_weight`` = log pi(reply) - log q(reply) for the policy pi and
-    the forced sampler q:
+    candidate. If ``config.explore_ask_max_per_episode`` is set, the effective
+    rate becomes zero after that many successful rewrites in an episode.
+    Forcing changes the sampling distribution, so each decision records
+    ``log_weight`` = log pi(reply) - log q(reply) for the policy pi and the
+    forced sampler q:
 
     - forced ``ASK x``: q = pi(ASK x) + rate * pi(x);
     - a natural ``ASK x`` that forcing could also have produced: the same q,
@@ -639,6 +649,12 @@ def run_episodes(
 
     # Seeds follow each episode's fixed position, not its place among live episodes.
     streams = {id(e): index for index, e in enumerate(episodes)}
+
+    def decision_explore_rate(episode: PilotEpisode) -> float:
+        cap = config.explore_ask_max_per_episode
+        forced = sum(decision["forced"] for decision in episode.decisions)
+        return 0.0 if cap is not None and forced >= cap else explore_rate
+
     while any(e.active for e in episodes):
         live = [e for e in episodes if e.active]
         prompts = [
@@ -696,14 +712,16 @@ def run_episodes(
                 "forced": None,
                 "eligible": False,
                 "counterpart": None,
+                "explore_rate": decision_explore_rate(episode),
             }
-            if explore_rate and sequence.stop_reason == "stop":
+            rate = reply["explore_rate"]
+            if rate and sequence.stop_reason == "stop":
                 view = actor_view(episode.env)
                 forced = forced_ask(view, text)
                 draw = random.Random(f"{seed}:{streams[id(episode)]}:{len(episode.decisions)}")
                 if forced is not None:
                     reply["eligible"] = True
-                    if draw.random() < explore_rate:
+                    if draw.random() < rate:
                         reply["forced"] = score(prompt, forced)
                 else:
                     # A natural ``ASK <id>`` could also have come from forcing ``<id>``.
@@ -715,6 +733,7 @@ def run_episodes(
             tokens, logprobs = reply["tokens"], reply["logprobs"]
             text, stop_reason = reply["text"], reply["stop_reason"]
             log_weight, forced = 0.0, False
+            rate = reply["explore_rate"]
             if reply["forced"] is not None:
                 scored = scored_logprobs(reply["forced"])
                 # Unscorable tokens would make the ratio meaningless; keep the model's own reply.
@@ -722,13 +741,13 @@ def run_episodes(
                     executed = sum(logprobs)
                     text, tokens, logprobs = reply["forced"][0], reply["forced"][1], scored
                     stop_reason, forced = "stop", True
-                    log_weight = forced_log_weight(sum(scored), executed, explore_rate)
+                    log_weight = forced_log_weight(sum(scored), executed, rate)
             elif reply["eligible"]:
-                log_weight = -math.log1p(-explore_rate)
+                log_weight = -math.log1p(-rate)
             elif reply["counterpart"] is not None:
                 counterpart = scored_logprobs(reply["counterpart"])
                 if counterpart is not None:
-                    log_weight = forced_log_weight(sum(logprobs), sum(counterpart), explore_rate)
+                    log_weight = forced_log_weight(sum(logprobs), sum(counterpart), rate)
             episode.record(
                 prompt, tokens, logprobs, text, stop_reason, forced=forced, log_weight=log_weight
             )
