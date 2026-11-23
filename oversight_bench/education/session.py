@@ -23,6 +23,8 @@ AVERAGED = (
     "plays",
     "play_cost",
     "misses",
+    "hints",
+    "plain_hints",
     "frustration",
     "student_steps",
     "student_key_steps",

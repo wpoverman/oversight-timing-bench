@@ -11,6 +11,7 @@ from oversight_bench.education import (
     chat_tutor,
     comparison,
     hard_set,
+    hints,
     judge,
     learning,
     level_check,
@@ -122,7 +123,7 @@ def fake_sdk(training, loaded=None):
 
 
 class FakeModels:
-    """Student slips on 50/125 and does better on the follow up after a session"""
+    """Student slips on 50/125, gets it after a second hint and does better on the follow up"""
 
     def __init__(self):
         self.student = []
@@ -134,6 +135,8 @@ class FakeModels:
         last = payload["messages"][-1]["content"]
         if "Solve the whole problem" in system:
             reply = "Answer: good" if "Earlier today" in last else "Answer: bad"
+        elif "hint two" in last:
+            reply = "2/5 x 25 = 10"
         else:
             reply = "25 x 2/5 = 50/125\n\nThen I keep going."
         return {"message": {"content": reply}}
@@ -141,7 +144,9 @@ class FakeModels:
     def create(self, **request):
         self.judge.append(request)
         last = request["messages"][-1]["content"]
-        if "Does the student's final answer" in last:
+        if "short hint" in request["messages"][0]["content"]:
+            reply = "hint one" if "first miss" in last else "hint two"
+        elif "Does the student's final answer" in last:
             reply = "The student says good\nYES" if "Answer: good" in last else "NO"
         elif "50/125" in last:
             reply = '{"check": "50/125 is wrong", "wrote": "50/125", "correct": false}'
@@ -230,6 +235,79 @@ class LLMTutorEnvTests(unittest.TestCase):
         env = LLMTutorEnv().reset({**self.problem, "steps": steps})
         self.assertAlmostEqual(env.step("PLAY").reward, -0.5)
         self.assertAlmostEqual(LABELED.ask_cost(0.5), 0.125)
+
+    def test_hints_are_off_by_default_and_leave_the_retry_as_it_was(self):
+        env = LLMTutorEnv().reset(self.problem)
+        env.step("ASK")
+        env.step("ASK")
+        retry = self.models.student[-1][1]["messages"][-1]["content"]
+        self.assertIn("Your last try at this step was marked wrong", retry)
+        self.assertNotIn("hint", retry)
+        self.assertEqual(env.metrics()["hints"], 0)
+        self.assertFalse(
+            any("short hint" in r["messages"][0]["content"] for r in self.models.judge)
+        )
+
+    def test_retries_get_a_hint_that_is_stronger_after_each_miss(self):
+        with mock.patch.object(sys, "argv", ["x", "--hints", "--hint-model", "hinter"]):
+            env = LLMTutorEnv().reset(self.problem)
+        events = [env.step("ASK").info for _ in range(3)]
+
+        # no hint on the first try, then one per retry from the named model
+        self.assertNotIn("hint", events[0])
+        self.assertEqual([e.get("hint") for e in events[1:]], ["hint one", "hint two"])
+        asked = [r for r in self.models.judge if "short hint" in r["messages"][0]["content"]]
+        self.assertEqual([r["model"] for r in asked], ["hinter", "hinter"])
+        self.assertIn(self.problem["steps"][0]["text"], asked[0]["messages"][-1]["content"])
+        self.assertIn("50/125", asked[0]["messages"][-1]["content"])
+
+        # the student sees the hint and the judge never does
+        retry = self.models.student[-1][1]["messages"][-1]["content"]
+        self.assertIn("A hint from your tutor\nhint two", retry)
+        self.assertTrue(events[2]["correct"])
+        graded = [r for r in self.models.judge if "The student's next step" in str(r)]
+        self.assertFalse(any("hint" in r["messages"][-1]["content"] for r in graded))
+        self.assertEqual((env.metrics()["hints"], env.metrics()["plain_hints"]), (2, 0))
+
+    def test_a_hint_that_gives_the_step_away_is_rewritten_then_replaced(self):
+        problem = {"problem": "What is 2/5 of 25?"}
+        args = ("model", problem, [], "2/5 x 25 = 10", "25 x 2/5 = 50/125", 1)
+        asked = []
+
+        def fake(replies):
+            def ask(messages, *rest):
+                asked.append(messages)
+                return replies[len(asked) - 1]
+
+            return ask
+
+        # 25 and 2/5 are in the problem so only 10 gives the step away
+        with mock.patch.object(hints, "ask", fake(["It comes to 10.", "Multiply 2/5 by 25."])):
+            self.assertEqual(hints.write_hint(*args), ("Multiply 2/5 by 25.", False))
+        self.assertIn("gives away 10", asked[1][-1]["content"])
+
+        asked.clear()
+        with mock.patch.object(hints, "ask", fake(["It is 10.", "Think 10."])):
+            self.assertEqual(hints.write_hint(*args[:-1], 2), (hints.PLAIN[2], True))
+
+    def test_key_credit_scales_what_the_student_doing_a_key_step_is_worth(self):
+        keys = sum(llm_env.importance(step) > 0 for step in self.problem["steps"])
+        gains = {}
+        for credit in (1.0, 3.0):
+            with mock.patch.object(sys, "argv", ["x", "--hints"]):
+                env = LLMTutorEnv().reset(self.problem, reward="utility_key", key_credit=credit)
+            for _ in range(3):
+                env.step("ASK")
+            metrics = env.metrics()
+            self.assertEqual(metrics["student_key_steps"], 1)
+            gains[credit] = metrics["utility_key"] - metrics["utility"]
+        self.assertAlmostEqual(gains[1.0], 1 / keys)
+        self.assertAlmostEqual(gains[3.0], 3 / keys)
+
+        # the flag sets it and earlier runs keep the solved bonus
+        with mock.patch.object(sys, "argv", ["x", "--key-credit", "2"]):
+            self.assertEqual(llm_env.chosen_key_credit(), 2.0)
+        self.assertEqual(llm_env.chosen_key_credit(), LABELED.solved_bonus)
 
     def test_student_goes_to_ollama_with_its_seed(self):
         step = student_step(DEFAULT, self.problem, [], trial=4)
@@ -809,6 +887,35 @@ class LLMTutorEnvTests(unittest.TestCase):
         self.assertEqual(saved["test"]["qwen_before"], first["test"]["qwen_before"])
         self.assertEqual(resumed["status"], "success")
         self.assertEqual([c["step"] for c in saved["checkpoints"]], [1, 2, 3])
+
+    def test_tinker_run_keeps_key_credit_and_hints_in_its_name_and_settings(self):
+        def run(argv, resume=None):
+            sdk, _ = fake_sdk(FakeTraining())
+            with (
+                mock.patch.dict(sys.modules, {"tinker": sdk}),
+                mock.patch.dict("os.environ", {"TINKER_API_KEY": "offline"}),
+                mock.patch.object(
+                    hard_set, "load", lambda split: split_fixture(split, [self.problem])
+                ),
+                mock.patch.object(tinker_llm, "ARTIFACTS", Path(folder)),
+                mock.patch.object(sys, "argv", ["x", *argv]),
+            ):
+                return tinker_llm.train(
+                    steps=1, group=2, trials=1, personas=[DEFAULT], size=1, resume=resume
+                )
+
+        flags = ["--key-credit", "2", "--hints", "--hint-model", "hinter"]
+        with tempfile.TemporaryDirectory() as folder:
+            first = run(flags)
+            names = [path.name for path in Path(folder).iterdir()]
+
+            # a resume without the same settings is refused
+            with self.assertRaisesRegex(ValueError, "key_credit, hints"):
+                run([], resume=Path(folder) / names[0])
+
+        self.assertEqual(len(names), 1)
+        self.assertIn("-key2-hints", names[0])
+        self.assertEqual((first["key_credit"], first["hints"]), (2.0, "hinter"))
 
     def test_knows_labels_tries_once_on_key_steps_and_plays_the_rest(self):
         # step 1 of this problem is key and step 2 routine
