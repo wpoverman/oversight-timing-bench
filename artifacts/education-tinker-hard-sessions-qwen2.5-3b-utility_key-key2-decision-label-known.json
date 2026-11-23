@@ -1,0 +1,25 @@
+{
+ "model": "Qwen/Qwen3-8B",
+ "students": [
+  "qwen2.5:3b"
+ ],
+ "session": 3,
+ "steps": 10,
+ "group": 4,
+ "trials": 2,
+ "learning_rate": 1e-05,
+ "scoring": "labeled",
+ "reward": "utility_key",
+ "key_credit": 2.0,
+ "hints": null,
+ "credit": "decision",
+ "labels": true,
+ "sets": 1,
+ "seed": 0,
+ "save_every": 1,
+ "name": "education-tutor-adfc09b11c2246a4a193332e151b83c5",
+ "status": "errored",
+ "training": [],
+ "test": {},
+ "checkpoints": []
+}

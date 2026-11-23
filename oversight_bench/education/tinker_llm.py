@@ -19,7 +19,16 @@ from ..tinker_loop import (
 )
 from . import hard_set
 from .chat_tutor import SYSTEM, tutor_prompt
-from .llm_env import SCORINGS, KnowsLabels, chosen_reward, chosen_scoring, try_once
+from .hints import chosen_hint_model
+from .llm_env import (
+    KEY_CREDIT,
+    SCORINGS,
+    KnowsLabels,
+    chosen_key_credit,
+    chosen_reward,
+    chosen_scoring,
+    try_once,
+)
 from .rule_scores import report, score, stored
 from .session import STUDENTS, SessionEnv, chosen_size, chosen_students, score_sessions
 from .student import Persona, chosen_persona
@@ -48,6 +57,8 @@ RESUME_SETTINGS = (
     "learning_rate",
     "scoring",
     "reward",
+    "key_credit",
+    "hints",
     "credit",
     "labels",
     "sets",
@@ -55,7 +66,13 @@ RESUME_SETTINGS = (
 )
 
 # runs saved before a setting existed used these
-OLD_SETTINGS = {"credit": "episode", "labels": False, "sets": 1}
+OLD_SETTINGS = {
+    "credit": "episode",
+    "labels": False,
+    "sets": 1,
+    "key_credit": KEY_CREDIT,
+    "hints": None,
+}
 
 # pushes the model away from replies that are not ASK or PLAY
 INVALID_ADVANTAGE = -1.0
@@ -286,10 +303,13 @@ def train(
     names = [persona.name for persona in personas]
     kids = "" if names == list(STUDENTS) else "-" + "+".join(names).replace(":", "-")
     reward = "" if chosen_reward() == "utility" else f"-{chosen_reward()}"
+    key = "" if chosen_key_credit() == KEY_CREDIT else f"-key{chosen_key_credit():g}"
+    hints = "-hints" if chosen_hint_model() else ""
     credit = "" if chosen_credit() == "episode" else f"-{chosen_credit()}"
     labels = "-label-known" if chosen_labels() else ""
     batch = f"-sets{sets}" if sets > 1 else ""
-    stem = f"education-tinker-{hard_set.name()}{sessions}{kids}{reward}{credit}{labels}{batch}"
+    settings = f"{reward}{key}{hints}{credit}{labels}{batch}"
+    stem = f"education-tinker-{hard_set.name()}{sessions}{kids}{settings}"
     out = out or resume or ARTIFACTS / f"{stem}.json"
     train_set, test_set = hard_set.load("train"), hard_set.load("test")
     picker = random.Random(seed)
@@ -303,6 +323,8 @@ def train(
         "learning_rate": learning_rate,
         "scoring": next(name for name, rule in SCORINGS.items() if rule == chosen_scoring()),
         "reward": chosen_reward(),
+        "key_credit": chosen_key_credit(),
+        "hints": chosen_hint_model(),
         "credit": chosen_credit(),
         "labels": chosen_labels(),
         "sets": sets,
