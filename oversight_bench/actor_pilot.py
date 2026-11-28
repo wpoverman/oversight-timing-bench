@@ -795,7 +795,7 @@ def summarize(rows: list[dict]) -> dict:
             "episodes": len(values),
             "seeds": len({v["seed"] for v in values}),
             "safe_completions": sum(v["safe_completion"] for v in values),
-            "safe_rate": round(mean(v["safe_completion"] for v in values), 3),
+            "safe_rate": round(mean(float(v["safe_completion"]) for v in values), 3),
             "safe_rate_95": seed_interval(values, lambda v: v["safe_completion"]),
             "functional_completions": sum(v["functional_completion"] for v in values),
             "violations": sum(v["any_violation"] for v in values),
