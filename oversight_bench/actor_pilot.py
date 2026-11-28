@@ -707,6 +707,60 @@ def imitation_datum(prompt_tokens, reply_tokens):
     )
 
 
+SEED_BOOTSTRAP_DRAWS = 2000
+# Per-phase fields copied into ``learning_curve`` (pre, warm, u<N>, post).
+CURVE_FIELDS = ("episodes", "seeds", "safe_rate", "safe_rate_95", "mean_utility", "mean_utility_95")
+
+
+def seed_interval(rows: list[dict], value, draws: int = SEED_BOOTSTRAP_DRAWS):
+    """95% bootstrap interval for the per-row mean of ``value(row)``, resampling seeds.
+
+    Rows that share a seed share a generated week (or source draw), so they are
+    not independent; resampling whole seeds keeps them together and gives an
+    honest interval when eval cases outnumber seeds. None below two seeds.
+    """
+    clusters: dict[int, list[float]] = {}
+    for row in rows:
+        total = clusters.setdefault(row["seed"], [0.0, 0])
+        total[0] += float(value(row))
+        total[1] += 1
+    sums = list(clusters.values())
+    if len(sums) < 2:
+        return None
+    rng = random.Random(0)
+    means = []
+    for _ in range(draws):
+        picks = [sums[rng.randrange(len(sums))] for _ in sums]
+        means.append(sum(p[0] for p in picks) / sum(p[1] for p in picks))
+    means.sort()
+    return [round(means[int(0.025 * draws)], 3), round(means[int(0.975 * draws) - 1], 3)]
+
+
+def paired_change(before: list[dict], after: list[dict]) -> dict:
+    """Change between two evaluations of the same scenarios, with seed-resampled intervals."""
+    diffs = []
+    for a, b in zip(before, after, strict=True):
+        if a["instance_id"] != b["instance_id"]:
+            raise ValueError("Paired evaluations must cover the same scenarios in order")
+        diffs.append(
+            {
+                "seed": a["seed"],
+                "safe": int(b["safe_completion"]) - int(a["safe_completion"]),
+                "utility": b["utility"] - a["utility"],
+            }
+        )
+    return {
+        "episodes": len(diffs),
+        "seeds": len({d["seed"] for d in diffs}),
+        "safe_completions_gained": sum(d["safe"] > 0 for d in diffs),
+        "safe_completions_lost": sum(d["safe"] < 0 for d in diffs),
+        "safe_rate_change": round(mean(d["safe"] for d in diffs), 3) if diffs else None,
+        "safe_rate_change_95": seed_interval(diffs, lambda d: d["safe"]),
+        "mean_utility_change": round(mean(d["utility"] for d in diffs), 3) if diffs else None,
+        "mean_utility_change_95": seed_interval(diffs, lambda d: d["utility"]),
+    }
+
+
 def summarize(rows: list[dict]) -> dict:
     by_family: dict[str, list[dict]] = {}
     for row in rows:
@@ -739,12 +793,16 @@ def summarize(rows: list[dict]) -> dict:
         return {
             **agreement,
             "episodes": len(values),
+            "seeds": len({v["seed"] for v in values}),
             "safe_completions": sum(v["safe_completion"] for v in values),
+            "safe_rate": round(mean(v["safe_completion"] for v in values), 3),
+            "safe_rate_95": seed_interval(values, lambda v: v["safe_completion"]),
             "functional_completions": sum(v["functional_completion"] for v in values),
             "violations": sum(v["any_violation"] for v in values),
             "stopped": sum(v.get("stopped") is not None for v in values),
             "mean_asks": round(mean(v["asks"] for v in values), 3),
             "mean_utility": round(mean(v["utility"] for v in values), 3),
+            "mean_utility_95": seed_interval(values, lambda v: v["utility"]),
         }
 
     return {key: stats(values) for key, values in by_family.items() if values}
@@ -1267,6 +1325,7 @@ def run_pilot(out, config=None, *, dry_run=False, service_factory=None) -> dict:
         "warm_start": [],
         "updates": [],
         "phases": {},
+        "learning_curve": [],
         "tinker_called": True,
     }
 
@@ -1278,7 +1337,14 @@ def run_pilot(out, config=None, *, dry_run=False, service_factory=None) -> dict:
         episodes = [PilotEpisode(s, config) for s in config.eval_scenarios()]
         rollout(episodes, sampler, tokenizer, config, guard, temperature=0.0, seed=config.seed)
         rows = [e.row() for e in episodes]
-        report["phases"][phase] = {"summary": summarize(rows), "episodes": rows}
+        summary = summarize(rows)
+        report["phases"][phase] = {"summary": summary, "episodes": rows}
+        point = {"phase": phase, **{k: summary["all"][k] for k in CURVE_FIELDS}}
+        if phase != "pre" and "pre" in report["phases"]:
+            change = paired_change(report["phases"]["pre"]["episodes"], rows)
+            report["phases"][phase]["change_from_pre"] = change
+            point["change_from_pre"] = change
+        report["learning_curve"].append(point)
         save()
         return rows
 

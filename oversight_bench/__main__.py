@@ -17,10 +17,15 @@ from .schema import CostModel, canonical
 
 
 def comma_ints(text):
+    """Comma-separated integers; ``a-b`` is an inclusive range, so ``0-11`` is 12 seeds."""
     try:
-        values = tuple(int(x) for x in text.split(","))
+        values = []
+        for part in text.split(","):
+            first, dash, last = part.partition("-")
+            values += range(int(first), int(last) + 1) if dash else [int(part)]
+        values = tuple(values)
     except ValueError as exc:
-        raise argparse.ArgumentTypeError("Expected comma-separated integers") from exc
+        raise argparse.ArgumentTypeError("Expected comma-separated integers or a-b ranges") from exc
     if not values or min(values) < 0 or len(set(values)) != len(values):
         raise argparse.ArgumentTypeError("Expected unique nonnegative integers")
     return values
@@ -181,7 +186,13 @@ def main(argv=None):
     p.add_argument("--warm-start-learning-rate", type=float, default=1e-4)
     p.add_argument("--group-size", type=int, default=4)
     p.add_argument("--scenarios-per-update", type=int, default=2)
-    p.add_argument("--eval-seeds", type=comma_ints, default=(0, 1, 2))
+    p.add_argument(
+        "--eval-seeds",
+        type=comma_ints,
+        default=(0, 1, 2),
+        help="Evaluation seeds, e.g. 0,1,2 or 0-11; intervals resample whole seeds, so "
+        "more seeds (not more cases) narrow them",
+    )
     p.add_argument(
         "--information-mode", choices=("oracle", "owner", "evidence"), default="evidence"
     )

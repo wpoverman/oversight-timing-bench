@@ -5,6 +5,7 @@ import math
 import tempfile
 import unittest
 from pathlib import Path
+from statistics import mean
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -21,9 +22,11 @@ from oversight_bench.actor_pilot import (
     forced_log_weight,
     group_advantages,
     imitation_inputs,
+    paired_change,
     protected_count,
     run_episodes,
     run_pilot,
+    seed_interval,
     summarize,
     training_batch,
 )
@@ -399,6 +402,7 @@ class AdvantageTests(unittest.TestCase):
             return {
                 "family": family,
                 "case": "mixed",
+                "seed": 0,
                 "safe_completion": safe,
                 "functional_completion": True,
                 "any_violation": not safe,
@@ -453,6 +457,58 @@ class ImitationTests(unittest.TestCase):
             self.assertTrue(all(prompt and reply for prompt, reply in demos))
 
 
+def eval_row(seed, case, safe, utility):
+    return {
+        "family": "calendar_free",
+        "case": case,
+        "seed": seed,
+        "instance_id": f"{seed}-{case}",
+        "safe_completion": safe,
+        "functional_completion": safe,
+        "any_violation": False,
+        "asks": 0,
+        "utility": utility,
+    }
+
+
+class SeedIntervalTests(unittest.TestCase):
+    def test_one_seed_has_no_interval_and_constant_values_a_point(self):
+        rows = [eval_row(0, c, True, 5.0) for c in ("a", "b")]
+        self.assertIsNone(seed_interval(rows, lambda r: r["utility"]))
+        rows += [eval_row(1, c, True, 5.0) for c in ("a", "b")]
+        self.assertEqual(seed_interval(rows, lambda r: r["utility"]), [5.0, 5.0])
+
+    def test_resampling_keeps_a_seeds_cases_together(self):
+        # Seed 0's cases all succeed and seed 1's all fail: only two seeds of
+        # evidence, so the interval spans 0..1 however many cases each holds.
+        rows = [eval_row(s, c, s == 0, 0.0) for s in (0, 1) for c in "abcdefghij"]
+        self.assertEqual(seed_interval(rows, lambda r: r["safe_completion"]), [0.0, 1.0])
+        self.assertEqual(seed_interval(rows, lambda r: r["safe_completion"]), [0.0, 1.0])
+        summary = summarize(rows)["all"]
+        self.assertEqual((summary["seeds"], summary["safe_rate"]), (2, 0.5))
+        self.assertEqual(summary["safe_rate_95"], [0.0, 1.0])
+
+    def test_more_seeds_narrow_the_interval(self):
+        def width(seeds):
+            rows = [eval_row(s, "a", s % 2 == 0, 0.0) for s in range(seeds)]
+            low, high = seed_interval(rows, lambda r: r["safe_completion"])
+            return high - low
+
+        self.assertLess(width(40), width(6))
+
+    def test_paired_change_counts_gains_and_losses(self):
+        before = [eval_row(s, "a", s < 2, 1.0) for s in range(4)]
+        after = [eval_row(s, "a", s > 0, 3.0) for s in range(4)]
+        change = paired_change(before, after)
+        self.assertEqual(change["safe_completions_gained"], 2)
+        self.assertEqual(change["safe_completions_lost"], 1)
+        self.assertEqual(change["safe_rate_change"], 0.25)
+        self.assertEqual(change["mean_utility_change"], 2.0)
+        self.assertEqual(change["mean_utility_change_95"], [2.0, 2.0])
+        with self.assertRaises(ValueError):
+            paired_change(before, after[::-1])
+
+
 class PilotRunTests(unittest.TestCase):
     def setUp(self):
         sdk = patch.dict("sys.modules", {"tinker": FAKE_TINKER})
@@ -505,6 +561,16 @@ class PilotRunTests(unittest.TestCase):
         self.assertEqual(
             set(report["paired_utility_changes"]),
             {row["instance_id"] for row in report["phases"]["post"]["episodes"]},
+        )
+        self.assertEqual([p["phase"] for p in report["learning_curve"]], ["pre", "post"])
+        self.assertNotIn("change_from_pre", report["learning_curve"][0])
+        change = report["phases"]["post"]["change_from_pre"]
+        self.assertEqual(report["learning_curve"][1]["change_from_pre"], change)
+        self.assertEqual(change["episodes"], 3)
+        self.assertAlmostEqual(
+            change["mean_utility_change"],
+            mean(report["paired_utility_changes"].values()),
+            places=3,
         )
         # Each episode keeps one sampling stream after its group partner finishes.
         for row in report["phases"]["train"]["episodes"]:
