@@ -224,6 +224,20 @@ def main(argv=None):
         "counterfactual ASK-vs-EXECUTE advantage for the oversight reply",
     )
     p.add_argument(
+        "--holdout-layouts",
+        nargs="+",
+        default=(),
+        help="Calendar only: week layouts (mixed, clustered, late) kept out of training; "
+        "evaluation still includes them and reports them under style:held_out",
+    )
+    p.add_argument(
+        "--holdout-templates",
+        nargs="+",
+        default=(),
+        help="Calendar only: week templates (errands, appointments, mixed_ownership) kept "
+        "out of training; evaluation still includes them",
+    )
+    p.add_argument(
         "--max-repeated-actions",
         type=int,
         default=0,
@@ -496,6 +510,8 @@ def main(argv=None):
                 estimator=args.estimator,
                 paired_decisions=args.paired_decisions,
                 max_repeated_actions=args.max_repeated_actions,
+                holdout_layouts=tuple(args.holdout_layouts),
+                holdout_templates=tuple(args.holdout_templates),
                 seed=args.seed,
                 max_estimated_usd=args.max_estimated_usd,
             ),

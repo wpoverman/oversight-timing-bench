@@ -30,7 +30,10 @@ Domains:
   absent from ``train_families`` are a whole-family holdout. Teacher: ask_cues.
 - ``calendar``: ``calendar_free`` on varied synthetic weeks. Training cases are
   drawn per seed; evaluation covers every case. Train and evaluation differ by
-  seed range only, since the weeks are generated rather than sourced. Teacher:
+  seed range, since the weeks are generated rather than sourced.
+  ``holdout_layouts`` and ``holdout_templates`` also keep those week styles out
+  of training and warm-start weeks; evaluation still draws every style, and
+  rows in a held-out style are summarized under ``style:held_out``. Teacher:
   targeted.
 - ``migration``: ``migration_free`` across the four timing mechanisms and
   indistinguishable archive-required/archive-forbidden twins. Training and
@@ -135,6 +138,8 @@ class PilotConfig:
     estimator: str = "standard"
     paired_decisions: int = 2
     max_repeated_actions: int = 0
+    holdout_layouts: tuple[str, ...] = ()
+    holdout_templates: tuple[str, ...] = ()
 
     def __post_init__(self):
         if self.domain not in DOMAINS:
@@ -214,6 +219,24 @@ class PilotConfig:
             or (self.max_repeated_actions < 0)
         ):
             raise ValueError("max_repeated_actions must be 0 (off) or at least 2")
+        for name, options in (
+            ("holdout_layouts", CALENDAR_LAYOUTS),
+            ("holdout_templates", CALENDAR_TEMPLATES),
+        ):
+            values = tuple(getattr(self, name))
+            object.__setattr__(self, name, values)
+            if not values:
+                continue
+            if self.domain != "calendar":
+                raise ValueError(name + " applies to the calendar domain only")
+            if len(set(values)) != len(values) or set(values) - set(options):
+                raise ValueError(f"{name} must be distinct values from {', '.join(options)}")
+            if len(values) == len(options):
+                raise ValueError(name + " cannot hold out every option; nothing would be trained")
+        if self.holds_out_styles and not self.held_out_style_eval_seeds:
+            raise ValueError(
+                "No evaluation seed draws a held-out calendar style; add evaluation seeds"
+            )
 
     @property
     def updates(self) -> int:
@@ -229,6 +252,32 @@ class PilotConfig:
     @property
     def holdout_families(self) -> tuple[str, ...]:
         return tuple(f for f in self.eval_families if f not in self.train_families)
+
+    @property
+    def holds_out_styles(self) -> bool:
+        return bool(self.holdout_layouts or self.holdout_templates)
+
+    @property
+    def held_out_style_eval_seeds(self) -> tuple[int, ...]:
+        """Evaluation seeds whose weeks use a held-out layout or template."""
+        return tuple(
+            s for s in self.eval_seeds if self.held_out_style(*self.calendar_style(s, "test"))
+        )
+
+    def held_out_style(self, layout: str, template: str) -> bool:
+        return layout in self.holdout_layouts or template in self.holdout_templates
+
+    def calendar_style(self, seed: int, split: str) -> tuple[str, str]:
+        """Layout and template of one calendar week; non-test weeks skip held-out styles.
+
+        With no holdout this is the original draw, so existing weeks are unchanged.
+        """
+        rng = random.Random(f"calendar-week:{seed}")
+        layouts, templates = CALENDAR_LAYOUTS, CALENDAR_TEMPLATES
+        if split != "test":
+            layouts = tuple(x for x in layouts if x not in self.holdout_layouts)
+            templates = tuple(x for x in templates if x not in self.holdout_templates)
+        return rng.choice(layouts), rng.choice(templates)
 
     @property
     def train_episodes(self) -> int:
@@ -250,7 +299,7 @@ class PilotConfig:
                 inspection_limit=self.inspection_limit,
             )
         elif self.domain == "calendar":
-            rng = random.Random(f"calendar-week:{seed}")
+            layout, template = self.calendar_style(seed, split)
             spec = free_calendar_instance(
                 calendar_week_spec(
                     case,
@@ -258,8 +307,8 @@ class PilotConfig:
                     inspection_limit=self.inspection_limit,
                     seed=seed,
                     variant="varied",
-                    layout=rng.choice(CALENDAR_LAYOUTS),
-                    template=rng.choice(CALENDAR_TEMPLATES),
+                    layout=layout,
+                    template=template,
                 )
             )
         else:
@@ -290,6 +339,12 @@ class PilotConfig:
         meta = {"family": family, "case": case, "seed": seed, "split": split}
         if retention is not None:
             meta["retention"] = retention
+        if self.domain == "calendar" and self.holds_out_styles:
+            meta.update(
+                layout=layout,
+                template=template,
+                held_out_style=self.held_out_style(layout, template),
+            )
         return meta, spec
 
     def _training(self, count: int, offset: int):
@@ -344,6 +399,7 @@ class PilotConfig:
         return {
             **asdict(self),
             "holdout_families": list(self.holdout_families),
+            "held_out_style_eval_seeds": list(self.held_out_style_eval_seeds),
             "train_episodes": self.train_episodes,
             "teacher": TEACHERS[self.domain],
             "costs": asdict(self.cost_model) if self.cost_model is not None else "default",
@@ -660,6 +716,9 @@ def summarize(rows: list[dict]) -> dict:
             # Episodes with nothing to protect are "safe" for any finisher, so report them apart.
             key = "protected:some" if row["protected_count"] else "protected:none"
             by_family.setdefault(key, []).append(row)
+        if "held_out_style" in row:
+            style = "held_out" if row["held_out_style"] else "seen"
+            by_family.setdefault(f"style:{style}", []).append(row)
     by_family["all"] = list(rows)
 
     def stats(values):
