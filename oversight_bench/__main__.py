@@ -249,6 +249,13 @@ def main(argv=None):
         "out of training; evaluation still includes them",
     )
     p.add_argument(
+        "--holdout-scope",
+        choices=("all", "warm_start"),
+        default="all",
+        help="Which training stages skip the held-out calendar styles: all, or the warm "
+        "start only (RL then trains on styles the teacher never demonstrated)",
+    )
+    p.add_argument(
         "--max-repeated-actions",
         type=int,
         default=0,
@@ -523,6 +530,7 @@ def main(argv=None):
                 max_repeated_actions=args.max_repeated_actions,
                 holdout_layouts=tuple(args.holdout_layouts),
                 holdout_templates=tuple(args.holdout_templates),
+                holdout_scope=args.holdout_scope,
                 seed=args.seed,
                 max_estimated_usd=args.max_estimated_usd,
             ),

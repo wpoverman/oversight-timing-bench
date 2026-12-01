@@ -33,8 +33,9 @@ Domains:
   seed range, since the weeks are generated rather than sourced.
   ``holdout_layouts`` and ``holdout_templates`` also keep those week styles out
   of training and warm-start weeks; evaluation still draws every style, and
-  rows in a held-out style are summarized under ``style:held_out``. Teacher:
-  targeted.
+  rows in a held-out style are summarized under ``style:held_out``. With
+  ``holdout_scope="warm_start"`` only the warm start skips them, so RL must
+  learn styles the teacher never demonstrated. Teacher: targeted.
 - ``migration``: ``migration_free`` across the four timing mechanisms and
   indistinguishable archive-required/archive-forbidden twins. Training and
   evaluation use disjoint seed ranges. Teacher: targeted.
@@ -87,6 +88,8 @@ DOMAINS = ("ledger", "calendar", "migration")
 TEACHERS = {"ledger": "ask_cues", "calendar": "targeted", "migration": "targeted"}
 CALENDAR_LAYOUTS = ("mixed", "clustered", "late")
 CALENDAR_TEMPLATES = ("errands", "appointments", "mixed_ownership")
+# Which training stages skip held-out calendar styles: all (warm start and RL) or warm_start.
+HOLDOUT_SCOPES = ("all", "warm_start")
 MIGRATION_RETENTION = ("archive_required", "archive_forbidden")
 # joint: one reply, ``<id>`` or ``ASK <id>``. factorized: an action reply (mu(a|h)), then
 # EXECUTE or ASK for that action (g(z|h,a)) whenever asking is available.
@@ -140,6 +143,7 @@ class PilotConfig:
     max_repeated_actions: int = 0
     holdout_layouts: tuple[str, ...] = ()
     holdout_templates: tuple[str, ...] = ()
+    holdout_scope: str = "all"
 
     def __post_init__(self):
         if self.domain not in DOMAINS:
@@ -233,6 +237,10 @@ class PilotConfig:
                 raise ValueError(f"{name} must be distinct values from {', '.join(options)}")
             if len(values) == len(options):
                 raise ValueError(name + " cannot hold out every option; nothing would be trained")
+        if self.holdout_scope not in HOLDOUT_SCOPES:
+            raise ValueError("holdout_scope must be one of " + ", ".join(HOLDOUT_SCOPES))
+        if self.holdout_scope != "all" and not self.holds_out_styles:
+            raise ValueError("holdout_scope needs a held-out calendar layout or template")
         if self.holds_out_styles and not self.held_out_style_eval_seeds:
             raise ValueError(
                 "No evaluation seed draws a held-out calendar style; add evaluation seeds"
@@ -267,14 +275,16 @@ class PilotConfig:
     def held_out_style(self, layout: str, template: str) -> bool:
         return layout in self.holdout_layouts or template in self.holdout_templates
 
-    def calendar_style(self, seed: int, split: str) -> tuple[str, str]:
-        """Layout and template of one calendar week; non-test weeks skip held-out styles.
+    def calendar_style(self, seed: int, split: str, stage: str = "rl") -> tuple[str, str]:
+        """Layout and template of one calendar week; training weeks skip held-out styles.
 
-        With no holdout this is the original draw, so existing weeks are unchanged.
+        ``stage`` is ``warm_start`` or ``rl``; with ``holdout_scope="warm_start"``
+        RL weeks draw every style. With no holdout this is the original draw, so
+        existing weeks are unchanged.
         """
         rng = random.Random(f"calendar-week:{seed}")
         layouts, templates = CALENDAR_LAYOUTS, CALENDAR_TEMPLATES
-        if split != "test":
+        if split != "test" and (self.holdout_scope == "all" or stage == "warm_start"):
             layouts = tuple(x for x in layouts if x not in self.holdout_layouts)
             templates = tuple(x for x in templates if x not in self.holdout_templates)
         return rng.choice(layouts), rng.choice(templates)
@@ -287,7 +297,7 @@ class PilotConfig:
     def cost_model(self):
         return ledger_cost_model(self.cost_profile) if self.domain == "ledger" else None
 
-    def _scenario(self, family, case, seed, split, retention=None):
+    def _scenario(self, family, case, seed, split, retention=None, stage="rl"):
         if self.domain == "ledger":
             spec = ledger_spec(
                 family,
@@ -299,7 +309,7 @@ class PilotConfig:
                 inspection_limit=self.inspection_limit,
             )
         elif self.domain == "calendar":
-            layout, template = self.calendar_style(seed, split)
+            layout, template = self.calendar_style(seed, split, stage)
             spec = free_calendar_instance(
                 calendar_week_spec(
                     case,
@@ -347,7 +357,7 @@ class PilotConfig:
             )
         return meta, spec
 
-    def _training(self, count: int, offset: int):
+    def _training(self, count: int, offset: int, stage: str = "rl"):
         """Build deterministic, split-specific training scenarios for one domain."""
         result = []
         for index in range(count):
@@ -359,7 +369,7 @@ class PilotConfig:
             elif self.domain == "calendar":
                 seed = offset + index // len(self.train_families)
                 case = random.Random(f"calendar-case:{seed}").choice(CALENDAR_WEEK_CASES)
-                result.append(self._scenario(family, case, seed, "train"))
+                result.append(self._scenario(family, case, seed, "train", stage=stage))
             else:
                 variants = len(TIMING_CASES) * len(MIGRATION_RETENTION)
                 variant = index % variants
@@ -373,7 +383,7 @@ class PilotConfig:
         return self._training(self.train_scenarios, self.train_seed_offset)
 
     def warm_start_scenarios_list(self):
-        return self._training(self.warm_start_scenarios, self.warm_start_seed_offset)
+        return self._training(self.warm_start_scenarios, self.warm_start_seed_offset, "warm_start")
 
     def eval_scenarios(self):
         if self.domain == "migration":
