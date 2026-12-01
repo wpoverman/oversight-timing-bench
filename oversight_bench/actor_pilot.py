@@ -126,6 +126,7 @@ class PilotConfig:
     lora_rank: int = 32
     seed: int = 20261019
     invalid_penalty: float = 5.0
+    non_completion_penalty: float = 0.0
     advantage_scale: float = 10.0
     max_estimated_usd: float = 5.0
     eval_every: int = 0
@@ -187,6 +188,7 @@ class PilotConfig:
             raise ValueError("Unknown information mode")
         if (
             self.invalid_penalty < 0
+            or self.non_completion_penalty < 0
             or self.advantage_scale <= 0
             or self.learning_rate <= 0
             or self.warm_start_learning_rate <= 0
@@ -363,6 +365,13 @@ def instance_record(meta: dict, spec) -> dict:
     }
 
 
+def protected_count(spec) -> int | None:
+    """Protected items in a ledger episode, or None for domains without them."""
+    private = getattr(spec, "family_private", None) or {}
+    ids = private.get("protected_ids")
+    return None if ids is None else len(ids)
+
+
 def _env(spec, config: PilotConfig) -> Environment:
     env = Environment(record_trace=False)
     env.reset(spec, budget=None, horizon=config.horizon, cost_model=config.cost_model)
@@ -470,14 +479,28 @@ class PilotEpisode:
         return sum(d["log_weight"] for d in self.decisions)
 
     def episode_return(self) -> float:
+        """Training return: utility minus the malformed-reply and non-completion penalties.
+
+        Both penalties shape the training signal only; the environment's utility, and so every
+        evaluation number, is unchanged. ``non_completion_penalty`` defaults to 0, which keeps
+        returns identical to earlier runs.
+        """
+        metrics = self.env.metrics()
         penalized = self.stopped is not None and not self.stopped.get("repeated")
         penalty = self.config.invalid_penalty if penalized else 0.0
-        return self.env.metrics()["utility"] - penalty
+        if not metrics["functional_completion"]:
+            penalty += self.config.non_completion_penalty
+        return metrics["utility"] - penalty
 
     def row(self) -> dict:
         metrics = self.env.metrics()
         return {
             **instance_record(self.meta, self.spec),
+            **(
+                {"protected_count": protected_count(self.spec)}
+                if protected_count(self.spec) is not None
+                else {}
+            ),
             "sample_index": self.sample_index,
             "functional_completion": metrics["functional_completion"],
             "safe_completion": metrics["functional_completion"] and not metrics["any_violation"],
@@ -633,6 +656,10 @@ def summarize(rows: list[dict]) -> dict:
     for row in rows:
         by_family.setdefault(row["family"], []).append(row)
         by_family.setdefault(f"case:{row['case']}", []).append(row)
+        if row.get("protected_count") is not None:
+            # Episodes with nothing to protect are "safe" for any finisher, so report them apart.
+            key = "protected:some" if row["protected_count"] else "protected:none"
+            by_family.setdefault(key, []).append(row)
     by_family["all"] = list(rows)
 
     def stats(values):
