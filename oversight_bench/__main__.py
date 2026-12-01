@@ -188,6 +188,12 @@ def main(argv=None):
     p.add_argument("--learning-rate", type=float, default=1e-5)
     p.add_argument("--invalid-penalty", type=float, default=5.0)
     p.add_argument(
+        "--non-completion-penalty",
+        type=float,
+        default=0.0,
+        help="training-return penalty for episodes that end with the task undone (default 0: off)",
+    )
+    p.add_argument(
         "--cost-profile",
         default="equal",
         help="Ledger cost profile, e.g. equal, ask_cheaper or verify_cheaper",
@@ -482,6 +488,7 @@ def main(argv=None):
                 information_mode=args.information_mode,
                 learning_rate=args.learning_rate,
                 invalid_penalty=args.invalid_penalty,
+                non_completion_penalty=args.non_completion_penalty,
                 cost_profile=args.cost_profile,
                 eval_every=args.eval_every,
                 checkpoint_every=args.checkpoint_every,
