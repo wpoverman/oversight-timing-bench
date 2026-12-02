@@ -1,6 +1,6 @@
-# Calendar paired-estimator runs and data control, Dec 1 2026
+# Calendar paired-estimator runs and data control, Dec 1-2 2026
 
-All four runs: Qwen3-8B, LoRA rank 32, `calendar_free`, factorized protocol
+All five runs: Qwen3-8B, LoRA rank 32, `calendar_free`, factorized protocol
 (candidate ID, then EXECUTE or ASK), branch `calendar-polish`. Eval is 60 weeks
 (seeds 0-11, all 5 cases) at temperature 0. `mixed_ownership` is the held-out
 template: 25 eval weeks (seeds 2, 3, 5, 8, 9) against 35 seen weeks. Intervals
@@ -13,6 +13,7 @@ overestimate. Training is 2 weeks per update, 4 samples per week.
 | Focused on Personal decisions | paired run's final state | 17/25 → 15/25 | 35/35 → 35/35 | 52/60 → 50/60 | ~$47 |
 | Data control (no RL) | base model | 25/25 | 35/35 | 60/60 | ~$17.50 |
 | Also train the replayed reply | paired run's final state | 17/25 → 15/25 | 35/35 → 35/35 | 52/60 → 50/60 | ~$50 |
+| Same, at lr 3e-4 | paired run's final state | 17/25 → 13/25 | 35/35 → 13/35 | 52/60 → 26/60 | ~$35 |
 
 ## Paired estimator
 
@@ -87,5 +88,40 @@ Adam keeps each parameter's step near the learning rate however large the
 gradient. At 4e-5 (the warm start used 3e-4), 16 steps don't flip a choice the
 model is this sure of.
 
-Next: one `--paired-both` run at a learning rate of 3e-4, or lock calendar with
-the data fix.
+## Also train the replayed reply, lr 3e-4
+
+The previous run's command with `--learning-rate 3e-4`, the warm start's rate,
+and no other change (`artifacts/actor-pilot/calendar-both-lr3e-4-2026-12-02`).
+
+| Eval | Overall | Seen | Held out | Held-out asks per week |
+|---|---|---|---|---|
+| Start | 52/60 | 35/35 | 17/25 | 1.8 |
+| Update 4 | 50/60 | 35/35 | 15/25 | 1.6 |
+| Update 8 | 0/60 | 0/35 | 0/25 | 1.2 |
+| Update 12 | 48/60 | 33/35 | 15/25 | 3.0 |
+| Update 16 | 26/60 | 13/35 | 13/25 | 1.8 |
+
+Through update 6 the training weeks gave the same returns and asks as at 4e-5,
+and the update-4 eval had the same scores. From update 7 the training weeks
+differ. At update 8 every eval week stopped on a malformed oversight reply
+(`.EXECUTE`). By update 12 the format had mostly recovered (the 2 lost seen weeks
+stopped at the action stage) and held-out weeks asked more, 3.0 per week against
+1.6, but held-out teacher ask recall stayed at 0.35 and violations at 10: more
+asks, but no more of them on the protected events. After update 16, 27 weeks stopped, 26
+of them because the action stage replied with some form of ASK (`ASKASK`,
+`ASK a_…`, or `ASKASK…` until generation was cut off) instead of a candidate ID.
+
+So the updates do reach the model. At 4e-5, 16 steps don't flip a choice it is
+this sure of; at 3e-4 the reply format breaks before the model learns which
+removals need an ask. RL in this setup does not repair the ownership shortcut.
+
+Next: lock calendar with the data fix. Every template now mixes ownership, so
+removing a Personal item can need a delete, a cancel or a decline whatever the
+template, and the removal kind no longer stands in for the Personal tag
+(`test_every_template_mixes_personal_item_ownership`). The held-out template then
+differs from the others only in its subjects. With the fix the full suite passes,
+and the scripted baselines keep the same safe weeks on the 60 eval weeks
+(`targeted` 60/60, `never_ask` 24/60, `always_ask` 60/60, `rush` 0/60); only
+`rush`'s mean utility moved, from -68.66 to -69.99. A fresh warm start and eval
+on the fixed generator (about $18, like the data control) would give the locked
+environment's numbers.
