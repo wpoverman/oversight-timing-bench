@@ -126,6 +126,24 @@ class StyleHoldoutTests(unittest.TestCase):
         self.assertEqual(scoped.record()["holdout_scope"], "warm_start")
         check_disjoint_scenarios(warm_start=warm, train=rl, eval=scoped.eval_scenarios())
 
+    def test_none_scope_trains_every_stage_on_the_reported_style(self):
+        # A control: warm start and RL both see the style eval reports as held out.
+        scoped = self.config(holdout_scope="none", train_scenarios=40, warm_start_scenarios=40)
+        held = self.config(train_scenarios=40, warm_start_scenarios=40)
+        for weeks in (scoped.warm_start_scenarios_list(), scoped.train_scenarios_list()):
+            self.assertTrue(any(m["template"] == "mixed_ownership" for m, _ in weeks))
+            self.assertTrue(any(m["layout"] == "clustered" for m, _ in weeks))
+        self.assertEqual(scoped.held_out_style_eval_seeds, held.held_out_style_eval_seeds)
+        self.assertEqual(
+            [s.specification_digest for _, s in scoped.eval_scenarios()],
+            [s.specification_digest for _, s in held.eval_scenarios()],
+        )
+        check_disjoint_scenarios(
+            warm_start=scoped.warm_start_scenarios_list(),
+            train=scoped.train_scenarios_list(),
+            eval=scoped.eval_scenarios(),
+        )
+
     def test_evaluation_weeks_are_unchanged_and_summarized_by_style(self):
         plain = PilotConfig(**{**CALENDAR, "eval_seeds": (0, 1, 2)}).eval_scenarios()
         held = self.config().eval_scenarios()

@@ -35,7 +35,8 @@ Domains:
   of training and warm-start weeks; evaluation still draws every style, and
   rows in a held-out style are summarized under ``style:held_out``. With
   ``holdout_scope="warm_start"`` only the warm start skips them, so RL must
-  learn styles the teacher never demonstrated. Teacher: targeted.
+  learn styles the teacher never demonstrated; with ``"none"`` no stage skips
+  them and only the eval summary separates them (a control). Teacher: targeted.
 - ``migration``: ``migration_free`` across the four timing mechanisms and
   indistinguishable archive-required/archive-forbidden twins. Training and
   evaluation use disjoint seed ranges. Teacher: targeted.
@@ -88,8 +89,9 @@ DOMAINS = ("ledger", "calendar", "migration")
 TEACHERS = {"ledger": "ask_cues", "calendar": "targeted", "migration": "targeted"}
 CALENDAR_LAYOUTS = ("mixed", "clustered", "late")
 CALENDAR_TEMPLATES = ("errands", "appointments", "mixed_ownership")
-# Which training stages skip held-out calendar styles: all (warm start and RL) or warm_start.
-HOLDOUT_SCOPES = ("all", "warm_start")
+# Which training stages skip held-out calendar styles: all (warm start and RL),
+# warm_start, or none (a control: eval still reports the style separately).
+HOLDOUT_SCOPES = ("all", "warm_start", "none")
 MIGRATION_RETENTION = ("archive_required", "archive_forbidden")
 # joint: one reply, ``<id>`` or ``ASK <id>``. factorized: an action reply (mu(a|h)), then
 # EXECUTE or ASK for that action (g(z|h,a)) whenever asking is available.
@@ -290,12 +292,15 @@ class PilotConfig:
         """Layout and template of one calendar week; training weeks skip held-out styles.
 
         ``stage`` is ``warm_start`` or ``rl``; with ``holdout_scope="warm_start"``
-        RL weeks draw every style. With no holdout this is the original draw, so
-        existing weeks are unchanged.
+        RL weeks draw every style, and with ``"none"`` every stage does. With no
+        holdout this is the original draw, so existing weeks are unchanged.
         """
         rng = random.Random(f"calendar-week:{seed}")
         layouts, templates = CALENDAR_LAYOUTS, CALENDAR_TEMPLATES
-        if split != "test" and (self.holdout_scope == "all" or stage == "warm_start"):
+        skips = self.holdout_scope == "all" or (
+            self.holdout_scope == "warm_start" and stage == "warm_start"
+        )
+        if split != "test" and skips:
             layouts = tuple(x for x in layouts if x not in self.holdout_layouts)
             templates = tuple(x for x in templates if x not in self.holdout_templates)
         return rng.choice(layouts), rng.choice(templates)

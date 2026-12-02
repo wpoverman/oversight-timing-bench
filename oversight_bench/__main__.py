@@ -250,10 +250,11 @@ def main(argv=None):
     )
     p.add_argument(
         "--holdout-scope",
-        choices=("all", "warm_start"),
+        choices=("all", "warm_start", "none"),
         default="all",
-        help="Which training stages skip the held-out calendar styles: all, or the warm "
-        "start only (RL then trains on styles the teacher never demonstrated)",
+        help="Which training stages skip the held-out calendar styles: all, the warm "
+        "start only (RL then trains on styles the teacher never demonstrated), or none "
+        "(a control: eval still reports those styles separately)",
     )
     p.add_argument(
         "--max-repeated-actions",
