@@ -1,5 +1,12 @@
 # Results and run artifacts
 
+The [December 2 migration reward-validity audit](2026-12-02-migration-reward-audit.md)
+checks invalid output and immediate finish against completed scripted attempts
+over all 24 frozen migration cases. The old 5/0 penalty configuration fails;
+the proposed 60/60 training-return configuration passes without any model or API
+calls. A warm start is still recommended because a shared non-completion penalty
+does not create relative signal when every sampled trajectory is incomplete.
+
 The [October 13 experiment update](2026-10-13-update.md) covers the recent free-action migration experiments, the consultation regression, and the education pilots and offline diagnostics, with links to verified private evidence.
 
 The [200-episode report and learning curve](migration-timing-luna-200-2026-10-06/README.md) covers the earlier compact-input, cost-only ASK/PLAY pilot. Safe completion remains 6/8 on the fixed evaluation set; the best measured utility was at 120 episodes, with no further improvement by 200.
