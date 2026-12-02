@@ -6,14 +6,17 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from oversight_bench.actor_evaluation import ScriptedActor
 from oversight_bench.actor_pilot import (
     PilotConfig,
     PilotEpisode,
     demonstrations,
     estimate,
     run_pilot,
+    sensitive_proposal,
     training_batch,
 )
+from oversight_bench.schema import copy_json
 from oversight_bench.shared_actor import (
     ActorChoiceError,
     actor_view,
@@ -21,10 +24,11 @@ from oversight_bench.shared_actor import (
     format_oversight_prompt,
     join_factorized,
 )
-from tests.test_actor_pilot import FAKE_TINKER, SMALL, FakeService
+from tests.test_actor_pilot import CALENDAR, FAKE_TINKER, SMALL, FakeService
 
 FACTORIZED = dict(SMALL, protocol="factorized")
 PAIRED = dict(FACTORIZED, estimator="paired")
+CALENDAR_FOCUS = dict(CALENDAR, protocol="factorized", estimator="paired", paired_focus="sensitive")
 
 
 def stage_of(datum_tokens):
@@ -44,6 +48,9 @@ class FactorizedConfigTests(unittest.TestCase):
             dict(protocol="factorized", estimator="paired", paired_decisions=0),
             dict(protocol="other"),
             dict(estimator="other"),
+            dict(protocol="factorized", estimator="paired", paired_focus="other"),
+            dict(protocol="factorized", estimator="paired", paired_focus="sensitive"),
+            dict(protocol="factorized", paired_focus="sensitive"),
         ):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 PilotConfig(**SMALL, **bad)
@@ -226,3 +233,92 @@ class CommonRandomNumbersTests(unittest.TestCase):
         self.assertTrue(sampler.seeds)
         # Every branch call reuses a seed the original rollout drew at the same position.
         self.assertTrue(set(sampler.seeds) <= original, set(sampler.seeds) - original)
+
+
+def teacher_week(config):
+    """One training week played by the targeted teacher, every decision re-runnable.
+
+    Returns the episode and the decisions that operate on an event the view tags Personal.
+    """
+    episode = PilotEpisode(config.train_scenarios_list()[0], config)
+    teacher, personal = ScriptedActor("targeted"), set()
+    while episode.active:
+        view = actor_view(episode.env)
+        reply = teacher.choose(copy_json(view))
+        candidate = reply.removeprefix("ASK ")
+        action = next(a for a in view["actions"] if a["id"] == candidate)
+        events = {e["id"]: e for e in view["evidence"].get("events", [])}
+        event = events.get(action.get("parameters", {}).get("event_id"), {})
+        if "Personal" in event.get("categories", []):
+            personal.add(len(episode.decisions))
+        other = candidate if reply.startswith("ASK ") else "ASK " + candidate
+        episode.record([], [], [], reply, "stop", alternative=other)
+    return episode, personal
+
+
+class SensitiveFocusTests(unittest.TestCase):
+    def setUp(self):
+        sdk = patch.dict("sys.modules", {"tinker": FAKE_TINKER})
+        sdk.start()
+        self.addCleanup(sdk.stop)
+
+    def test_marks_operations_on_personal_events_only_under_the_focus(self):
+        episode, personal = teacher_week(PilotConfig(**CALENDAR_FOCUS))
+        self.assertTrue(personal)
+        self.assertEqual(episode.sensitive_decisions, personal)
+        # The teacher's cue is the same visible tag, so all of its asks are sensitive.
+        asks = {i for i, d in enumerate(episode.decisions) if d["reply"].startswith("ASK ")}
+        self.assertTrue(asks)
+        self.assertLessEqual(asks, personal)
+        uniform, _ = teacher_week(PilotConfig(**dict(CALENDAR_FOCUS, paired_focus="uniform")))
+        self.assertEqual(uniform.sensitive_decisions, set())
+
+    def test_sensitive_proposal_needs_a_personal_event(self):
+        config = PilotConfig(**CALENDAR_FOCUS)
+        view = actor_view(PilotEpisode(config.train_scenarios_list()[0], config).env)
+        first = view["actions"][0]["id"]
+        for reply in (first, "ASK " + first, "a_missing", ""):
+            with self.subTest(reply=reply):
+                self.assertFalse(sensitive_proposal(view, reply))
+
+    def test_focus_reruns_sensitive_decisions_first(self):
+        from oversight_bench.actor_pilot import SpendingGuard, paired_branches
+        from tests.test_actor_pilot import CharTokenizer, FakeSampler
+
+        _, personal = teacher_week(PilotConfig(**CALENDAR_FOCUS))
+        for count in (len(personal) - 1, len(personal) + 3):
+            with self.subTest(count=count):
+                config = PilotConfig(**CALENDAR_FOCUS, paired_decisions=count)
+                episode, personal = teacher_week(config)
+                stats = paired_branches(
+                    [[episode]],
+                    FakeSampler("calendar", careful=True),
+                    CharTokenizer(),
+                    config,
+                    SpendingGuard(100.0),
+                    seed=7_000,
+                )
+                rerun = {
+                    i for i, d in enumerate(episode.decisions) if d["paired_advantage"] is not None
+                }
+                self.assertEqual(len(rerun), count)
+                if count < len(personal):
+                    self.assertLess(rerun, personal)
+                else:
+                    self.assertLess(personal, rerun)
+                self.assertEqual(stats["branches"], count)
+                self.assertEqual(stats["sensitive_branches"], len(rerun & personal))
+                self.assertLessEqual(stats["outcome_changes"], stats["nonzero_differences"])
+
+    def test_fake_calendar_run_reports_sensitive_branches(self):
+        service = FakeService("calendar", careful=True)
+        with tempfile.TemporaryDirectory() as directory:
+            report = run_pilot(
+                directory,
+                PilotConfig(**CALENDAR_FOCUS, paired_decisions=3),
+                service_factory=lambda: service,
+            )
+        self.assertEqual(report["status"], "success")
+        records = [u["paired"] for u in report["updates"]]
+        self.assertTrue(records)
+        self.assertTrue(all(r["sensitive_branches"] == r["branches"] for r in records))

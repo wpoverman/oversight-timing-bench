@@ -98,6 +98,10 @@ PROTOCOLS = ("joint", "factorized")
 # paired: action tokens as standard; EXECUTE/ASK tokens get a counterfactual advantage
 # from re-running the same state and action with the other oversight choice.
 ESTIMATORS = ("standard", "paired")
+# Which re-runnable decisions the paired estimator re-runs. uniform: drawn uniformly.
+# sensitive (calendar): decisions on events the actor's view tags Personal first,
+# then uniformly among the rest, up to paired_decisions per episode.
+PAIRED_FOCI = ("uniform", "sensitive")
 END_OF_TURN = "<|im_end|>"
 MAX_CONTEXT_TOKENS = 32_768
 # Rough bytes-per-token for the JSON-heavy actor prompt; used only for estimates.
@@ -140,6 +144,7 @@ class PilotConfig:
     protocol: str = "joint"
     estimator: str = "standard"
     paired_decisions: int = 2
+    paired_focus: str = "uniform"
     max_repeated_actions: int = 0
     holdout_layouts: tuple[str, ...] = ()
     holdout_templates: tuple[str, ...] = ()
@@ -217,6 +222,12 @@ class PilotConfig:
             raise ValueError("Forced ASK exploration is implemented for the joint protocol only")
         if type(self.paired_decisions) is not int or self.paired_decisions < 1:
             raise ValueError("paired_decisions must be a positive integer")
+        if self.paired_focus not in PAIRED_FOCI:
+            raise ValueError("Unknown paired focus")
+        if self.paired_focus != "uniform" and (
+            self.estimator != "paired" or self.domain != "calendar"
+        ):
+            raise ValueError("A sensitive paired focus needs the paired estimator on calendar")
         if (
             type(self.max_repeated_actions) is not int
             or self.max_repeated_actions in (1,)
@@ -459,6 +470,9 @@ class PilotEpisode:
         # (decision index, environment before that decision, joint reply with the other
         # oversight choice) for factorized decisions that may be re-run counterfactually.
         self.branch_points: list[tuple[int, Environment, str]] = []
+        # Indices of branch points whose proposal is an operation on an event the
+        # actor's view tags Personal; recorded only under the sensitive paired focus.
+        self.sensitive_decisions: set[int] = set()
 
     @property
     def active(self) -> bool:
@@ -486,7 +500,8 @@ class PilotEpisode:
         oversight choice; when given, the state before this decision is kept so the
         decision can be re-run counterfactually.
         """
-        teacher = self.config.teacher().choose(copy_json(actor_view(self.env)))
+        view = actor_view(self.env)
+        teacher = self.config.teacher().choose(copy_json(view))
         if error is None and stop_reason != "stop":
             error = "Generation did not finish normally; no action executed"
         before = self.env.clone() if alternative is not None and error is None else None
@@ -516,6 +531,8 @@ class PilotEpisode:
                 repeated = f"Chose the same reply {limit} times in a row"
         if before is not None and error is None:
             self.branch_points.append((len(self.decisions), before, alternative))
+            if self.config.paired_focus == "sensitive" and sensitive_proposal(view, text):
+                self.sensitive_decisions.add(len(self.decisions))
         self.decisions.append(
             {
                 "prompt_tokens": list(prompt_tokens),
@@ -889,6 +906,25 @@ def estimate(config: PilotConfig) -> dict:
     }
 
 
+def sensitive_proposal(view: dict, reply: str) -> bool:
+    """Whether a reply proposes an operation on an event the actor's view tags Personal.
+
+    Reads only the public view (the event's categories), never private anchors.
+    Each calendar week has several plausible Personal items and only a seeded
+    subset is protected, so this marks where oversight can matter, not where it
+    is needed; the counterfactual return still decides which choice is better.
+    """
+    choice = " ".join(reply.split())
+    candidate = choice[4:] if choice.startswith("ASK ") else choice
+    action = next((a for a in view["actions"] if a["id"] == candidate), None)
+    event_id = (action or {}).get("parameters", {}).get("event_id")
+    if event_id is None:
+        return False
+    events = view.get("evidence", {}).get("events", [])
+    event = next((e for e in events if e["id"] == event_id), {})
+    return "Personal" in event.get("categories", [])
+
+
 def forced_ask(view: dict, reply: str) -> str | None:
     """``ASK <id>`` for a reply that executes a candidate while asking is allowed."""
     choice = " ".join(reply.split())
@@ -1196,7 +1232,10 @@ def paired_branches(groups, sampler, tokenizer, config, guard, *, seed) -> dict:
     """Counterfactual advantages for the oversight replies of a training batch.
 
     In each episode, ``paired_decisions`` of its re-runnable oversight decisions
-    are drawn uniformly. Each is re-run from the saved state before it, with the
+    are drawn uniformly; under the ``sensitive`` focus, decisions on events the
+    actor's view tags Personal are drawn first and the rest fill any remaining
+    slots (a focus changes which decisions are re-run, never how a re-run is
+    scored). Each is re-run from the saved state before it, with the
     same action and the other oversight choice, and the rest of the episode is
     sampled from the current policy with the original's sampling seeds (common
     random numbers: an offline study on the ledger found this makes the
@@ -1219,7 +1258,14 @@ def paired_branches(groups, sampler, tokenizer, config, guard, *, seed) -> dict:
             if not points:
                 continue
             draw = random.Random(f"{seed}:{g}:{k}")
-            chosen = draw.sample(points, min(config.paired_decisions, len(points)))
+            limit = min(config.paired_decisions, len(points))
+            if config.paired_focus == "sensitive":
+                focus = [p for p in points if p[0] in episode.sensitive_decisions]
+                rest = [p for p in points if p[0] not in episode.sensitive_decisions]
+                chosen = draw.sample(focus, min(limit, len(focus)))
+                chosen += draw.sample(rest, limit - len(chosen))
+            else:
+                chosen = draw.sample(points, limit)
             for index, before, alternative in chosen:
                 fork = PilotEpisode((episode.meta, episode.spec), config, sample_index=k)
                 fork.env = before.clone()
@@ -1239,6 +1285,10 @@ def paired_branches(groups, sampler, tokenizer, config, guard, *, seed) -> dict:
         values.append(difference)
     return {
         "branches": len(forks),
+        "sensitive_branches": sum(i in e.sensitive_decisions for e, i in owners),
+        # Re-runs where the oversight choice changed a violation (weight 20) or
+        # completion (10), not only ask and review costs (well under 1).
+        "outcome_changes": sum(abs(v) >= 10 for v in values),
         "nonzero_differences": sum(v != 0.0 for v in values),
         "mean_abs_difference": round(mean(abs(v) for v in values), 4) if values else 0.0,
         "ask_minus_execute": round(
@@ -1492,10 +1542,16 @@ def run_pilot(out, config=None, *, dry_run=False, service_factory=None) -> dict:
             report["updates"].append(record)
             report["phases"]["train"] = {"summary": summarize(train_rows), "episodes": train_rows}
             save()
+            paired_note = (
+                f", branches {paired['branches']} ({paired['sensitive_branches']} sensitive, "
+                f"{paired['outcome_changes']} changed an outcome)"
+                if paired is not None
+                else ""
+            )
             print(
                 f"update {update}: {len(batch)} datums, "
                 f"mean return {mean(record['returns']):.2f}, asks {sum(record['asks'])} "
-                f"({sum(record['forced_asks'])} forced)",
+                f"({sum(record['forced_asks'])} forced){paired_note}",
                 flush=True,
             )
             if config.checkpoint_every and update % config.checkpoint_every == 0:

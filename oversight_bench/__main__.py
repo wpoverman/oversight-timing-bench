@@ -268,6 +268,13 @@ def main(argv=None):
         default=2,
         help="oversight decisions per training episode re-run counterfactually (paired only)",
     )
+    p.add_argument(
+        "--paired-focus",
+        choices=("uniform", "sensitive"),
+        default="uniform",
+        help="Which decisions the paired estimator re-runs: uniform draws, or (calendar) "
+        "decisions on events the actor's view tags Personal first, then uniform draws",
+    )
     p.add_argument("--seed", type=int, default=20261019)
     p.add_argument("--max-estimated-usd", type=float, default=5.0)
     p.add_argument("--dry-run", action="store_true")
@@ -527,6 +534,7 @@ def main(argv=None):
                 protocol=args.protocol,
                 estimator=args.estimator,
                 paired_decisions=args.paired_decisions,
+                paired_focus=args.paired_focus,
                 max_repeated_actions=args.max_repeated_actions,
                 holdout_layouts=tuple(args.holdout_layouts),
                 holdout_templates=tuple(args.holdout_templates),
