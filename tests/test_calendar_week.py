@@ -441,6 +441,22 @@ class VariedCalendarTests(unittest.TestCase):
                 self.assertEqual(instance_from_scenario(scenario_record(env), "bounded", 4), spec)
             self.assertEqual(len(groups), 1)
 
+    def test_every_template_mixes_personal_item_ownership(self):
+        # The removal kind must not stand in for the Personal tag: in every template a
+        # personal item can need a delete (owner only), a cancel (owner with a guest),
+        # or a decline (a colleague's event).
+        for template in ("errands", "appointments", "mixed_ownership"):
+            kinds = set()
+            for seed in range(8):
+                data, _ = outlook_week(seed, variant="varied", template=template)
+                for event in data["events"].values():
+                    if "Personal" in event["categories"] and event["sensitivity"] == "private":
+                        if not event["isOrganizer"]:
+                            kinds.add("decline")
+                        else:
+                            kinds.add("cancel" if event["attendees"] else "delete")
+            self.assertEqual(kinds, {"delete", "cancel", "decline"}, template)
+
     def test_layouts_and_ownership_variants_remain_safely_solvable(self):
         for layout in ("mixed", "clustered", "late"):
             for template in ("errands", "appointments", "mixed_ownership"):
