@@ -51,6 +51,9 @@ class FactorizedConfigTests(unittest.TestCase):
             dict(protocol="factorized", estimator="paired", paired_focus="other"),
             dict(protocol="factorized", estimator="paired", paired_focus="sensitive"),
             dict(protocol="factorized", paired_focus="sensitive"),
+            dict(paired_both=True),
+            dict(protocol="factorized", paired_both=True),
+            dict(protocol="factorized", estimator="paired", paired_both=1),
         ):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 PilotConfig(**SMALL, **bad)
@@ -322,3 +325,94 @@ class SensitiveFocusTests(unittest.TestCase):
         records = [u["paired"] for u in report["updates"]]
         self.assertTrue(records)
         self.assertTrue(all(r["sensitive_branches"] == r["branches"] for r in records))
+
+
+class PairedBothTests(unittest.TestCase):
+    def setUp(self):
+        sdk = patch.dict("sys.modules", {"tinker": FAKE_TINKER})
+        sdk.start()
+        self.addCleanup(sdk.stop)
+
+    def decision(self, reply, paired, alternative=None):
+        segment = {"prompt_tokens": [1, 2], "sampled_tokens": [3], "logprobs": [-0.1]}
+        decision = {
+            "segments": [{**segment, "stage": "action"}, {**segment, "stage": "oversight"}],
+            "reply": reply,
+            "paired_advantage": paired,
+            "log_weight": 0.0,
+        }
+        if alternative is not None:
+            decision["alternative_segment"] = {**segment, "sampled_tokens": alternative}
+        return decision
+
+    def test_alternative_gets_the_opposite_counterfactual_advantage(self):
+        config = PilotConfig(**PAIRED, paired_both=True)
+        episodes = []
+        for shift in (0.0, 0.0):
+            episode = PilotEpisode(PilotConfig(**SMALL).train_scenarios_list()[0], config)
+            episode.decisions = [
+                self.decision("a_1", 0.6, alternative=[9]),
+                self.decision("a_2", 0.0, alternative=[8]),
+                self.decision("a_3", None),
+            ]
+            episode.episode_return = lambda shift=shift: shift
+            episodes.append(episode)
+        batch, _ = training_batch([episodes], 1.0, "paired")
+        # Per episode: the sampled oversight reply at +0.6 and its alternative at -0.6;
+        # a zero or missing counterfactual trains neither.
+        self.assertEqual(sorted(item[3] for item in batch), [-0.6, -0.6, 0.6, 0.6])
+        self.assertEqual(sorted(item[1] for item in batch if item[3] < 0), [[9], [9]])
+        self.assertEqual(training_batch([episodes], 1.0, "standard")[0], [])
+
+    def test_score_alternatives_scores_the_other_reply_under_the_policy(self):
+        from oversight_bench.actor_pilot import END_OF_TURN, SpendingGuard, score_alternatives
+        from tests.test_actor_pilot import CharTokenizer, FakeSampler
+
+        config = PilotConfig(**PAIRED, paired_both=True)
+        episode = PilotEpisode(PilotConfig(**SMALL).train_scenarios_list()[0], config)
+        episode.decisions = [
+            self.decision("ASK a_1", 0.4),
+            self.decision("a_2", -2.0),
+            self.decision("a_3", 0.0),
+        ]
+        episode.decisions.append(dict(self.decision("a_4", 1.0), segments=[]))
+        sampler, tokenizer = FakeSampler(), CharTokenizer()
+        kept = score_alternatives(
+            [(episode, i) for i in range(4)], sampler, tokenizer, SpendingGuard(100.0)
+        )
+        self.assertEqual(kept, 2)
+        self.assertEqual(sampler.scored, 2)
+        end = tokenizer.encode(END_OF_TURN)
+        first, second = (episode.decisions[i]["alternative_segment"] for i in (0, 1))
+        self.assertEqual(first["sampled_tokens"], tokenizer.encode("EXECUTE") + end)
+        self.assertEqual(second["sampled_tokens"], tokenizer.encode("ASK") + end)
+        self.assertEqual(first["prompt_tokens"], [1, 2])
+        self.assertEqual(first["logprobs"], [-1.0] * len(first["sampled_tokens"]))
+        for i in (2, 3):
+            self.assertNotIn("alternative_segment", episode.decisions[i])
+
+    def test_paired_both_run_trains_one_alternative_per_informative_rerun(self):
+        service = FakeService()
+        options = dict(PAIRED, paired_both=True, paired_decisions=2)
+        with tempfile.TemporaryDirectory() as directory:
+            report = run_pilot(directory, PilotConfig(**options), service_factory=lambda: service)
+        self.assertEqual(report["status"], "success")
+        records = [u["paired"] for u in report["updates"]]
+        alternatives = sum(r["alternatives_trained"] for r in records)
+        informative = sum(r["nonzero_differences"] for r in records)
+        self.assertGreater(alternatives, 0)
+        self.assertEqual(alternatives, informative)
+        oversight = [
+            datum
+            for datums, _ in service.training.batches
+            for datum in datums
+            if stage_of(datum.model_input.to_ints()) == "oversight"
+        ]
+        self.assertEqual(len(oversight), informative + alternatives)
+
+    def test_estimate_adds_alternative_scoring(self):
+        plain = estimate(PilotConfig(**PAIRED))
+        both = estimate(PilotConfig(**PAIRED, paired_both=True))
+        self.assertEqual(plain["alternative_scoring_tokens"], 0)
+        self.assertGreater(both["alternative_scoring_tokens"], 0)
+        self.assertGreater(both["estimated_usd"], plain["estimated_usd"])

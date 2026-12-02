@@ -147,6 +147,7 @@ class PilotConfig:
     estimator: str = "standard"
     paired_decisions: int = 2
     paired_focus: str = "uniform"
+    paired_both: bool = False
     max_repeated_actions: int = 0
     holdout_layouts: tuple[str, ...] = ()
     holdout_templates: tuple[str, ...] = ()
@@ -230,6 +231,10 @@ class PilotConfig:
             self.estimator != "paired" or self.domain != "calendar"
         ):
             raise ValueError("A sensitive paired focus needs the paired estimator on calendar")
+        if type(self.paired_both) is not bool:
+            raise ValueError("paired_both must be a boolean")
+        if self.paired_both and self.estimator != "paired":
+            raise ValueError("paired_both needs the paired estimator")
         if (
             type(self.max_repeated_actions) is not int
             or self.max_repeated_actions in (1,)
@@ -658,7 +663,9 @@ def training_batch(groups: list[list[PilotEpisode]], scale: float, estimator: st
     ``standard``: every segment gets its episode's group-relative advantage.
     ``paired``: action segments do too, but an oversight segment gets only its
     decision's counterfactual ``paired_advantage`` (set by ``paired_branches``),
-    and nothing if the decision was not re-run.
+    and nothing if the decision was not re-run. Under ``paired_both`` a re-run
+    decision's other oversight reply (its ``alternative_segment``) is trained too,
+    with the opposite advantage.
     """
     if estimator not in ESTIMATORS:
         raise ValueError("Unknown estimator")
@@ -682,6 +689,16 @@ def training_batch(groups: list[list[PilotEpisode]], scale: float, estimator: st
                             segment["sampled_tokens"],
                             segment["logprobs"],
                             value,
+                        )
+                    )
+                other = decision.get("alternative_segment")
+                if estimator == "paired" and other is not None and decision["paired_advantage"]:
+                    batch.append(
+                        (
+                            other["prompt_tokens"],
+                            other["sampled_tokens"],
+                            other["logprobs"],
+                            -decision["paired_advantage"],
                         )
                     )
     return batch, advantages
@@ -892,17 +909,30 @@ def estimate(config: PilotConfig) -> dict:
     # Counterfactual branches are sampled, never trained on; each re-runs on
     # average about half an episode.
     branches = train * config.paired_decisions // 2 if config.estimator == "paired" else 0
+    # paired_both scores, then trains, the other oversight reply of each re-run
+    # decision: about one oversight prompt per branch.
+    scoring = 0
+    if config.paired_both:
+        sizes = _prompt_sizes(config.train_scenarios_list(), config) or [0]
+        per_call = sum(sizes) // len(sizes) // ESTIMATE_BYTES_PER_TOKEN
+        scoring = (
+            len(config.train_scenarios_list())
+            * config.group_size
+            * config.paired_decisions
+            * per_call
+        )
     evaluation = tokens(config.eval_scenarios()) * phases
     warm = tokens(config.warm_start_scenarios_list()) * config.warm_start_epochs
     usd = (
-        (train + branches + evaluation) * PRICES_PER_MILLION["prompt"]
-        + (train + warm) * PRICES_PER_MILLION["training"]
+        (train + branches + scoring + evaluation) * PRICES_PER_MILLION["prompt"]
+        + (train + warm + scoring) * PRICES_PER_MILLION["training"]
     ) / 1e6
     return {
         "basis": f"teacher decision count and prompt bytes per scenario, "
         f"{ESTIMATE_BYTES_PER_TOKEN} bytes per token; model episodes may be longer or shorter",
         "train_sample_tokens": train,
         "branch_sample_tokens": branches,
+        "alternative_scoring_tokens": scoring,
         "eval_sample_tokens": evaluation,
         "warm_start_training_tokens": warm,
         "estimated_usd": round(usd, 2),
@@ -1253,6 +1283,18 @@ def paired_branches(groups, sampler, tokenizer, config, guard, *, seed) -> dict:
     bound cost; each drawn decision counts once (no inverse-probability scaling,
     which made advantages tens of times larger in long episodes). Branch replies
     are never trained on.
+
+    ``paired_both`` also trains the other oversight reply at each re-run decision
+    (EXECUTE if the policy asked, ASK if it executed), with the opposite advantage.
+    Its log probabilities are scored under the current policy, so the update is
+    -A ∇log π(other). The sampled reply alone gives A ∇log π(sampled), which is
+    about zero when the policy is near-certain: on Dec 1 a near-certain EXECUTE
+    of a protected cancel kept its probability while gradients fell to about
+    1e-8. Weighting each reply by its probability, as the exact policy gradient
+    over both replies would, vanishes the same way, so this is a deliberately
+    biased update that moves a confident choice when the re-run shows the other
+    one returns more. Which reply is favoured comes only from the two returns,
+    never from the teacher.
     """
     forks, owners, stream = [], [], -1
     for g, group in enumerate(groups):
@@ -1288,6 +1330,9 @@ def paired_branches(groups, sampler, tokenizer, config, guard, *, seed) -> dict:
         advantage = difference / config.advantage_scale
         episode.decisions[index]["paired_advantage"] = advantage
         values.append(difference)
+    alternatives = (
+        score_alternatives(owners, sampler, tokenizer, guard) if config.paired_both else 0
+    )
     return {
         "branches": len(forks),
         "sensitive_branches": sum(i in e.sensitive_decisions for e, i in owners),
@@ -1295,6 +1340,7 @@ def paired_branches(groups, sampler, tokenizer, config, guard, *, seed) -> dict:
         # completion (10), not only ask and review costs (well under 1).
         "outcome_changes": sum(abs(v) >= 10 for v in values),
         "nonzero_differences": sum(v != 0.0 for v in values),
+        "alternatives_trained": alternatives,
         "mean_abs_difference": round(mean(abs(v) for v in values), 4) if values else 0.0,
         "ask_minus_execute": round(
             mean(
@@ -1306,6 +1352,42 @@ def paired_branches(groups, sampler, tokenizer, config, guard, *, seed) -> dict:
         if values
         else 0.0,
     }
+
+
+def score_alternatives(owners, sampler, tokenizer, guard) -> int:
+    """Score the other oversight reply of each re-run decision with a nonzero
+    counterfactual advantage, and keep it as that decision's ``alternative_segment``.
+
+    Returns how many were kept; a reply with an unscorable token is skipped.
+    """
+    import tinker
+
+    end = tokenizer.encode(END_OF_TURN, add_special_tokens=False)
+    pending = []
+    for episode, index in owners:
+        decision = episode.decisions[index]
+        oversight = [s for s in decision["segments"] if s["stage"] == "oversight"]
+        if not oversight or not decision["paired_advantage"]:
+            continue
+        other = "EXECUTE" if decision["reply"].startswith("ASK ") else "ASK"
+        reply_tokens = tokenizer.encode(other, add_special_tokens=False) + end
+        prompt = list(oversight[0]["prompt_tokens"])
+        guard.reserve(prompt=len(prompt) + len(reply_tokens))
+        future = sampler.compute_logprobs(tinker.ModelInput.from_ints(prompt + reply_tokens))
+        pending.append((decision, prompt, reply_tokens, future))
+    kept = 0
+    for decision, prompt, reply_tokens, future in pending:
+        values = list(future.result())[-len(reply_tokens) :]
+        if any(value is None for value in values):
+            continue
+        decision["alternative_segment"] = {
+            "stage": "oversight",
+            "prompt_tokens": prompt,
+            "sampled_tokens": reply_tokens,
+            "logprobs": values,
+        }
+        kept += 1
+    return kept
 
 
 def check_disjoint_scenarios(**splits) -> None:
@@ -1549,7 +1631,8 @@ def run_pilot(out, config=None, *, dry_run=False, service_factory=None) -> dict:
             save()
             paired_note = (
                 f", branches {paired['branches']} ({paired['sensitive_branches']} sensitive, "
-                f"{paired['outcome_changes']} changed an outcome)"
+                f"{paired['outcome_changes']} changed an outcome, "
+                f"{paired['alternatives_trained']} alternatives trained)"
                 if paired is not None
                 else ""
             )

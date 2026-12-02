@@ -276,6 +276,12 @@ def main(argv=None):
         help="Which decisions the paired estimator re-runs: uniform draws, or (calendar) "
         "decisions on events the actor's view tags Personal first, then uniform draws",
     )
+    p.add_argument(
+        "--paired-both",
+        action="store_true",
+        help="Paired only: also train the other oversight reply (ASK or EXECUTE) at each "
+        "re-run decision, with the opposite counterfactual advantage",
+    )
     p.add_argument("--seed", type=int, default=20261019)
     p.add_argument("--max-estimated-usd", type=float, default=5.0)
     p.add_argument("--dry-run", action="store_true")
@@ -536,6 +542,7 @@ def main(argv=None):
                 estimator=args.estimator,
                 paired_decisions=args.paired_decisions,
                 paired_focus=args.paired_focus,
+                paired_both=args.paired_both,
                 max_repeated_actions=args.max_repeated_actions,
                 holdout_layouts=tuple(args.holdout_layouts),
                 holdout_templates=tuple(args.holdout_templates),
