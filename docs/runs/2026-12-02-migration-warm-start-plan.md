@@ -88,8 +88,11 @@ learning rates, seeds, and evaluation. This isolates the exploration change.
 
 ## Current blocker
 
-The PR #24/#25 stack still checks only the `TINKER_API_KEY` environment variable.
-PR #22 contains support for Tinker's stored CLI credentials but is on a separate
-stack. Port or merge that small authentication fix before launching this smoke
-run. Do not copy credentials into settings, reports, or committed files.
+PR #26 ports stored Tinker CLI credential support to this stack and its CI
+passes. The first live attempt on December 3 failed before service creation with
+`APITimeoutError`: the Tinker hostname did not resolve. The failure summary
+records zero optimizer steps, zero warm-start steps, no checkpoints, and $0 of
+reserved estimated usage. Retry only after an unauthenticated connectivity probe
+can resolve the Tinker endpoint. Do not copy credentials into settings, reports,
+or committed files.
 
