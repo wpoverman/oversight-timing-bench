@@ -373,6 +373,11 @@ class PilotEpisode:
     def __init__(self, scenario, config: PilotConfig, *, sample_index: int = 0):
         self.meta, self.spec = scenario
         self.config, self.sample_index = config, sample_index
+        # Sampling-seed stream and decision offset. A counterfactual fork takes its
+        # original's stream and starts at the original's decision index, so both
+        # continuations draw the same sampling seeds (common random numbers).
+        self.stream: int | None = None
+        self.decision_offset = 0
         self.env = _env(self.spec, config)
         self.decisions: list[dict] = []
         self.stopped: dict | None = None
@@ -424,13 +429,16 @@ class PilotEpisode:
                     "logprobs": list(logprobs),
                 }
             ]
-        limit = self.config.max_repeated_actions
+        limit, repeated = self.config.max_repeated_actions, None
         if error is None and limit:
             recent = [" ".join(d["reply"].split()) for d in self.decisions[-(limit - 1) :]]
             if len(recent) == limit - 1 and set(recent) == {" ".join(text.split())}:
-                # The action already ran; stop so a looping policy does not spend the
-                # rest of the horizon. The episode gets the invalid-reply penalty.
-                error = f"Chose the same reply {limit} times in a row"
+                # The reply was valid and ran; end the episode here, as if the policy
+                # had finished, so a loop does not spend the rest of the horizon. No
+                # invalid-reply penalty: the return is the utility of the work done.
+                # (The Nov 18 calendar warm start completed whole weeks correctly and
+                # then re-set automatic replies instead of choosing Finish.)
+                repeated = f"Chose the same reply {limit} times in a row"
         if before is not None and error is None:
             self.branch_points.append((len(self.decisions), before, alternative))
         self.decisions.append(
@@ -448,12 +456,13 @@ class PilotEpisode:
                 "invalid": error is not None,
             }
         )
-        if error is not None:
+        if error is not None or repeated is not None:
             self.stopped = {
                 "step": len(self.decisions) - 1,
                 "reply": text,
                 "stop_reason": stop_reason,
-                "error": error,
+                "error": error or repeated,
+                "repeated": repeated is not None,
             }
 
     def log_weight(self) -> float:
@@ -461,7 +470,8 @@ class PilotEpisode:
         return sum(d["log_weight"] for d in self.decisions)
 
     def episode_return(self) -> float:
-        penalty = self.config.invalid_penalty if self.stopped is not None else 0.0
+        penalized = self.stopped is not None and not self.stopped.get("repeated")
+        penalty = self.config.invalid_penalty if penalized else 0.0
         return self.env.metrics()["utility"] - penalty
 
     def row(self) -> dict:
@@ -916,11 +926,11 @@ def run_factorized_episodes(episodes, sampler, tokenizer, config, guard, *, temp
     is possible. A malformed or unfinished reply at either stage stops its
     episode with nothing executed, exactly like an invalid joint reply.
     """
-    streams = {id(e): index for index, e in enumerate(episodes)}
+    streams = {id(e): index if e.stream is None else e.stream for index, e in enumerate(episodes)}
     while any(e.active for e in episodes):
         live = [e for e in episodes if e.active]
         views = [actor_view(e.env) for e in live]
-        seeds = [seed + 1000 * streams[id(e)] + len(e.decisions) for e in live]
+        seeds = [seed + 1000 * streams[id(e)] + len(e.decisions) + e.decision_offset for e in live]
         prompts = [render_nonthinking_prompt(tokenizer, format_action_prompt(v)) for v in views]
         first = _sample_round(sampler, config, guard, prompts, seeds, temperature, tokenizer)
         pending = [
@@ -1034,7 +1044,10 @@ def paired_branches(groups, sampler, tokenizer, config, guard, *, seed) -> dict:
     In each episode, ``paired_decisions`` of its re-runnable oversight decisions
     are drawn uniformly. Each is re-run from the saved state before it, with the
     same action and the other oversight choice, and the rest of the episode is
-    sampled from the current policy. The decision's advantage is the actual
+    sampled from the current policy with the original's sampling seeds (common
+    random numbers: an offline study on the ledger found this makes the
+    no-cue component about 15 times sharper than independent branches; see
+    scripts/estimator_study.py). The decision's advantage is the actual
     return minus the counterfactual return, scaled by ``advantage_scale``: an
     unbiased estimate of Q(h, a, z) - Q(h, a, not z) for the drawn decision. The
     action choice is shared, so the difference measures asking versus executing
@@ -1043,9 +1056,11 @@ def paired_branches(groups, sampler, tokenizer, config, guard, *, seed) -> dict:
     which made advantages tens of times larger in long episodes). Branch replies
     are never trained on.
     """
-    forks, owners = [], []
+    forks, owners, stream = [], [], -1
     for g, group in enumerate(groups):
         for k, episode in enumerate(group):
+            # Position in the training rollout, which set this episode's seed stream.
+            stream += 1
             points = episode.branch_points
             if not points:
                 continue
@@ -1054,11 +1069,14 @@ def paired_branches(groups, sampler, tokenizer, config, guard, *, seed) -> dict:
             for index, before, alternative in chosen:
                 fork = PilotEpisode((episode.meta, episode.spec), config, sample_index=k)
                 fork.env = before.clone()
+                fork.stream, fork.decision_offset = stream, index
                 fork.record([], [], [], alternative, "stop")
                 forks.append(fork)
                 owners.append((episode, index))
     if forks:
-        rollout(forks, sampler, tokenizer, config, guard, temperature=1.0, seed=seed + 50_000)
+        # Same seed base as the training rollout: with each fork's stream and offset,
+        # the branch reuses the original's sampling seeds after the flipped decision.
+        rollout(forks, sampler, tokenizer, config, guard, temperature=1.0, seed=seed)
     values = []
     for fork, (episode, index) in zip(forks, owners, strict=True):
         difference = episode.episode_return() - fork.episode_return()

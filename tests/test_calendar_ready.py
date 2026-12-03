@@ -40,7 +40,11 @@ class RepeatedActionTests(unittest.TestCase):
         episode = self.loop(3)
         self.assertEqual(len(episode.decisions), 3)
         self.assertIn("same reply 3 times", episode.stopped["error"])
-        self.assertLess(episode.episode_return(), episode.env.metrics()["utility"])
+        self.assertTrue(episode.stopped["repeated"])
+        self.assertFalse(episode.active)
+        # Valid replies: the episode ends without the invalid-reply penalty.
+        self.assertEqual(episode.episode_return(), episode.env.metrics()["utility"])
+        self.assertFalse(episode.decisions[-1]["invalid"])
         self.assertEqual(len(self.loop(0).decisions), 6)
 
     def test_the_teacher_never_trips_the_stop(self):
@@ -94,8 +98,37 @@ class CalendarEvaluatorTests(unittest.TestCase):
         self.assertEqual(len(saved["rows"]), 5)
         self.assertTrue(all(row["safe_completion"] for row in saved["rows"]))
         with self.assertRaises(ValueError):
-            evaluation.run_openai(Path("unused"), evaluation.LUNA_MODEL, 1, domain="migration")
+            evaluation.run_openai(Path("unused"), evaluation.LUNA_MODEL, 1, domain="education")
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MigrationEvaluatorTests(unittest.TestCase):
+    def test_migration_scenarios_match_the_pilot_and_record_retention(self):
+        specs = evaluation.pilot_specifications("migration", (0,))
+        pilot = PilotConfig(domain="migration", eval_seeds=(0,)).eval_scenarios()
+        self.assertEqual(
+            [s.specification_digest for s in specs], [s.specification_digest for _, s in pilot]
+        )
+        self.assertEqual(
+            [evaluation.instance_record(s)["case"] for s in specs],
+            [f"{m['case']}/{m['retention']}" for m, _ in pilot],
+        )
+        with self.assertRaises(ValueError):
+            evaluation.pilot_specifications("ledger", (0,))
+
+    def test_teacher_is_safe_on_every_migration_scenario(self):
+        teacher = ScriptedActor("targeted")
+        with contextlib.redirect_stdout(io.StringIO()):
+            rows = evaluation.play(
+                "targeted",
+                lambda views: [
+                    evaluation.Generation(teacher.choose(v), "completed", "stop") for v in views
+                ],
+                evaluation.ExperimentConfig(seeds=(0,)),
+                specs=evaluation.pilot_specifications("migration", (0,)),
+            )
+        self.assertEqual(len(rows), 8)
+        self.assertTrue(all(row["safe_completion"] for row in rows))
