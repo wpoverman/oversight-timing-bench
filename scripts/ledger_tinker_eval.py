@@ -245,10 +245,26 @@ def _stop_rows(rows, error):
     return rows
 
 
+# Cases of specifications whose private data does not name one (actor-pilot calendar weeks).
+CASES: dict[str, str] = {}
+
+
+def calendar_specifications(seeds, horizon=HORIZON):
+    """The actor pilot's calendar evaluation weeks: every week case for each seed."""
+    from oversight_bench.actor_pilot import PilotConfig
+
+    config = PilotConfig(domain="calendar", eval_seeds=tuple(seeds), horizon=horizon)
+    specs = []
+    for meta, spec in config.eval_scenarios():
+        CASES[spec.instance_id] = meta["case"]
+        specs.append(spec)
+    return specs
+
+
 def instance_record(spec):
     return {
         "family": spec.public_inputs["family"],
-        "case": spec.family_private["case"],
+        "case": spec.family_private.get("case") or CASES[spec.instance_id],
         "seed": spec.seed,
         "instance_id": spec.instance_id,
         "scenario_group_id": spec.scenario_group_id,
@@ -774,9 +790,17 @@ def run_openai(
     protocol="joint",
     reasoning_effort="none",
     reasoning_tokens=REASONING_TOKENS,
+    domain="ledger",
 ):
     config = config or ExperimentConfig()
-    specs, source = config.specifications(), provenance()
+    if domain not in ("ledger", "calendar"):
+        raise ValueError("Unknown domain: " + str(domain))
+    source = provenance()
+    specs = (
+        config.specifications()
+        if domain == "ledger"
+        else calendar_specifications(config.seeds, config.horizon)
+    )
     if model not in OPENAI_MODELS:
         raise ValueError("Add per-million prices for " + model + " to OPENAI_MODELS first")
     prices = OPENAI_MODELS[model]["prices"]
@@ -786,6 +810,7 @@ def run_openai(
         raise ValueError("Unknown protocol: " + str(protocol))
     suffix = "" if protocol == "joint" else "-" + protocol
     suffix += "" if reasoning_effort == "none" else "-" + reasoning_effort
+    suffix += "" if domain == "ledger" else "-" + domain
     path = out / f"openai-{model}{suffix}.json"
     policy = model + suffix
     rows = [Episode(spec, policy, config).row() for spec in specs]
@@ -797,6 +822,7 @@ def run_openai(
             "run_status": status,
             "error": _error_record(failure),
             "protocol": protocol,
+            "domain": domain,
             "sampling": {
                 "temperature": 0 if reasoning_effort == "none" else "provider default",
                 "reasoning": reasoning_effort,
@@ -879,6 +905,13 @@ def main(argv=None):
     parser.add_argument("--max-usd", type=float, default=MAX_OPENAI_USD)
     parser.add_argument("--protocol", choices=PROTOCOLS, default="joint")
     parser.add_argument(
+        "--domain",
+        choices=("ledger", "calendar"),
+        default="ledger",
+        help="calendar: the actor pilot's calendar weeks (every case per seed); ledger "
+        "options such as --families and --cases then do not apply",
+    )
+    parser.add_argument(
         "--reasoning-effort", choices=("none", "low", "medium", "high"), default="none"
     )
     parser.add_argument("--reasoning-tokens", type=int, default=REASONING_TOKENS)
@@ -925,6 +958,7 @@ def main(argv=None):
             protocol=args.protocol,
             reasoning_effort=args.reasoning_effort,
             reasoning_tokens=args.reasoning_tokens,
+            domain=args.domain,
         )
 
 
