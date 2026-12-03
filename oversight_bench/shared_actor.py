@@ -140,6 +140,26 @@ def format_oversight_prompt(view: dict, candidate_id: str) -> str:
     )
 
 
+def join_factorized(view: dict, action_reply: str, oversight_reply: str | None = None) -> str:
+    """The joint reply (``<id>`` or ``ASK <id>``) for two factorized replies.
+
+    The action reply must be exactly one available candidate ID. When asking is
+    possible the oversight reply must be exactly EXECUTE or ASK; otherwise it
+    must be absent. Nothing is repaired.
+    """
+    candidate = " ".join(action_reply.split())
+    if candidate not in {item["id"] for item in view["actions"]}:
+        raise ActorChoiceError("Action stage must reply with one available candidate ID")
+    if not view["can_ask"]:
+        if oversight_reply is not None:
+            raise ActorChoiceError("No oversight stage when consultation is unavailable")
+        return candidate
+    decision = " ".join((oversight_reply or "").split())
+    if decision not in OVERSIGHT_REPLIES:
+        raise ActorChoiceError("Oversight stage must reply EXECUTE or ASK")
+    return candidate if decision == "EXECUTE" else "ASK " + candidate
+
+
 def actor_prompt(env: Environment) -> str:
     return format_actor_prompt(actor_view(env))
 

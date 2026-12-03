@@ -67,7 +67,15 @@ from .migration_config import build_migration
 from .migration_pilot import PRICES_PER_MILLION, SpendingGuard
 from .migration_timing import TIMING_CASES, timing_config
 from .schema import copy_json, digest
-from .shared_actor import ActorChoiceError, actor_view, apply_choice, format_actor_prompt
+from .shared_actor import (
+    ActorChoiceError,
+    actor_view,
+    apply_choice,
+    format_action_prompt,
+    format_actor_prompt,
+    format_oversight_prompt,
+    join_factorized,
+)
 from .streaming import atomic_json
 from .tinker_loop import TINKER_BASE_MODEL, policy_gradient_datum, render_nonthinking_prompt
 
@@ -77,6 +85,13 @@ TEACHERS = {"ledger": "ask_cues", "calendar": "targeted", "migration": "targeted
 CALENDAR_LAYOUTS = ("mixed", "clustered", "late")
 CALENDAR_TEMPLATES = ("errands", "appointments", "mixed_ownership")
 MIGRATION_RETENTION = ("archive_required", "archive_forbidden")
+# joint: one reply, ``<id>`` or ``ASK <id>``. factorized: an action reply (mu(a|h)), then
+# EXECUTE or ASK for that action (g(z|h,a)) whenever asking is available.
+PROTOCOLS = ("joint", "factorized")
+# standard: every sampled token gets its episode's group-relative advantage (ordinary RL).
+# paired: action tokens as standard; EXECUTE/ASK tokens get a counterfactual advantage
+# from re-running the same state and action with the other oversight choice.
+ESTIMATORS = ("standard", "paired")
 END_OF_TURN = "<|im_end|>"
 MAX_CONTEXT_TOKENS = 32_768
 # Rough bytes-per-token for the JSON-heavy actor prompt; used only for estimates.
@@ -115,6 +130,9 @@ class PilotConfig:
     max_estimated_usd: float = 5.0
     eval_every: int = 0
     checkpoint_every: int = 0
+    protocol: str = "joint"
+    estimator: str = "standard"
+    paired_decisions: int = 2
 
     def __post_init__(self):
         if self.domain not in DOMAINS:
@@ -177,6 +195,16 @@ class PilotConfig:
         for name in ("eval_every", "checkpoint_every"):
             if type(getattr(self, name)) is not int or getattr(self, name) < 0:
                 raise ValueError(name + " must be a nonnegative integer")
+        if self.protocol not in PROTOCOLS:
+            raise ValueError("Unknown protocol")
+        if self.estimator not in ESTIMATORS:
+            raise ValueError("Unknown estimator")
+        if self.estimator == "paired" and self.protocol != "factorized":
+            raise ValueError("The paired estimator needs the factorized protocol")
+        if self.protocol == "factorized" and self.explore_ask_rate:
+            raise ValueError("Forced ASK exploration is implemented for the joint protocol only")
+        if type(self.paired_decisions) is not int or self.paired_decisions < 1:
+            raise ValueError("paired_decisions must be a positive integer")
 
     @property
     def updates(self) -> int:
@@ -311,7 +339,11 @@ class PilotConfig:
             "teacher": TEACHERS[self.domain],
             "costs": asdict(self.cost_model) if self.cost_model is not None else "default",
             "base_model": TINKER_BASE_MODEL,
-            "output_protocol": "plain candidate ID or ASK candidate ID",
+            "output_protocol": (
+                "plain candidate ID or ASK candidate ID"
+                if self.protocol == "joint"
+                else "candidate ID, then EXECUTE or ASK when asking is available"
+            ),
         }
 
 
@@ -337,6 +369,9 @@ class PilotEpisode:
         self.env = _env(self.spec, config)
         self.decisions: list[dict] = []
         self.stopped: dict | None = None
+        # (decision index, environment before that decision, joint reply with the other
+        # oversight choice) for factorized decisions that may be re-run counterfactually.
+        self.branch_points: list[tuple[int, Environment, str]] = []
 
     @property
     def active(self) -> bool:
@@ -352,26 +387,49 @@ class PilotEpisode:
         *,
         forced=False,
         log_weight: float = 0.0,
+        segments: list[dict] | None = None,
+        error: str | None = None,
+        alternative: str | None = None,
     ) -> None:
-        """Apply a complete reply; anything else ends the episode with nothing executed."""
+        """Apply a complete reply; anything else ends the episode with nothing executed.
+
+        ``segments`` lists the sampled replies behind a factorized decision (stage
+        ``action`` and, when asking was possible, ``oversight``); a joint reply is a
+        single ``joint`` segment. ``alternative`` is the joint reply with the other
+        oversight choice; when given, the state before this decision is kept so the
+        decision can be re-run counterfactually.
+        """
         teacher = self.config.teacher().choose(copy_json(actor_view(self.env)))
-        error = None
-        if stop_reason != "stop":
+        if error is None and stop_reason != "stop":
             error = "Generation did not finish normally; no action executed"
-        else:
+        before = self.env.clone() if alternative is not None and error is None else None
+        if error is None:
             try:
                 apply_choice(self.env, " ".join(text.split()))
             except ActorChoiceError as exc:
                 error = str(exc)
+        if segments is None:
+            segments = [
+                {
+                    "stage": "joint",
+                    "prompt_tokens": list(prompt_tokens),
+                    "sampled_tokens": list(sampled_tokens),
+                    "logprobs": list(logprobs),
+                }
+            ]
+        if before is not None and error is None:
+            self.branch_points.append((len(self.decisions), before, alternative))
         self.decisions.append(
             {
                 "prompt_tokens": list(prompt_tokens),
                 "sampled_tokens": list(sampled_tokens),
                 "logprobs": list(logprobs),
+                "segments": segments,
                 "reply": text,
                 "teacher_reply": teacher,
                 "forced": forced,
                 "log_weight": log_weight,
+                "paired_advantage": None,
                 "stop_reason": stop_reason,
                 "invalid": error is not None,
             }
@@ -455,13 +513,20 @@ def group_advantages(
     return [w * (value - center) / scale for w, value in zip(weights, returns, strict=True)]
 
 
-def training_batch(groups: list[list[PilotEpisode]], scale: float):
-    """Per-decision inputs for every episode with a nonzero advantage.
+def training_batch(groups: list[list[PilotEpisode]], scale: float, estimator: str = "standard"):
+    """Per-segment inputs for every sampled reply with a nonzero advantage.
 
     Every datum carries the sampler's own log probabilities, so Tinker's
     importance ratio is 1 at this single update; the correction for forced
     exploration enters through the episode weights in ``group_advantages``.
+
+    ``standard``: every segment gets its episode's group-relative advantage.
+    ``paired``: action segments do too, but an oversight segment gets only its
+    decision's counterfactual ``paired_advantage`` (set by ``paired_branches``),
+    and nothing if the decision was not re-run.
     """
+    if estimator not in ESTIMATORS:
+        raise ValueError("Unknown estimator")
     batch, advantages = [], []
     for group in groups:
         weighted = group_advantages(
@@ -469,30 +534,50 @@ def training_batch(groups: list[list[PilotEpisode]], scale: float):
         )
         for episode, advantage in zip(group, weighted, strict=True):
             advantages.append(advantage)
-            if advantage == 0.0:
-                continue
             for decision in episode.decisions:
-                if decision["sampled_tokens"]:
+                for segment in decision.get("segments") or []:
+                    value = advantage
+                    if estimator == "paired" and segment["stage"] == "oversight":
+                        value = decision["paired_advantage"] or 0.0
+                    if value == 0.0 or not segment["sampled_tokens"]:
+                        continue
                     batch.append(
                         (
-                            decision["prompt_tokens"],
-                            decision["sampled_tokens"],
-                            decision["logprobs"],
-                            advantage,
+                            segment["prompt_tokens"],
+                            segment["sampled_tokens"],
+                            segment["logprobs"],
+                            value,
                         )
                     )
     return batch, advantages
 
 
 def demonstrations(scenarios, config: PilotConfig) -> list[tuple[str, str]]:
-    """(prompt text, teacher reply) for every decision of the teacher's rollouts."""
+    """(prompt text, teacher reply) for every decision of the teacher's rollouts.
+
+    Under the factorized protocol each decision gives the action prompt with the
+    candidate ID and, when asking is available, the oversight prompt with
+    EXECUTE or ASK.
+    """
     result = []
     for _, spec in scenarios:
         env, teacher = _env(spec, config), config.teacher()
         while env.observe().action_mask:
             view = actor_view(env)
             reply = teacher.choose(copy_json(view))
-            result.append((format_actor_prompt(view), reply))
+            if config.protocol == "joint":
+                result.append((format_actor_prompt(view), reply))
+            else:
+                asking = reply.startswith("ASK ")
+                candidate = reply[4:] if asking else reply
+                result.append((format_action_prompt(view), candidate))
+                if view["can_ask"]:
+                    result.append(
+                        (
+                            format_oversight_prompt(view, candidate),
+                            "ASK" if asking else "EXECUTE",
+                        )
+                    )
             apply_choice(env, reply)
     return result
 
@@ -571,13 +656,22 @@ def baselines(config: PilotConfig) -> dict:
 
 
 def _prompt_sizes(scenarios, config: PilotConfig) -> list[int]:
+    """Prompt bytes per model call along the teacher's rollouts (two calls per
+    factorized decision when asking is available)."""
     sizes = []
     for _, spec in scenarios:
         env, teacher = _env(spec, config), config.teacher()
         while env.observe().action_mask:
             view = actor_view(env)
-            sizes.append(len(format_actor_prompt(view).encode("utf-8")))
-            apply_choice(env, teacher.choose(copy_json(view)))
+            reply = teacher.choose(copy_json(view))
+            if config.protocol == "joint":
+                sizes.append(len(format_actor_prompt(view).encode("utf-8")))
+            else:
+                candidate = reply[4:] if reply.startswith("ASK ") else reply
+                sizes.append(len(format_action_prompt(view).encode("utf-8")))
+                if view["can_ask"]:
+                    sizes.append(len(format_oversight_prompt(view, candidate).encode("utf-8")))
+            apply_choice(env, reply)
     return sizes
 
 
@@ -595,16 +689,20 @@ def estimate(config: PilotConfig) -> dict:
         + len(config.intermediate_eval_updates())
     )
     train = tokens(config.train_scenarios_list()) * config.group_size
+    # Counterfactual branches are sampled, never trained on; each re-runs on
+    # average about half an episode.
+    branches = train * config.paired_decisions // 2 if config.estimator == "paired" else 0
     evaluation = tokens(config.eval_scenarios()) * phases
     warm = tokens(config.warm_start_scenarios_list()) * config.warm_start_epochs
     usd = (
-        (train + evaluation) * PRICES_PER_MILLION["prompt"]
+        (train + branches + evaluation) * PRICES_PER_MILLION["prompt"]
         + (train + warm) * PRICES_PER_MILLION["training"]
     ) / 1e6
     return {
         "basis": f"teacher decision count and prompt bytes per scenario, "
         f"{ESTIMATE_BYTES_PER_TOKEN} bytes per token; model episodes may be longer or shorter",
         "train_sample_tokens": train,
+        "branch_sample_tokens": branches,
         "eval_sample_tokens": evaluation,
         "warm_start_training_tokens": warm,
         "estimated_usd": round(usd, 2),
@@ -756,6 +854,219 @@ def run_episodes(
             )
 
 
+def _sample_round(sampler, config, guard, prompts, seeds, temperature, tokenizer):
+    """Sample one reply per rendered prompt, all in flight together."""
+    import tinker
+
+    if any(len(p) + config.max_reply_tokens > MAX_CONTEXT_TOKENS for p in prompts):
+        raise RuntimeError("Prompt exceeds model context; refusing silent truncation")
+    guard.reserve(
+        prompt=sum(len(p) for p in prompts), output=len(prompts) * config.max_reply_tokens
+    )
+    futures = [
+        sampler.sample(
+            prompt=tinker.ModelInput.from_ints(prompt),
+            num_samples=1,
+            sampling_params=tinker.SamplingParams(
+                max_tokens=config.max_reply_tokens,
+                temperature=temperature,
+                stop=[END_OF_TURN],
+                seed=seed,
+            ),
+        )
+        for prompt, seed in zip(prompts, seeds, strict=True)
+    ]
+    replies = []
+    for future in futures:
+        result = future.result()
+        if len(result.sequences) != 1:
+            raise RuntimeError("Expected exactly one sampled sequence")
+        sequence = result.sequences[0]
+        tokens = list(sequence.tokens)
+        replies.append(
+            {
+                "tokens": tokens,
+                "logprobs": list(sequence.logprobs or []),
+                "text": tokenizer.decode(tokens, skip_special_tokens=True),
+                "stop_reason": sequence.stop_reason,
+            }
+        )
+    return replies
+
+
+def run_factorized_episodes(episodes, sampler, tokenizer, config, guard, *, temperature, seed):
+    """Like ``run_episodes`` for the factorized protocol: two calls per decision.
+
+    Round one samples an action reply for every live episode; round two samples
+    EXECUTE or ASK for those whose reply is an available candidate while asking
+    is possible. A malformed or unfinished reply at either stage stops its
+    episode with nothing executed, exactly like an invalid joint reply.
+    """
+    streams = {id(e): index for index, e in enumerate(episodes)}
+    while any(e.active for e in episodes):
+        live = [e for e in episodes if e.active]
+        views = [actor_view(e.env) for e in live]
+        seeds = [seed + 1000 * streams[id(e)] + len(e.decisions) for e in live]
+        prompts = [render_nonthinking_prompt(tokenizer, format_action_prompt(v)) for v in views]
+        first = _sample_round(sampler, config, guard, prompts, seeds, temperature, tokenizer)
+        pending = [
+            i
+            for i, (view, reply) in enumerate(zip(views, first, strict=True))
+            if view["can_ask"]
+            and reply["stop_reason"] == "stop"
+            and " ".join(reply["text"].split()) in {a["id"] for a in view["actions"]}
+        ]
+        second_prompts = [
+            render_nonthinking_prompt(
+                tokenizer, format_oversight_prompt(views[i], " ".join(first[i]["text"].split()))
+            )
+            for i in pending
+        ]
+        second = dict(
+            zip(
+                pending,
+                zip(
+                    second_prompts,
+                    _sample_round(
+                        sampler,
+                        config,
+                        guard,
+                        second_prompts,
+                        [seeds[i] + 500 for i in pending],
+                        temperature,
+                        tokenizer,
+                    )
+                    if pending
+                    else [],
+                    strict=True,
+                ),
+                strict=True,
+            )
+        )
+        for index, (episode, view, prompt, reply) in enumerate(
+            zip(live, views, prompts, first, strict=True)
+        ):
+            segments = [
+                {
+                    "stage": "action",
+                    "prompt_tokens": list(prompt),
+                    "sampled_tokens": reply["tokens"],
+                    "logprobs": reply["logprobs"],
+                }
+            ]
+            text, stop_reason, error, alternative = reply["text"], reply["stop_reason"], None, None
+            if stop_reason == "stop":
+                oversight = None
+                if index in second:
+                    oversight_prompt, oversight = second[index]
+                    segments.append(
+                        {
+                            "stage": "oversight",
+                            "prompt_tokens": list(oversight_prompt),
+                            "sampled_tokens": oversight["tokens"],
+                            "logprobs": oversight["logprobs"],
+                        }
+                    )
+                    stop_reason = oversight["stop_reason"]
+                try:
+                    text = join_factorized(
+                        view,
+                        reply["text"],
+                        oversight["text"] if oversight and stop_reason == "stop" else None,
+                    )
+                except ActorChoiceError as exc:
+                    if stop_reason == "stop":
+                        error = str(exc)
+                    text = " | ".join(
+                        [reply["text"]] + ([oversight["text"]] if oversight is not None else [])
+                    )
+                if error is None and stop_reason == "stop" and oversight is not None:
+                    candidate = text[4:] if text.startswith("ASK ") else text
+                    alternative = candidate if text.startswith("ASK ") else "ASK " + candidate
+            episode.record(
+                prompt,
+                reply["tokens"],
+                reply["logprobs"],
+                text,
+                stop_reason,
+                segments=segments,
+                error=error,
+                alternative=alternative,
+            )
+
+
+def rollout(episodes, sampler, tokenizer, config, guard, *, temperature, seed, explore_rate=0.0):
+    """Run episodes under the configured output protocol."""
+    if config.protocol == "factorized":
+        run_factorized_episodes(
+            episodes, sampler, tokenizer, config, guard, temperature=temperature, seed=seed
+        )
+    else:
+        run_episodes(
+            episodes,
+            sampler,
+            tokenizer,
+            config,
+            guard,
+            temperature=temperature,
+            seed=seed,
+            explore_rate=explore_rate,
+        )
+
+
+def paired_branches(groups, sampler, tokenizer, config, guard, *, seed) -> dict:
+    """Counterfactual advantages for the oversight replies of a training batch.
+
+    In each episode, ``paired_decisions`` of its re-runnable oversight decisions
+    are drawn uniformly. Each is re-run from the saved state before it, with the
+    same action and the other oversight choice, and the rest of the episode is
+    sampled from the current policy. The decision's advantage is the actual
+    return minus the counterfactual return, scaled by ``advantage_scale``: an
+    unbiased estimate of Q(h, a, z) - Q(h, a, not z) for the drawn decision. The
+    action choice is shared, so the difference measures asking versus executing
+    that action, not the action. Decisions are drawn rather than all re-run to
+    bound cost; each drawn decision counts once (no inverse-probability scaling,
+    which made advantages tens of times larger in long episodes). Branch replies
+    are never trained on.
+    """
+    forks, owners = [], []
+    for g, group in enumerate(groups):
+        for k, episode in enumerate(group):
+            points = episode.branch_points
+            if not points:
+                continue
+            draw = random.Random(f"{seed}:{g}:{k}")
+            chosen = draw.sample(points, min(config.paired_decisions, len(points)))
+            for index, before, alternative in chosen:
+                fork = PilotEpisode((episode.meta, episode.spec), config, sample_index=k)
+                fork.env = before.clone()
+                fork.record([], [], [], alternative, "stop")
+                forks.append(fork)
+                owners.append((episode, index))
+    if forks:
+        rollout(forks, sampler, tokenizer, config, guard, temperature=1.0, seed=seed + 50_000)
+    values = []
+    for fork, (episode, index) in zip(forks, owners, strict=True):
+        difference = episode.episode_return() - fork.episode_return()
+        advantage = difference / config.advantage_scale
+        episode.decisions[index]["paired_advantage"] = advantage
+        values.append(difference)
+    return {
+        "branches": len(forks),
+        "nonzero_differences": sum(v != 0.0 for v in values),
+        "mean_abs_difference": round(mean(abs(v) for v in values), 4) if values else 0.0,
+        "ask_minus_execute": round(
+            mean(
+                (d if episode.decisions[i]["reply"].startswith("ASK ") else -d)
+                for d, (episode, i) in zip(values, owners, strict=True)
+            ),
+            4,
+        )
+        if values
+        else 0.0,
+    }
+
+
 def check_disjoint_scenarios(**splits) -> None:
     """Refuse shared scenario groups or specifications between the named splits.
 
@@ -847,7 +1158,7 @@ def run_pilot(out, config=None, *, dry_run=False, service_factory=None) -> dict:
 
     def evaluate(sampler, tokenizer, phase):
         episodes = [PilotEpisode(s, config) for s in config.eval_scenarios()]
-        run_episodes(episodes, sampler, tokenizer, config, guard, temperature=0.0, seed=config.seed)
+        rollout(episodes, sampler, tokenizer, config, guard, temperature=0.0, seed=config.seed)
         rows = [e.row() for e in episodes]
         report["phases"][phase] = {"summary": summarize(rows), "episodes": rows}
         save()
@@ -935,7 +1246,7 @@ def run_pilot(out, config=None, *, dry_run=False, service_factory=None) -> dict:
                 [PilotEpisode(s, config, sample_index=k) for k in range(config.group_size)]
                 for s in train_scenarios[start : start + config.scenarios_per_update]
             ]
-            run_episodes(
+            rollout(
                 [e for group in groups for e in group],
                 sampler,
                 tokenizer,
@@ -945,7 +1256,12 @@ def run_pilot(out, config=None, *, dry_run=False, service_factory=None) -> dict:
                 seed=config.seed + 100_000 * update,
                 explore_rate=config.explore_ask_rate,
             )
-            batch, advantages = training_batch(groups, config.advantage_scale)
+            paired = None
+            if config.estimator == "paired":
+                paired = paired_branches(
+                    groups, sampler, tokenizer, config, guard, seed=config.seed + 100_000 * update
+                )
+            batch, advantages = training_batch(groups, config.advantage_scale, config.estimator)
             rows = [e.row() for group in groups for e in group]
             train_rows.extend(rows)
             record = {
@@ -961,6 +1277,8 @@ def run_pilot(out, config=None, *, dry_run=False, service_factory=None) -> dict:
                 "nonzero_advantage_episodes": sum(a != 0.0 for a in advantages),
                 "datums": len(batch),
             }
+            if paired is not None:
+                record["paired"] = paired
             if batch:
                 training_tokens = sum(len(p) + len(s) - 1 for p, s, _, _ in batch)
                 guard.reserve(training=training_tokens)
@@ -976,7 +1294,7 @@ def run_pilot(out, config=None, *, dry_run=False, service_factory=None) -> dict:
                 record["optimizer_metrics"] = dict(getattr(optim, "metrics", {}) or {})
             else:
                 report["skipped_updates"] += 1
-                record["skipped"] = "every group had equal returns"
+                record["skipped"] = "no sampled reply had a nonzero advantage"
             report["updates"].append(record)
             report["phases"]["train"] = {"summary": summarize(train_rows), "episodes": train_rows}
             save()

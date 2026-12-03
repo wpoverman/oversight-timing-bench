@@ -204,6 +204,25 @@ def main(argv=None):
         default=0,
         help="Save a resumable training state after every N RL updates",
     )
+    p.add_argument(
+        "--protocol",
+        choices=("joint", "factorized"),
+        default="joint",
+        help="joint: one reply (ID or ASK ID); factorized: action ID, then EXECUTE or ASK",
+    )
+    p.add_argument(
+        "--estimator",
+        choices=("standard", "paired"),
+        default="standard",
+        help="standard: group-relative advantage everywhere; paired (factorized only): "
+        "counterfactual ASK-vs-EXECUTE advantage for the oversight reply",
+    )
+    p.add_argument(
+        "--paired-decisions",
+        type=int,
+        default=2,
+        help="oversight decisions per training episode re-run counterfactually (paired only)",
+    )
     p.add_argument("--seed", type=int, default=20261019)
     p.add_argument("--max-estimated-usd", type=float, default=5.0)
     p.add_argument("--dry-run", action="store_true")
@@ -459,6 +478,9 @@ def main(argv=None):
                 cost_profile=args.cost_profile,
                 eval_every=args.eval_every,
                 checkpoint_every=args.checkpoint_every,
+                protocol=args.protocol,
+                estimator=args.estimator,
+                paired_decisions=args.paired_decisions,
                 seed=args.seed,
                 max_estimated_usd=args.max_estimated_usd,
             ),
