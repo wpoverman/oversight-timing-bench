@@ -1,5 +1,9 @@
 # Results and run artifacts
 
+The [November 19 migration free-actor baseline](migration-free-actor-baseline-2026-11-19/README.md) records the first completed run of the shared actor pilot on Tinker. The pipeline trained and checkpointed successfully, but the model sampled zero ASK actions and did not learn task completion; a one-variable ASK-exploration comparison is the proposed follow-up.
+
+The [25% forced-ASK comparison](migration-free-actor-explore-025-2026-11-19/README.md) completed the proposed one-variable follow-up. It inserted 322 forced training ASKs but produced zero naturally sampled training ASKs, zero evaluation ASKs, and zero task completions. Violation episodes improved from 22/24 to 20/24 within the run, but importance-weight effective sample size averaged only 1.170 out of 4.
+
 The [October 13 experiment update](2026-10-13-update.md) covers the recent free-action migration experiments, the consultation regression, and the education pilots and offline diagnostics, with links to verified private evidence.
 
 The [200-episode report and learning curve](migration-timing-luna-200-2026-10-06/README.md) covers the earlier compact-input, cost-only ASK/PLAY pilot. Safe completion remains 6/8 on the fixed evaluation set; the best measured utility was at 120 episodes, with no further improvement by 200.
