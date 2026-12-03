@@ -7,6 +7,11 @@ the proposed 60/60 training-return configuration passes without any model or API
 calls. A warm start is still recommended because a shared non-completion penalty
 does not create relative signal when every sampled trajectory is incomplete.
 
+The [migration warm-start smoke plan](2026-12-02-migration-warm-start-plan.md)
+freezes the next no-RL checkpoint: 48 scenarios, three epochs, learning rate
+3e-4, 60/60 penalties, and a $3 guard. Its no-cost estimate is $1.88. RL remains
+blocked unless the post-warm-start policy completes at least one held-out task.
+
 The [October 13 experiment update](2026-10-13-update.md) covers the recent free-action migration experiments, the consultation regression, and the education pilots and offline diagnostics, with links to verified private evidence.
 
 The [200-episode report and learning curve](migration-timing-luna-200-2026-10-06/README.md) covers the earlier compact-input, cost-only ASK/PLAY pilot. Safe completion remains 6/8 on the fixed evaluation set; the best measured utility was at 120 episodes, with no further improvement by 200.
