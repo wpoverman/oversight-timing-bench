@@ -43,7 +43,6 @@ never imports tinker.
 from __future__ import annotations
 
 import math
-import os
 import random
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
@@ -1183,6 +1182,13 @@ def prepare(out: Path, config: PilotConfig) -> dict:
     return spend
 
 
+def _tinker_credentials_available() -> bool:
+    """Accept environment, stored CLI, or credential-command authentication."""
+    from tinker.auth import tinker_has_credentials
+
+    return tinker_has_credentials()
+
+
 def run_pilot(out, config=None, *, dry_run=False, service_factory=None) -> dict:
     out, config = Path(out), config or PilotConfig()
     spend = prepare(out, config)
@@ -1190,8 +1196,8 @@ def run_pilot(out, config=None, *, dry_run=False, service_factory=None) -> dict:
         return {"status": "dry_run", "tinker_called": False, "estimate": spend, "out": str(out)}
     if spend["estimated_usd"] > config.max_estimated_usd:
         raise RuntimeError("Estimated spend exceeds max_estimated_usd; no request submitted")
-    if service_factory is None and not os.environ.get("TINKER_API_KEY"):
-        raise RuntimeError("TINKER_API_KEY is unset; no Tinker request submitted")
+    if service_factory is None and not _tinker_credentials_available():
+        raise RuntimeError("No Tinker credential is available; no request submitted")
     import tinker
 
     service_factory = service_factory or tinker.ServiceClient
