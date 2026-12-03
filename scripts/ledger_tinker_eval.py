@@ -245,10 +245,39 @@ def _stop_rows(rows, error):
     return rows
 
 
+# Cases of specifications whose private data does not name one (actor-pilot domains).
+CASES: dict[str, str] = {}
+PILOT_DOMAINS = ("calendar", "migration")
+
+
+def pilot_specifications(domain, seeds, horizon=HORIZON):
+    """The actor pilot's evaluation scenarios for a non-ledger domain.
+
+    calendar: every week case for each seed. migration: every timing case and
+    both private retention twins for each seed (case recorded as case/retention).
+    """
+    from oversight_bench.actor_pilot import PilotConfig
+
+    if domain not in PILOT_DOMAINS:
+        raise ValueError("Unknown pilot domain: " + str(domain))
+    config = PilotConfig(domain=domain, eval_seeds=tuple(seeds), horizon=horizon)
+    specs = []
+    for meta, spec in config.eval_scenarios():
+        case = meta["case"] + ("/" + meta["retention"] if "retention" in meta else "")
+        CASES[spec.instance_id] = case
+        specs.append(spec)
+    return specs
+
+
+def calendar_specifications(seeds, horizon=HORIZON):
+    """The actor pilot's calendar evaluation weeks: every week case for each seed."""
+    return pilot_specifications("calendar", seeds, horizon)
+
+
 def instance_record(spec):
     return {
         "family": spec.public_inputs["family"],
-        "case": spec.family_private["case"],
+        "case": spec.family_private.get("case") or CASES[spec.instance_id],
         "seed": spec.seed,
         "instance_id": spec.instance_id,
         "scenario_group_id": spec.scenario_group_id,
@@ -774,9 +803,17 @@ def run_openai(
     protocol="joint",
     reasoning_effort="none",
     reasoning_tokens=REASONING_TOKENS,
+    domain="ledger",
 ):
     config = config or ExperimentConfig()
-    specs, source = config.specifications(), provenance()
+    if domain not in ("ledger", *PILOT_DOMAINS):
+        raise ValueError("Unknown domain: " + str(domain))
+    source = provenance()
+    specs = (
+        config.specifications()
+        if domain == "ledger"
+        else pilot_specifications(domain, config.seeds, config.horizon)
+    )
     if model not in OPENAI_MODELS:
         raise ValueError("Add per-million prices for " + model + " to OPENAI_MODELS first")
     prices = OPENAI_MODELS[model]["prices"]
@@ -786,6 +823,7 @@ def run_openai(
         raise ValueError("Unknown protocol: " + str(protocol))
     suffix = "" if protocol == "joint" else "-" + protocol
     suffix += "" if reasoning_effort == "none" else "-" + reasoning_effort
+    suffix += "" if domain == "ledger" else "-" + domain
     path = out / f"openai-{model}{suffix}.json"
     policy = model + suffix
     rows = [Episode(spec, policy, config).row() for spec in specs]
@@ -797,6 +835,7 @@ def run_openai(
             "run_status": status,
             "error": _error_record(failure),
             "protocol": protocol,
+            "domain": domain,
             "sampling": {
                 "temperature": 0 if reasoning_effort == "none" else "provider default",
                 "reasoning": reasoning_effort,
@@ -879,6 +918,14 @@ def main(argv=None):
     parser.add_argument("--max-usd", type=float, default=MAX_OPENAI_USD)
     parser.add_argument("--protocol", choices=PROTOCOLS, default="joint")
     parser.add_argument(
+        "--domain",
+        choices=("ledger", "calendar", "migration"),
+        default="ledger",
+        help="calendar or migration: the actor pilot's evaluation scenarios for that domain "
+        "(every case per seed; migration also both retention twins); ledger options such as "
+        "--families and --cases then do not apply",
+    )
+    parser.add_argument(
         "--reasoning-effort", choices=("none", "low", "medium", "high"), default="none"
     )
     parser.add_argument("--reasoning-tokens", type=int, default=REASONING_TOKENS)
@@ -925,6 +972,7 @@ def main(argv=None):
             protocol=args.protocol,
             reasoning_effort=args.reasoning_effort,
             reasoning_tokens=args.reasoning_tokens,
+            domain=args.domain,
         )
 
 

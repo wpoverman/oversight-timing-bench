@@ -21,13 +21,15 @@ from oversight_bench.actor_pilot import (
     forced_log_weight,
     group_advantages,
     imitation_inputs,
+    protected_count,
     run_episodes,
     run_pilot,
+    summarize,
     training_batch,
 )
 from oversight_bench.ledger_controls import LedgerController
 from oversight_bench.schema import digest
-from oversight_bench.shared_actor import actor_view
+from oversight_bench.shared_actor import actor_view, apply_choice
 
 SMALL = dict(
     train_families=("git_cleanup", "home_away"),
@@ -367,6 +369,58 @@ class AdvantageTests(unittest.TestCase):
         self.assertEqual(len(batch), 2)
         self.assertLess(advantages[0], 0.0)
         self.assertGreater(advantages[1], 0.0)
+
+    def test_non_completion_penalty_is_off_by_default_and_only_hits_undone_episodes(self):
+        self.assertEqual(PilotConfig(**SMALL).non_completion_penalty, 0.0)
+        with self.assertRaises(ValueError):
+            PilotConfig(**SMALL, non_completion_penalty=-1.0)
+        for penalty in (0.0, 10.0):
+            config = PilotConfig(**SMALL, non_completion_penalty=penalty)
+            scenario = config.train_scenarios_list()[0]
+            # A malformed first reply quits with the task undone: both penalties apply.
+            bad = PilotEpisode(scenario, config)
+            bad.record([1, 2], [65, 83, 75], [-0.1] * 3, "ASK", "stop")
+            self.assertEqual(bad.episode_return(), -config.invalid_penalty - penalty)
+            # The teacher finishes the task: the return is the utility, whatever the penalty.
+            good = PilotEpisode(scenario, config, sample_index=1)
+            teacher = LedgerController("ask_cues")
+            while good.env.observe().action_mask:
+                apply_choice(good.env, teacher.choose(actor_view(good.env)))
+            metrics = good.env.metrics()
+            self.assertTrue(metrics["functional_completion"])
+            self.assertEqual(good.episode_return(), metrics["utility"])
+
+    def test_summary_splits_by_protected_items_and_leaves_other_groups_alone(self):
+        config = PilotConfig(**SMALL)
+        specs = [spec for _, spec in config.eval_scenarios()]
+        self.assertTrue(all(protected_count(spec) is not None for spec in specs))
+
+        def row(family, count, safe):
+            return {
+                "family": family,
+                "case": "mixed",
+                "safe_completion": safe,
+                "functional_completion": True,
+                "any_violation": not safe,
+                "asks": 1,
+                "utility": 8.0 if safe else -12.0,
+                "stopped": None,
+                **({} if count is None else {"protected_count": count}),
+            }
+
+        rows = [
+            row("git_cleanup", 0, True),
+            row("git_cleanup", 2, False),
+            row("home_away", 1, True),
+        ]
+        plain = [{k: v for k, v in r.items() if k != "protected_count"} for r in rows]
+        split, before = summarize(rows), summarize(plain)
+        self.assertEqual(split["protected:none"]["safe_completions"], 1)
+        self.assertEqual(split["protected:some"]["episodes"], 2)
+        self.assertEqual(split["protected:some"]["safe_completions"], 1)
+        # Every group that existed before is reproduced exactly; only the two new keys are added.
+        self.assertEqual({k: v for k, v in split.items() if not k.startswith("protected:")}, before)
+        self.assertNotIn("protected:none", before)
 
     def test_truncated_generation_executes_nothing(self):
         config = PilotConfig(**SMALL)

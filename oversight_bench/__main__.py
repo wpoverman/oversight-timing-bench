@@ -188,6 +188,12 @@ def main(argv=None):
     p.add_argument("--learning-rate", type=float, default=1e-5)
     p.add_argument("--invalid-penalty", type=float, default=5.0)
     p.add_argument(
+        "--non-completion-penalty",
+        type=float,
+        default=0.0,
+        help="training-return penalty for episodes that end with the task undone (default 0: off)",
+    )
+    p.add_argument(
         "--cost-profile",
         default="equal",
         help="Ledger cost profile, e.g. equal, ask_cheaper or verify_cheaper",
@@ -216,6 +222,13 @@ def main(argv=None):
         default="standard",
         help="standard: group-relative advantage everywhere; paired (factorized only): "
         "counterfactual ASK-vs-EXECUTE advantage for the oversight reply",
+    )
+    p.add_argument(
+        "--max-repeated-actions",
+        type=int,
+        default=0,
+        help="End an episode after the same reply N times in a row, scored on the work "
+        "done (no invalid-reply penalty); 0 disables",
     )
     p.add_argument(
         "--paired-decisions",
@@ -475,12 +488,14 @@ def main(argv=None):
                 information_mode=args.information_mode,
                 learning_rate=args.learning_rate,
                 invalid_penalty=args.invalid_penalty,
+                non_completion_penalty=args.non_completion_penalty,
                 cost_profile=args.cost_profile,
                 eval_every=args.eval_every,
                 checkpoint_every=args.checkpoint_every,
                 protocol=args.protocol,
                 estimator=args.estimator,
                 paired_decisions=args.paired_decisions,
+                max_repeated_actions=args.max_repeated_actions,
                 seed=args.seed,
                 max_estimated_usd=args.max_estimated_usd,
             ),
