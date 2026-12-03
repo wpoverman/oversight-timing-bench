@@ -113,6 +113,8 @@ class PilotConfig:
     invalid_penalty: float = 5.0
     advantage_scale: float = 10.0
     max_estimated_usd: float = 5.0
+    eval_every: int = 0
+    checkpoint_every: int = 0
 
     def __post_init__(self):
         if self.domain not in DOMAINS:
@@ -172,6 +174,20 @@ class PilotConfig:
         ):
             raise ValueError("Penalty must be nonnegative; scales and learning rates positive")
         ledger_cost_model(self.cost_profile)
+        for name in ("eval_every", "checkpoint_every"):
+            if type(getattr(self, name)) is not int or getattr(self, name) < 0:
+                raise ValueError(name + " must be a nonnegative integer")
+
+    @property
+    def updates(self) -> int:
+        """RL updates in this run (the last may hold fewer scenarios)."""
+        return -(-self.train_scenarios // self.scenarios_per_update)
+
+    def intermediate_eval_updates(self) -> list[int]:
+        """Updates after which the held-out set is evaluated, excluding the final one."""
+        if not self.eval_every:
+            return []
+        return list(range(self.eval_every, self.updates, self.eval_every))
 
     @property
     def holdout_families(self) -> tuple[str, ...]:
@@ -572,7 +588,12 @@ def estimate(config: PilotConfig) -> dict:
             for size in _prompt_sizes(scenarios, config)
         )
 
-    phases = 1 + bool(config.warm_start_scenarios) + bool(config.train_scenarios)
+    phases = (
+        1
+        + bool(config.warm_start_scenarios)
+        + bool(config.train_scenarios)
+        + len(config.intermediate_eval_updates())
+    )
     train = tokens(config.train_scenarios_list()) * config.group_size
     evaluation = tokens(config.eval_scenarios()) * phases
     warm = tokens(config.warm_start_scenarios_list()) * config.warm_start_epochs
@@ -906,6 +927,7 @@ def run_pilot(out, config=None, *, dry_run=False, service_factory=None) -> dict:
                 "warm",
             )
         train_scenarios, train_rows = config.train_scenarios_list(), []
+        intermediate = set(config.intermediate_eval_updates())
         for start in range(0, len(train_scenarios), config.scenarios_per_update):
             update = len(report["updates"]) + 1
             sampler = training.save_weights_and_get_sampling_client()
@@ -964,6 +986,18 @@ def run_pilot(out, config=None, *, dry_run=False, service_factory=None) -> dict:
                 f"({sum(record['forced_asks'])} forced)",
                 flush=True,
             )
+            if config.checkpoint_every and update % config.checkpoint_every == 0:
+                report["checkpoints"][f"state_u{update}"] = (
+                    training.save_state(f"{run_id}-u{update}").result().path
+                )
+                save()
+            if update in intermediate:
+                rows = evaluate(
+                    service.create_sampling_client(model_path=checkpoint(training, f"u{update}")),
+                    tokenizer,
+                    f"u{update}",
+                )
+                print(f"evaluation after update {update}: {summarize(rows)}", flush=True)
         report["checkpoints"]["final_training_state"] = (
             training.save_state(run_id + "-final").result().path
         )
