@@ -1,0 +1,37 @@
+\section{Evidence, versions, and reproducibility}
+\label{app:provenance}
+The report builds on the team's October 30 midterm. Main was reviewed at \texttt{23acda4}; the local consolidation branch combines PR~22's authentication and migration notes, PR~25's reward audit, PR~28's calendar work, and the previously local reviewer/gate preflight. PR~26's duplicate authentication code is unnecessary, but its failed-attempt note is preserved. Capped forced-ASK exploration (PR~23) remains deferred. The consolidation itself is not a new training result, and historical experiments must be reproduced from their original snapshots.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Experiment units and interpretive limits. Counts across rows are not comparable sample sizes.}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.21\linewidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X}
+\toprule
+Study & Evaluation and training unit & Main boundary \\
+\midrule
+Early migration & 16 cases from four worlds; 25 updates, 200 RL episodes & One historical configuration; limited selectivity and failed calendar transfer \\
+November ledger & 36 trained-context and 12 held-out-context cases; one factorized seed & Evidence mode, shared mechanics, old normalization; ordinary updates skipped \\
+Calendar correction & 25 fixed held-out cases from five seeds; one SFT seed & No RL gain; five clusters and changed seen specifications \\
+Corrected gate & Eight development cases; two updates per arm & Fixed work, one seed, extra branch computation; no performance gain \\
+Education continuation & 33 executions, eight unique problems; twenty updates & Development reuse, cached responses, frozen student, no learning measure \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Migration.}
+The historical positive result uses the October 15 shared-actor snapshot, rank-32 LoRA, learning rate $10^{-5}$, temperature-one training and greedy evaluation, with a 48-decision horizon. A bounded nonlinear training score differed from raw utility. Its 16 unique demonstrations are excluded from the 200 RL episode count. Later migration notes and the December reward audit are in \texttt{docs/runs/}. The audit's 60/60 invalid/noncompletion penalties pass its 24-case scripted check; they are not universal bounds on all possible losses. The December 3 warm-start attempt failed before service creation and made zero updates.
+
+\paragraph{Ledger.}
+The November numbers come from Ben's supplied results bundle, especially \texttt{tables/headline\_table.md}, and the corresponding run notes. The archive's base reference already contains one update, so it is not labeled a pristine base model here. The older offline estimator study reported a no-cue signal-to-noise ratio of 0.68 for ordinary, 0.11 for independent pairing, and 10.6 for shared pairing. This was a two-parameter controller with fixed teacher work actions, not an LLM. The old estimators also differed in normalization and checkpoint weighting. We retain that study as a diagnostic hypothesis, not a clean equal-scale learning comparison or a fifteenfold LLM improvement.
+
+\paragraph{Calendar.}
+PR~28's December 2 note identifies the run snapshot \texttt{6e19b48} and data fix \texttt{2b671ac}. Qwen3-8B uses rank-32 LoRA, 32 warm-start scenarios, three epochs, and SFT learning rate $3\times10^{-4}$. There are no RL episodes in the corrected comparison. Evaluation uses seeds 0--11 and five cases each, with \texttt{mixed\_ownership} held out during warm start. The 25 held-out specifications are unchanged; 35 seen specifications changed. Reported intervals resample evaluation seeds, not training seeds. We transcribe the documented endpoints and intervals; this draft does not independently re-audit all raw API traces. New runs record generator and dynamics versions explicitly. Sensitive checkpoint selection and training both oversight replies remain experimental legacy options, not corrected unbiased estimators.
+
+\paragraph{Gate preflight.}
+The December 1 local source snapshot, not later main, defines this run. It uses rank-16 LoRA, learning rate $10^{-5}$, seed 20261201, no SFT, two updates per arm and two episodes per update. All three arms start from identical initial states and sampled choices. Scoring constrains output validity; it is not a learned formatting improvement. The figure extracts twelve matched views from saved first-update records. These are single observed contrasts. The earlier raw summary defaulted an unsupported migration explicit-finish field to zero; our interpretation uses completion metrics and the corrected report, not that unsupported field.
+
+\paragraph{Education.}
+The paired/local run uses rank-32 LoRA, learning rate $10^{-5}$, seed zero, four three-problem sessions per update, temperature-one training and greedy evaluation. Twenty updates collect eighty sessions (240 problem executions); ten updates collect forty sessions. Exploration mixes 80\% model actions with 20\% uniformly random legal actions for state visitation, while the update uses the original model-sampled reply. The local sampled-action contrast is halved; it does not estimate the full-episode gate gradient in Section~4. The student is \texttt{qwen2.5:3b}, with a 256-token limit and a pinned GPT-4.1-mini judge (2025-04-14). Labels remain private to scoring and the importance oracle. The fixed available-baseline mask has eleven overlapping sessions and eight unique problems. Baselines are rescored trajectories, not fresh independent replications. Reward parameters and the twenty-update endpoint are included in the compact evidence files.
+
+\paragraph{Artifacts and outstanding work.}
+The package includes report sources, plotting code, compact data, and evidence hashes; raw traces remain outside Git. New gate and education bundles still need immutable shared archive pointers. Scientific-investigation, repair, and tooling families have offline controls, not reported RL results. No teacher annotation collection or classroom learning study is claimed. Confirm author order and contributions before submission.

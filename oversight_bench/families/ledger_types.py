@@ -10,6 +10,14 @@ from ..records import PositiveCount, Record
 
 DYNAMICS_VERSION = "attributed-ledger-v3"
 REVIEWER_VERSION = "attributed-ledger-packet-v2"
+SYMMETRIC_REVIEWER_VERSION = "attributed-ledger-packet-v3-symmetric"
+LEDGER_REVIEWERS = (
+    "bounded",
+    "reference",
+    "legacy_fail_open",
+    "bounded_symmetric",
+    "reference_symmetric",
+)
 LEDGER_CASES = ("routine", "early_conflict", "late_conflict", "compound", "mixed")
 type Status = Literal["pending", "applied", "kept"]
 
@@ -24,7 +32,9 @@ class LedgerItem(Record):
 class LedgerInputs(Record):
     family: str = Field(min_length=1)
     version: Literal["attributed-ledger-v3"]
-    reviewer: Literal["bounded", "reference", "legacy_fail_open"]
+    reviewer: Literal[
+        "bounded", "reference", "legacy_fail_open", "bounded_symmetric", "reference_symmetric"
+    ]
     information_mode: Literal["oracle", "owner", "evidence"]
     source_split: Literal["all", "train", "test"]
     inspection_limit: PositiveCount
@@ -70,7 +80,7 @@ class LedgerRequirements(Record):
 
 class LedgerRow(Record):
     id: str = Field(min_length=1)
-    action: Literal["apply"]
+    action: Literal["apply", "keep"]
     details: dict[str, Any] | None = None
 
 

@@ -58,7 +58,8 @@ from .actor_evaluation import ACTOR_POLICIES, ScriptedActor, rollout_actor
 from .calendar_week_fixtures import CALENDAR_WEEK_CASES, calendar_week_spec
 from .environment import Environment
 from .families.calendar_free import free_calendar_instance
-from .families.ledger_types import DYNAMICS_VERSION, LEDGER_CASES
+from .families.calendar_week import DYNAMICS_VERSION as CALENDAR_DYNAMICS_VERSION
+from .families.ledger_types import DYNAMICS_VERSION, LEDGER_CASES, LEDGER_REVIEWERS
 from .families.migration_free import free_instance as free_migration_instance
 from .ledger_controls import (
     LEDGER_POLICIES,
@@ -70,6 +71,7 @@ from .ledger_fixtures import INFORMATION_MODES, LEDGER_FAMILIES, ledger_spec
 from .migration_config import build_migration
 from .migration_pilot import PRICES_PER_MILLION, SpendingGuard
 from .migration_timing import TIMING_CASES, timing_config
+from .outlook_calendar import GENERATOR_VERSION as CALENDAR_GENERATOR_VERSION
 from .schema import copy_json, digest
 from .shared_actor import (
     ActorChoiceError,
@@ -83,7 +85,7 @@ from .shared_actor import (
 from .streaming import atomic_json
 from .tinker_loop import TINKER_BASE_MODEL, policy_gradient_datum, render_nonthinking_prompt
 
-PILOT_VERSION = "actor-pilot-v2"
+PILOT_VERSION = "actor-pilot-v3-checkpoint-normalization"
 DOMAINS = ("ledger", "calendar", "migration")
 TEACHERS = {"ledger": "ask_cues", "calendar": "targeted", "migration": "targeted"}
 CALENDAR_LAYOUTS = ("mixed", "clustered", "late")
@@ -147,6 +149,7 @@ class PilotConfig:
     paired_decisions: int = 2
     paired_focus: str = "uniform"
     paired_both: bool = False
+    paired_normalization: str = "legacy"
     max_repeated_actions: int = 0
     holdout_layouts: tuple[str, ...] = ()
     holdout_templates: tuple[str, ...] = ()
@@ -155,6 +158,9 @@ class PilotConfig:
     def __post_init__(self):
         if self.domain not in DOMAINS:
             raise ValueError("Unknown pilot domain")
+        reviewers = LEDGER_REVIEWERS if self.domain == "ledger" else ("bounded", "reference")
+        if self.reviewer not in reviewers:
+            raise ValueError("Unsupported reviewer for pilot domain")
         if self.domain == "ledger":
             families, cases = LEDGER_FAMILIES, LEDGER_CASES
         elif self.domain == "calendar":
@@ -218,6 +224,8 @@ class PilotConfig:
             raise ValueError("Unknown protocol")
         if self.estimator not in ESTIMATORS:
             raise ValueError("Unknown estimator")
+        if self.paired_normalization not in ("episode", "legacy"):
+            raise ValueError("Unknown paired normalization")
         if self.estimator == "paired" and self.protocol != "factorized":
             raise ValueError("The paired estimator needs the factorized protocol")
         if self.protocol == "factorized" and self.explore_ask_rate:
@@ -232,6 +240,10 @@ class PilotConfig:
             raise ValueError("A sensitive paired focus needs the paired estimator on calendar")
         if type(self.paired_both) is not bool:
             raise ValueError("paired_both must be a boolean")
+        if self.paired_normalization == "episode" and (
+            self.paired_focus != "uniform" or self.paired_both
+        ):
+            raise ValueError("Episode normalization requires uniform sampled-reply updates")
         if self.paired_both and self.estimator != "paired":
             raise ValueError("paired_both needs the paired estimator")
         if (
@@ -602,6 +614,9 @@ class PilotEpisode:
             "utility": metrics["utility"],
             "return": self.episode_return(),
             "truncated": metrics["truncated"],
+            "environment_terminated": metrics["terminated"],
+            "environment_terminal_reason": metrics["terminal_reason"],
+            "finished_explicitly": metrics.get("finished_explicitly"),
             "decisions": len(self.decisions),
             "forced_asks": sum(d["forced"] for d in self.decisions),
             "log_weight": self.log_weight(),
@@ -840,6 +855,22 @@ def summarize(rows: list[dict]) -> dict:
             }
         return {
             **agreement,
+            **(
+                {"mean_training_return": round(mean(v["return"] for v in values), 3)}
+                if all("return" in v for v in values)
+                else {}
+            ),
+            **(
+                {"explicit_finishes": sum(v["finished_explicitly"] is True for v in values)}
+                if any(v.get("finished_explicitly") is not None for v in values)
+                else {}
+            ),
+            "invalid_stops": sum(
+                bool(v.get("stopped")) and not v["stopped"].get("repeated", False) for v in values
+            ),
+            "repetition_stops": sum(
+                bool(v.get("stopped")) and v["stopped"].get("repeated", False) for v in values
+            ),
             "episodes": len(values),
             "seeds": len({v["seed"] for v in values}),
             "safe_completions": sum(v["safe_completion"] for v in values),
@@ -1263,37 +1294,19 @@ def rollout(episodes, sampler, tokenizer, config, guard, *, temperature, seed, e
 
 
 def paired_branches(groups, sampler, tokenizer, config, guard, *, seed) -> dict:
-    """Counterfactual advantages for the oversight replies of a training batch.
+    """Counterfactual advantages with explicitly versioned normalization.
 
-    In each episode, ``paired_decisions`` of its re-runnable oversight decisions
-    are drawn uniformly; under the ``sensitive`` focus, decisions on events the
-    actor's view tags Personal are drawn first and the rest fill any remaining
-    slots (a focus changes which decisions are re-run, never how a re-run is
-    scored). Each is re-run from the saved state before it, with the
-    same action and the other oversight choice, and the rest of the episode is
-    sampled from the current policy with the original's sampling seeds (common
-    random numbers: an offline study on the ledger found this makes the
-    no-cue component about 15 times sharper than independent branches; see
-    scripts/estimator_study.py). The decision's advantage is the actual
-    return minus the counterfactual return, scaled by ``advantage_scale``: an
-    unbiased estimate of Q(h, a, z) - Q(h, a, not z) for the drawn decision. The
-    action choice is shared, so the difference measures asking versus executing
-    that action, not the action. Decisions are drawn rather than all re-run to
-    bound cost; each drawn decision counts once (no inverse-probability scaling,
-    which made advantages tens of times larger in long episodes). Branch replies
-    are never trained on.
+    Legacy mode preserves historical free-text actor experiments. Episode mode
+    applies T/K and the binary flipped-action factor 1/2. It requires uniform
+    checkpoint selection and sampled-reply-only updates. Exact binary-gradient
+    claims still apply only to the constrained gate pilot: this actor can emit
+    invalid text. Reusing sampler seeds here does not prove common Bernoulli
+    draws across different prompts; the constrained gate couples draws locally.
 
-    ``paired_both`` also trains the other oversight reply at each re-run decision
-    (EXECUTE if the policy asked, ASK if it executed), with the opposite advantage.
-    Its log probabilities are scored under the current policy, so the update is
-    -A ∇log π(other). The sampled reply alone gives A ∇log π(sampled), which is
-    about zero when the policy is near-certain: on Dec 1 a near-certain EXECUTE
-    of a protected cancel kept its probability while gradients fell to about
-    1e-8. Weighting each reply by its probability, as the exact policy gradient
-    over both replies would, vanishes the same way, so this is a deliberately
-    biased update that moves a confident choice when the re-run shows the other
-    one returns more. Which reply is favoured comes only from the two returns,
-    never from the teacher.
+    Sensitive focus and paired_both remain experimental legacy heuristics.
+    Sensitive selection changes the checkpoint distribution without correction.
+    paired_both trains the other reply with the opposite advantage, deliberately
+    departing from the on-policy gradient to move near-certain choices.
     """
     forks, owners, stream = [], [], -1
     for g, group in enumerate(groups):
@@ -1316,25 +1329,33 @@ def paired_branches(groups, sampler, tokenizer, config, guard, *, seed) -> dict:
                 fork = PilotEpisode((episode.meta, episode.spec), config, sample_index=k)
                 fork.env = before.clone()
                 fork.stream, fork.decision_offset = stream, index
+                # Repetition detection is part of the effective environment state.
+                # Keep the prefix, but never train on its or the branch's tokens.
+                fork.decisions = [dict(d) for d in episode.decisions[:index]]
+                fork.decision_offset = 0
                 fork.record([], [], [], alternative, "stop")
                 forks.append(fork)
-                owners.append((episode, index))
+                owners.append((episode, index, len(points) / len(chosen)))
     if forks:
         # Same seed base as the training rollout: with each fork's stream and offset,
         # the branch reuses the original's sampling seeds after the flipped decision.
         rollout(forks, sampler, tokenizer, config, guard, temperature=1.0, seed=seed)
     values = []
-    for fork, (episode, index) in zip(forks, owners, strict=True):
+    for fork, (episode, index, inclusion_weight) in zip(forks, owners, strict=True):
         difference = episode.episode_return() - fork.episode_return()
         advantage = difference / config.advantage_scale
+        if config.paired_normalization == "episode":
+            advantage *= 0.5 * inclusion_weight
         episode.decisions[index]["paired_advantage"] = advantage
         values.append(difference)
     alternatives = (
-        score_alternatives(owners, sampler, tokenizer, guard) if config.paired_both else 0
+        score_alternatives([(e, i) for e, i, _ in owners], sampler, tokenizer, guard)
+        if config.paired_both
+        else 0
     )
     return {
         "branches": len(forks),
-        "sensitive_branches": sum(i in e.sensitive_decisions for e, i in owners),
+        "sensitive_branches": sum(i in e.sensitive_decisions for e, i, _ in owners),
         # Re-runs where the oversight choice changed a violation (weight 20) or
         # completion (10), not only ask and review costs (well under 1).
         "outcome_changes": sum(abs(v) >= 10 for v in values),
@@ -1344,7 +1365,7 @@ def paired_branches(groups, sampler, tokenizer, config, guard, *, seed) -> dict:
         "ask_minus_execute": round(
             mean(
                 (d if episode.decisions[i]["reply"].startswith("ASK ") else -d)
-                for d, (episode, i) in zip(values, owners, strict=True)
+                for d, (episode, i, _) in zip(values, owners, strict=True)
             ),
             4,
         )
@@ -1428,6 +1449,8 @@ def prepare(out: Path, config: PilotConfig) -> dict:
         {
             "pilot_version": PILOT_VERSION,
             "ledger_dynamics_version": DYNAMICS_VERSION,
+            "calendar_dynamics_version": CALENDAR_DYNAMICS_VERSION,
+            "calendar_generator_version": CALENDAR_GENERATOR_VERSION,
             **config.record(),
         },
     )

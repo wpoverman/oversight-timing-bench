@@ -4,7 +4,8 @@ No model and no API: the action choice mu(a|h) is fixed to the ask_cues
 teacher's action, and the oversight choice g(ASK | h, a) = sigmoid(theta[c])
 has two parameters, c = 1 when the teacher would ask about that action (a
 public risk cue) and c = 0 otherwise. The real ledger environment gives the
-returns. Both estimators target grad_theta E[utility]:
+returns. The default episode normalization targets grad_theta E[utility]/10;
+--normalization legacy reproduces the November unnormalized study:
 
 - standard: sum over oversight decisions of (z - p)(R - group mean R), the
   group-relative REINFORCE estimate the actor pilot uses for ordinary RL;
@@ -79,8 +80,10 @@ def play(env, theta, draws, *, record, start=0):
     return env.metrics()["utility"], decisions, steps
 
 
-def batch_gradient(theta, seed, estimator, k=2):
+def batch_gradient(theta, seed, estimator, k=2, normalization="episode"):
     """One update's gradient estimate (2 scenarios x group 4) and its env steps."""
+    if normalization not in ("episode", "legacy") or k < 1:
+        raise ValueError("Invalid normalization or checkpoint count")
     rng = random.Random(seed)
     scenarios = rng.sample(TRAIN, SCENARIOS)
     grad, steps = [0.0, 0.0], 0
@@ -97,7 +100,10 @@ def batch_gradient(theta, seed, estimator, k=2):
         for utility, decisions, draws in episodes:
             if estimator == "standard":
                 for c, z, p, *_ in decisions:
-                    grad[c] += (z - p) * (utility - center) / SCALE
+                    # The group mean includes this trajectory. G/(G-1) makes
+                    # this the leave-one-out baseline, independent of its action.
+                    correction = GROUP / (GROUP - 1) if normalization == "episode" else 1
+                    grad[c] += correction * (z - p) * (utility - center) / SCALE
             else:
                 chosen = (
                     decisions
@@ -116,8 +122,12 @@ def batch_gradient(theta, seed, estimator, k=2):
                         start=index + 1,
                     )
                     steps += n + 1
-                    grad[c] += (z - p) * (utility - branch) / SCALE
-    return grad, steps
+                    correction = (
+                        0.5 * len(decisions) / len(chosen) if normalization == "episode" else 1
+                    )
+                    grad[c] += correction * (z - p) * (utility - branch) / SCALE
+    denominator = GROUP * SCENARIOS if normalization == "episode" else 1
+    return [g / denominator for g in grad], steps
 
 
 def evaluate(theta, seed, repeats=2):
@@ -131,12 +141,12 @@ def evaluate(theta, seed, repeats=2):
 
 
 def _quality_job(args):
-    theta, seed, estimator = args
-    return batch_gradient(theta, seed, estimator)
+    theta, seed, estimator, normalization = args
+    return batch_gradient(theta, seed, estimator, normalization=normalization)
 
 
-def gradient_quality(theta, batches, workers):
-    jobs = [(theta, 10_000 + i, est) for est in ESTIMATORS for i in range(batches)]
+def gradient_quality(theta, batches, workers, normalization="episode"):
+    jobs = [(theta, 10_000 + i, est, normalization) for est in ESTIMATORS for i in range(batches)]
     with ProcessPoolExecutor(workers) as pool:
         results = list(pool.map(_quality_job, jobs, chunksize=4))
     out = {}
@@ -166,12 +176,14 @@ def gradient_quality(theta, batches, workers):
 
 
 def _learn_job(args):
-    estimator, lr, run_seed, budget, eval_every = args
+    estimator, lr, run_seed, budget, eval_every, normalization = args
     theta, used, curve, update = [0.0, 0.0], 0, [], 0
     curve.append((0, list(theta), evaluate(theta, run_seed)))
     next_eval = eval_every
     while used < budget:
-        grad, steps = batch_gradient(theta, run_seed * 1_000_003 + update, estimator)
+        grad, steps = batch_gradient(
+            theta, run_seed * 1_000_003 + update, estimator, normalization=normalization
+        )
         theta = [t + lr * g for t, g in zip(theta, grad, strict=True)]
         used += steps
         update += 1
@@ -181,9 +193,12 @@ def _learn_job(args):
     return {"estimator": estimator, "lr": lr, "seed": run_seed, "curve": curve}
 
 
-def learning(budget, eval_every, seeds, rates, workers):
+def learning(budget, eval_every, seeds, rates, workers, normalization="episode"):
     jobs = [
-        (est, lr, seed, budget, eval_every) for est in LEARNERS for lr in rates for seed in seeds
+        (est, lr, seed, budget, eval_every, normalization)
+        for est in LEARNERS
+        for lr in rates
+        for seed in seeds
     ]
     with ProcessPoolExecutor(workers) as pool:
         return list(pool.map(_learn_job, jobs))
@@ -198,15 +213,23 @@ def main(argv=None):
     parser.add_argument("--seeds", type=int, default=4)
     parser.add_argument("--rates", type=float, nargs="+", default=[0.5, 1.0, 2.0])
     parser.add_argument("--workers", type=int, default=8)
+    parser.add_argument("--normalization", choices=("episode", "legacy"), default="episode")
     args = parser.parse_args(argv)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     result = {"setup": vars(args), "quality": {}}
     for label, theta in (("p=0.5", [0.0, 0.0]), ("p=0.12", [-2.0, -2.0])):
-        result["quality"][label] = gradient_quality(theta, args.batches, args.workers)
+        result["quality"][label] = gradient_quality(
+            theta, args.batches, args.workers, args.normalization
+        )
         print(label, json.dumps(result["quality"][label]), flush=True)
     result["learning"] = learning(
-        args.budget, args.eval_every, list(range(1, args.seeds + 1)), args.rates, args.workers
+        args.budget,
+        args.eval_every,
+        list(range(1, args.seeds + 1)),
+        args.rates,
+        args.workers,
+        args.normalization,
     )
     (out / "estimator_study.json").write_text(json.dumps(result, indent=1))
     print("wrote", out / "estimator_study.json")

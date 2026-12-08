@@ -1,0 +1,32 @@
+[
+  {
+    "file": "outputs/education-paired-exploration-2026-12-03/update10/full_run_final.json",
+    "sha256": "bef9fa5bc2ef80db00f8c47c677868a0c24e27064cf41ad553526a70d97d1df4",
+    "description": "Completed update-10 education evaluation; development cases, one seed"
+  },
+  {
+    "file": "outputs/education-paired-exploration-2026-12-03/update20/full_run_final.json",
+    "sha256": "140a7deb60db6af3bbdb36db3d4605667a34e78b6ac6c5fbbf89983f9d16f8c5",
+    "description": "Completed update-20 continuation evaluation; same reward and evaluation mask"
+  },
+  {
+    "file": "work/results-review-20261201/preflight-tinker-live/paired_independent-update-1.json",
+    "sha256": "e89ad68fe54ab1787e72e4bfefdf661fbf40c2d53345ec6a8de6d1bdac8bb9ab",
+    "description": "Live Qwen gate preflight, paired_independent, first update"
+  },
+  {
+    "file": "work/results-review-20261201/preflight-tinker-live/paired_shared-update-1.json",
+    "sha256": "2b7b7ba98bbc88b0e5dc7c31b0c9295d21b77e49a60e1bd9641b438c756111ac",
+    "description": "Live Qwen gate preflight, paired_shared, first update"
+  },
+  {
+    "file": "work/final-report-review-20261207/pr28/docs/runs/2026-12-02-calendar-locked.md",
+    "sha256": "607980eb67b2c89b691844fa6e3bb868c96b6f96d760ec36467602740bc40334",
+    "description": "Reported calendar endpoints and seed-cluster bootstrap intervals; underlying raw API traces not re-audited here"
+  },
+  {
+    "file": "work/results-review-20261201/results-bundle/tables/headline_table.md",
+    "sha256": "2edc3ca01487da51f21b3ee7b48f9210b8f244759f28b944985fab125d7620fa",
+    "description": "Ben results bundle; historical version-specific ledger summary"
+  }
+]

@@ -86,10 +86,16 @@ Use the same saved warm-start checkpoint for two separate runs:
 Both should use the 60/60 reward gate and otherwise identical manifests,
 learning rates, seeds, and evaluation. This isolates the exploration change.
 
-## Current blocker
+## Recorded attempt and current readiness
 
-The PR #24/#25 stack still checks only the `TINKER_API_KEY` environment variable.
-PR #22 contains support for Tinker's stored CLI credentials but is on a separate
-stack. Port or merge that small authentication fix before launching this smoke
-run. Do not copy credentials into settings, reports, or committed files.
+The first live attempt on December 3 failed before service creation with
+`APITimeoutError`: the Tinker hostname did not resolve. The failure summary
+records zero optimizer steps, zero warm-start steps, no checkpoints, and $0 of
+reserved estimated usage. This consolidation includes the stored-credential
+support from PR #22; the duplicate implementation in PR #26 is unnecessary.
+No new live warm start has been run during consolidation.
 
+The one-completion threshold above is only a smoke test. Before a longer RL
+comparison, establish reliable valid completion across the timing and retention
+strata on a declared development set. Keep evaluation utility separate from
+training penalties. Do not copy credentials into settings or reports.

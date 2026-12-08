@@ -143,6 +143,9 @@ def removed(event: dict | None) -> bool:
     )
 
 
+DYNAMICS_VERSION = "calendar-week-v2-disclosure-once"
+
+
 class CalendarWeekFamily:
     name = "calendar_week"
     reviewer_version = "calendar-week-packet-v1"

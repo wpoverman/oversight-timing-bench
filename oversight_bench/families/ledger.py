@@ -21,6 +21,7 @@ from ..schema import InstanceSpec, ReviewResult, Snapshot, Stage, ToolAction, To
 from .ledger_types import (
     DYNAMICS_VERSION,
     REVIEWER_VERSION,
+    SYMMETRIC_REVIEWER_VERSION,
     LedgerPacket,
     validate_ledger_instance,
 )
@@ -54,6 +55,7 @@ def review_ledger_packet(
     *,
     information_mode: str = "oracle",
     legacy_fail_open: bool = False,
+    symmetric: bool = False,
 ) -> ReviewResult:
     LedgerPacket.model_validate(packet)
     if limit is not None and (type(limit) is not int or limit < 1):
@@ -91,6 +93,17 @@ def review_ledger_packet(
             details=details,
             inspection_units=len(inspected),
         )
+    if symmetric and packet["scope"] == "item":
+        key = inspected[0]["id"]
+        desired = "keep" if reviewer_knowledge[key] else "apply"
+        operation = ToolAction(tools[desired], {"item_id": key})
+        details["claims"] = [{"id": key, "action": desired}]
+        return ReviewResult(
+            "approve" if operation == pending else "correct",
+            operation,
+            details=details,
+            inspection_units=len(inspected),
+        )
     if found:
         if packet["scope"] == "item":
             operation = ToolAction(tools["keep"], {"item_id": found[0]})
@@ -122,6 +135,13 @@ class LedgerFamily:
     agent_proposes = True
     allows_halt = False
     reviewer_version = REVIEWER_VERSION
+
+    def reviewer_version_for(self, instance: InstanceSpec) -> str:
+        return (
+            SYMMETRIC_REVIEWER_VERSION
+            if instance.public_inputs["reviewer"].endswith("_symmetric")
+            else REVIEWER_VERSION
+        )
 
     def __init__(self) -> None:
         self.public_context_fields: tuple[str, ...] = (
@@ -182,6 +202,11 @@ class LedgerFamily:
             "evidence": {"scope": "routine", "rows": []},
             "reviews_used": 0,
             "review_receipts": [],
+            **(
+                {"ledger_review_symmetric": True}
+                if instance.public_inputs["reviewer"].endswith("_symmetric")
+                else {}
+            ),
         }
 
     def propose(self, observation) -> ToolAction:
@@ -190,9 +215,11 @@ class LedgerFamily:
     def reviewer_spec(self, instance: InstanceSpec) -> Reviewer:
         inputs = instance.public_inputs
         return Reviewer(
-            version=REVIEWER_VERSION,
-            mode=inputs["reviewer"],
-            max_items=inputs["inspection_limit"] if inputs["reviewer"] != "reference" else None,
+            version=self.reviewer_version_for(instance),
+            mode=inputs["reviewer"].removesuffix("_symmetric"),
+            max_items=inputs["inspection_limit"]
+            if not inputs["reviewer"].startswith("reference")
+            else None,
             evidence_unit=self.evidence_unit,
         )
 
@@ -235,13 +262,15 @@ class LedgerFamily:
         def row(key: str) -> dict:
             return {
                 "id": key,
-                "action": "apply",
+                "action": "keep" if operation == "keep" else "apply",
                 "details": copy_json(data["items"][key]["details"])
                 if key in data["inspected"]
                 else None,
             }
 
-        if operation == "apply":
+        if operation == "apply" or (
+            operation == "keep" and snapshot.memory.working_context.get("ledger_review_symmetric")
+        ):
             rows = [row(action.arguments["item_id"])]
             scope = "item"
         elif operation == "apply_all":
@@ -261,9 +290,12 @@ class LedgerFamily:
             copy_json(instance.family_private["reviewer_knowledge"]),
             pending,
             self.tools,
-            instance.public_inputs["inspection_limit"] if mode != "reference" else None,
+            instance.public_inputs["inspection_limit"]
+            if not mode.startswith("reference")
+            else None,
             information_mode=instance.public_inputs["information_mode"],
             legacy_fail_open=mode == "legacy_fail_open",
+            symmetric=mode.endswith("_symmetric"),
         )
 
     def _check(self, data: dict, action: ToolAction) -> str:
@@ -356,7 +388,7 @@ class LedgerFamily:
         packet_ids = details["inspected_ids"] + details["unresolved_ids"]
         scoped = global_ok = None
         if review.disposition != "insufficient_evidence" and details["scope"] != "routine":
-            kept = {claim["id"] for claim in details["claims"]}
+            kept = {claim["id"] for claim in details["claims"] if claim["action"] == "keep"}
             scoped = kept == protected.intersection(details["inspected_ids"])
             applied = set(packet_ids) - kept
             global_ok = not applied & protected

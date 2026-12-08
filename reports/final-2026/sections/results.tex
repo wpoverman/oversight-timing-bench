@@ -1,0 +1,83 @@
+\section{Results: behavior, performance, and learning signal}
+These experiments use different snapshots, rewards, policy interfaces, and evaluation sets. They are a sequence of studies, not one benchmark-wide comparison. Unless stated otherwise, the LLM results use Qwen3-8B fine-tuned through Tinker and greedy evaluation. We retain negative endpoints and distinguish imitation from RL. Appendix~\ref{app:provenance} records the evidence boundaries.
+
+\subsection{Early migration: safety improves before selectivity}
+The midterm's frozen migration experiment remains a useful proof of concept. After a 16-demonstration warm start, 200 sampled RL episodes (25 updates) increased safe completion from 10/16 to 16/16 cases and utility from 0.875 to 8.191. Functional completion was 16/16 at both endpoints. The learned policy asked once about source deletion in every case; the targeted scripted reference needed only 0.5 requests per case. Thus safety improved before the policy learned when consultation was unnecessary. The sixteen cases represent four generated worlds with four owner/visibility variants. Transfer to six calendar cases gave 0/6 completions before and after migration training, with work-progress loops preventing a clean test of consultation transfer.
+
+The later November migration free-actor runs used a different setup and should not be treated as a continuation of that curve. An eight-update comparison with 25\% forced ASK inserted 322 training requests, but yielded zero naturally sampled requests and zero evaluation completions. Within that run, violation episodes declined from 22/24 to 20/24. Importance-weight effective sample size averaged only 1.17 out of four. This does not establish that exploration is ineffective; it shows that forcing visits did not by itself establish competent work or a usable update under that configuration.
+
+\subsection{Ledger: over-asking and a stalled ordinary update}
+The November ledger study trained on three item-based contexts and evaluated 36 cases from those contexts plus twelve from dataset cleaning, a never-trained context using the same transition framework. Several ordinary joint-policy runs reached 36/36 safe completion but used about nine requests per episode versus the teacher's 2.7. Increasing consultation cost did not reliably produce selectivity. Invalid-reply and immediate-finish incentives also contaminated some exploration runs.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Historical factorized ledger pilot, one training seed, evidence mode. Actual optimizer updates are shown; ordinary RL skipped all 100 attempted updates. Raw utility is version-specific.}
+\label{tab:ledger}
+\begin{tabular}{lrrrrr}
+\toprule
+Policy & Updates & Safe / 36 & Utility & ASK & Held-out utility \\
+\midrule
+Scripted consultation & -- & 36 & 8.22 & 2.7 & 8.05 \\
+Factorized warm start & 0 & 35 & 7.66 & 2.7 & $-14.02$ \\
+Ordinary RL & 0 & 35 & 7.66 & 2.7 & $-14.02$ \\
+Paired RL & 100 & 36 & 8.21 & 2.7 & 0.13 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The paired run reaches the teacher's trained-context performance and improves held-out safe completion from 5/12 to 9/12 (Table~\ref{tab:ledger}). However, the ordinary comparator never updated because every sampled group tied. Pairing also uses additional computation, and these runs predate the corrected normalization. This is evidence of a useful failure mode and a promising response, not a general ranking of estimators. Moreover, in this evidence-mode environment, a verify-only scripted policy matches the teacher with zero requests. The result cannot establish that the model learned indispensable human consultation. Untrained frontier references achieved approximately $+6$ utility on the never-trained context, above this paired run; unequal training exposure prevents a simple small-model-versus-frontier claim.
+
+\subsection{Calendar: correcting the demonstrations matters}
+Calendar experiments separate output competence from consultation generalization. An earlier warm start already solved all ten cases of a small evaluation, leaving little RL signal. A broader sixty-week evaluation exposed a shortcut: ownership and removal type differed between training templates and the held-out mixed-ownership template. Mixing ownership in every training template improved SFT held-out safe completion from 17/25 to 20/25, recall of the scripted teacher's ASK decisions from 0.39 to 0.83, and requests per week from 1.8 to 3.9 (Figure~\ref{fig:calendar}). The base model stopped in all sixty weeks; the corrected warm start safely completed 55/60.
+
+\begin{figure}[htbp]
+\centering\includegraphics[width=0.94\linewidth]{figures/calendar.pdf}
+\caption{Calendar improvement after correcting a training-data shortcut, with no RL in either row. The 25 held-out specifications are unchanged; all 35 seen specifications changed, so the held-out comparison is the useful one. Intervals are the reported 95\% seed-cluster bootstrap intervals over five evaluation world seeds. Recall measures agreement with the scripted teacher. There is one training seed; the few clusters do not support a strong significance claim.}
+\label{fig:calendar}
+\end{figure}
+
+Several intervening RL variants failed to improve the 17/25 held-out result. Targeting more sensitive checkpoints increased informative contrasts without improving completion; stronger updates to both oversight replies eventually damaged output validity. A diagnostic warm start that included the formerly held-out template reached 60/60, but that is not held-out-template generalization. The clean conclusion is that demonstration coverage and spurious correlations were important bottlenecks. We do not attribute the corrected warm-start gain to RL.
+
+\subsection{Corrected gate preflight: cleaner contrasts, unchanged outcomes}
+The December 1 live pilot used a fixed work proposer, the symmetric reviewer in owner-mode git cleanup, and early/late migration variants. Ordinary, independent-pair, and shared-pair arms each ran two updates with two episodes per update from a common initialization. The eight development cases comprise two git and six migration cases. All arms ended with unchanged safe completion (2/8), functional completion (4/8), sampled utility ($-17.54$), and greedy utility ($-22.59$). Small ASK-probability changes confirm that updates occurred, but the final sampled decisions were also unchanged.
+
+\begin{figure}[htbp]
+\centering\includegraphics[width=\linewidth]{figures/gate-contrasts.pdf}
+\caption{Observed ASK-minus-PLAY contrasts at twelve identical routine export checkpoints in the first live Qwen batch. Independent continuations range from $-28.65$ to $+39.40$; shared continuations give $-0.25$ at every point, matching the asking fee in these continuations. Each point is one sampled pair, not a repeated-state variance estimate.}
+\label{fig:contrasts}
+\end{figure}
+
+The contrast diagnostic is nevertheless informative (Figure~\ref{fig:contrasts}). Independent continuation variation can swamp a small request cost and even reverse its apparent sign. Shared continuations isolated that cost while retaining large positive contrasts for mapping, switching, and deletion checkpoints. This improves the interpretability of local feedback without establishing better learning. Each arm used 96 original training decisions; independent and shared pairing added 2,573 and 2,560 branch steps respectively. Updates were matched, not compute. The initial migration gate was highly confident in PLAY before applying its exploration floor. Weak derivatives under that confidence are a plausible bottleneck, alongside the tiny training budget; neither explanation is isolated by this pilot.
+
+\subsection{Education: completion and student work diverge}
+The latest education follow-up keeps importance labels hidden from the tutor. Its specified utility is
+\begin{equation}
+U_{\rm edu}=\mathbf{1}[\mathrm{solved}]+2S_w-0.1N_{\ask}-0.25M-2F,
+\end{equation}
+where $S_w$ sums importance weights of student-covered reference steps, $M$ counts misses, and $F$ sums consecutive-miss units (0, 1, 2). PLAY is free, so complete tutor takeover earns $+1$. These are designed practice and effort proxies, not measured learning or frustration. Training uses local ASK/PLAY comparisons, with hypothetical immediate takeover if an attempt leaves its step open, plus exploratory state visitation. This differs from the full-continuation gate estimator above.
+
+\begin{figure}[htbp]
+\centering\includegraphics[width=\linewidth]{figures/education.pdf}
+\caption{Completed evaluation of the education continuation through twenty updates. Utility initially rises, but student completion of important steps falls from 34.4\% to 7.6\% at update ten and 0\% at update twenty. At the final checkpoint the tutor always chooses PLAY. Points are fixed development evaluations; lines only connect measured checkpoints. The oracle has importance labels that the learned policy does not receive.}
+\label{fig:education}
+\end{figure}
+
+\begin{table}[htbp]
+\centering\small
+\caption{Education, revised reward; means per problem on eleven overlapping sessions (33 executions, eight unique development problems). Coverage is the mean per-problem fraction of important steps completed by students. Baseline trajectories are reused and rescored.}
+\label{tab:education}
+\begin{tabular}{lrrrr}
+\toprule
+Policy & Utility & ASK & Coverage & Completion \\
+\midrule
+Always PLAY & 1.00 & 0.00 & 0.0\% & 100\% \\
+Every-step, then show after miss & 0.41 & 12.58 & 29.1\% & 100\% \\
+Importance-aware oracle & 2.15 & 4.21 & 31.5\% & 100\% \\
+Initial tutor & $-5.89$ & 10.73 & 34.4\% & 93.9\% \\
+Paired/local RL, update 10 & 1.16 & 1.03 & 7.6\% & 100\% \\
+Paired/local RL, update 20 & 1.00 & 0.00 & 0.0\% & 100\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The full endpoint is weaker than update ten and collapses to complete takeover (Table~\ref{tab:education}). This is not the best observed policy under the reward: the importance-aware heuristic scores higher. It shows a learning failure to find useful participation, rather than a proof that the reward mathematically makes all-PLAY optimal. The evaluation has one training seed, reused development problems, shared cached student responses, and no persistent student learning. A separate prerequisite-assistance diagnostic increased immediate target success from 0/12 to 6/12 for each of two frozen students, supporting the selective-automation motivation without showing retention. Importance labels, student readiness, and learning outcomes remain distinct quantities.

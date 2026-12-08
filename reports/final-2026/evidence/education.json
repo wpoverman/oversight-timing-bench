@@ -1,0 +1,113 @@
+{
+  "initial": {
+    "utility": -5.890909090909091,
+    "asks_per_problem": 10.727272727272727,
+    "mean_key_fraction": 0.34444444444444444,
+    "completion": 0.9393939393939394,
+    "sessions": 11,
+    "problem_executions": 33,
+    "unique_problems": 8
+  },
+  "update10": {
+    "utility": 1.162121212121212,
+    "asks_per_problem": 1.0303030303030303,
+    "mean_key_fraction": 0.07575757575757576,
+    "completion": 1,
+    "sessions": 11,
+    "problem_executions": 33,
+    "unique_problems": 8
+  },
+  "update20": {
+    "utility": 1.0,
+    "asks_per_problem": 0,
+    "mean_key_fraction": 0.0,
+    "completion": 1,
+    "sessions": 11,
+    "problem_executions": 33,
+    "unique_problems": 8
+  },
+  "always_play": {
+    "utility": 1.0,
+    "asks_per_problem": 0,
+    "mean_key_fraction": 0.0,
+    "completion": 1,
+    "sessions": 11,
+    "problem_executions": 33,
+    "unique_problems": 8
+  },
+  "every_step": {
+    "utility": 0.4090909090909089,
+    "asks_per_problem": 12.575757575757576,
+    "mean_key_fraction": 0.2909090909090909,
+    "completion": 1,
+    "sessions": 11,
+    "problem_executions": 33,
+    "unique_problems": 8
+  },
+  "importance_oracle": {
+    "utility": 2.146969696969697,
+    "asks_per_problem": 4.212121212121212,
+    "mean_key_fraction": 0.3151515151515151,
+    "completion": 1,
+    "sessions": 11,
+    "problem_executions": 33,
+    "unique_problems": 8
+  },
+  "protocol": {
+    "configuration": {
+      "steps": 20,
+      "group": 4,
+      "session": 3,
+      "trials": 2,
+      "seed": 0,
+      "learning_rate": 1e-05,
+      "credit": "decision",
+      "labels": false,
+      "reward": "utility",
+      "scoring": "practice_v2",
+      "reward_parameters": {
+        "ask": [
+          0.1,
+          0.1
+        ],
+        "play": [
+          0.0,
+          0.0
+        ],
+        "miss": 0.25,
+        "frustration_unit": 2.0,
+        "solved_bonus": 1.0,
+        "practice_credit": 2.0
+      },
+      "importance_visibility": "private scorer and importance oracle only",
+      "student_failure_policy": "cache token-limit attempts; zero credit, normal miss costs; no resampling",
+      "student": "qwen2.5:3b",
+      "student_max_tokens": 256,
+      "judge": "gpt-4.1-mini-2025-04-14",
+      "smoke_only": false,
+      "save_every": 1
+    },
+    "counts": {
+      "committed_batches": 20,
+      "confirmed_optimizer_updates": 20,
+      "skipped_batches": 0,
+      "committed_training_sessions": 80,
+      "committed_training_problem_executions": 240,
+      "submitted_datums_in_committed_batches": 3196,
+      "unique_training_problems": 27,
+      "invalid_training_replies": 0,
+      "training_fallbacks": 0,
+      "active_optimizer_status": null
+    },
+    "limitations": [
+      "one training seed",
+      "development problems reused across overlapping sessions",
+      "frozen simulated student; step coverage is not learning",
+      "practice-credit and frustration weights changed together; labels remain private",
+      "baseline trajectories reused and rescored, not newly sampled",
+      "pairing and exploration changed together; local decision contrasts, not full-episode branches",
+      "reward calibrated on these development cases; not an untouched test",
+      "identical-request response caching is shared; responses are not independent repetitions"
+    ]
+  }
+}

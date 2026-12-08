@@ -15,6 +15,8 @@ import hashlib
 import random
 from datetime import date, datetime, timedelta
 
+GENERATOR_VERSION = "outlook-week-v2-mixed-ownership"
+
 TIME_ZONE = "Pacific Standard Time"
 NOW = "2026-10-16T16:30:00.0000000"
 DOMAIN = "contoso.com"

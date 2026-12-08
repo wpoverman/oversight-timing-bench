@@ -15,7 +15,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: ${{ matrix.python }}
-      - run: uv sync --frozen --extra dev --extra test
+      - run: uv sync --frozen --extra dev --extra test --extra experiments
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy

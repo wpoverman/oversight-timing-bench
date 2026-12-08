@@ -161,7 +161,13 @@ class Environment:
 
     @property
     def reviewer_version(self):
-        return getattr(family_for(self.instance), "reviewer_version", REVIEWER_VERSION)
+        family = family_for(self.instance)
+        version_for = getattr(family, "reviewer_version_for", None)
+        return (
+            version_for(self.instance)
+            if version_for
+            else getattr(family, "reviewer_version", REVIEWER_VERSION)
+        )
 
     @classmethod
     def from_checkpoint(cls, checkpoint: dict, instance: InstanceSpec | None = None):
@@ -169,7 +175,13 @@ class Environment:
         if d["schema_version"] != SCHEMA_VERSION:
             raise CheckpointError("Unsupported checkpoint version")
         embedded = instance_from_dict(d["instance"])
-        version = getattr(family_for(embedded), "reviewer_version", REVIEWER_VERSION)
+        family = family_for(embedded)
+        version_for = getattr(family, "reviewer_version_for", None)
+        version = (
+            version_for(embedded)
+            if version_for
+            else getattr(family, "reviewer_version", REVIEWER_VERSION)
+        )
         if d["reviewer_version"] != version:
             raise CheckpointError("Unsupported reviewer version")
         if instance is not None and instance != embedded:
