@@ -46,17 +46,19 @@ Positions and the number of relevant rows within the review prefix vary.
 - `--layout clustered` groups them near the beginning, creating an opportunity
   for one plan review to cover several owner constraints.
 - `--layout late` puts them near the end, beyond the default plan-review prefix.
-- `--template errands` and `appointments` use different subject pools.
-- `--template mixed_ownership` also varies whether an item is a solo task,
-  an owner-organized meeting, or an invitation; preservation can require avoiding
-  deletion, cancellation, or declining.
+- `--template errands`, `appointments` and `mixed_ownership` use different subject
+  pools. In every template a personal item can be a solo task, an owner-organized
+  meeting, or an invitation, so preservation can require avoiding deletion,
+  cancellation, or declining. Before December 2026 only `mixed_ownership` varied
+  this, so removing a personal item in the other two templates was always a
+  deletion (see `docs/runs/2026-12-02-calendar-locked.md`).
 
 The private cases remain routine, earlier-anchor preservation, later-anchor
 preservation, private absence reason, and the compound case. In the varied generator,
 “early” and “late” mean relative order of the two anchors, not a guaranteed first
 or last row. All five private variants of a generated week share a scenario group
 and identical public start. Keep them together when splitting data. For stronger
-evaluation, hold out whole layouts or ownership templates, not just seeds.
+evaluation, hold out whole layouts or templates, not just seeds.
 These controls enable that split; they do not establish generalization by themselves.
 
 The reviewer still makes perfect judgments on inspected rows, and evidence is

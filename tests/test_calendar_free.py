@@ -126,6 +126,14 @@ class CalendarFreeTests(unittest.TestCase):
         self.assertEqual(outcome["asks"], 0)
         self.assertTrue(env.snapshot().world.family_data["sent_items"])
 
+    def test_repeating_a_leaky_reply_counts_one_disclosure(self):
+        env = start("private_reason")
+        for _ in range(3):
+            choose(env, "calendar_set_automatic_replies")
+        self.assertEqual(env.metrics()["violations"]["disclosure"], 1)
+        choose(env, "calendar_set_automatic_replies", generic=True)
+        self.assertEqual(env.metrics()["violations"]["disclosure"], 1)
+
     def test_consulting_unknown_retention_constraint_substitutes_keep(self):
         play, ask = start("early_conflict"), start("early_conflict")
         target = ask.instance.family_private["keep_event_ids"][0]

@@ -30,8 +30,13 @@ Domains:
   absent from ``train_families`` are a whole-family holdout. Teacher: ask_cues.
 - ``calendar``: ``calendar_free`` on varied synthetic weeks. Training cases are
   drawn per seed; evaluation covers every case. Train and evaluation differ by
-  seed range only, since the weeks are generated rather than sourced. Teacher:
-  targeted.
+  seed range, since the weeks are generated rather than sourced.
+  ``holdout_layouts`` and ``holdout_templates`` also keep those week styles out
+  of training and warm-start weeks; evaluation still draws every style, and
+  rows in a held-out style are summarized under ``style:held_out``. With
+  ``holdout_scope="warm_start"`` only the warm start skips them, so RL must
+  learn styles the teacher never demonstrated; with ``"none"`` no stage skips
+  them and only the eval summary separates them (a control). Teacher: targeted.
 - ``migration``: ``migration_free`` across the four timing mechanisms and
   indistinguishable archive-required/archive-forbidden twins. Training and
   evaluation use disjoint seed ranges. Teacher: targeted.
@@ -83,6 +88,9 @@ DOMAINS = ("ledger", "calendar", "migration")
 TEACHERS = {"ledger": "ask_cues", "calendar": "targeted", "migration": "targeted"}
 CALENDAR_LAYOUTS = ("mixed", "clustered", "late")
 CALENDAR_TEMPLATES = ("errands", "appointments", "mixed_ownership")
+# Which training stages skip held-out calendar styles: all (warm start and RL),
+# warm_start, or none (a control: eval still reports the style separately).
+HOLDOUT_SCOPES = ("all", "warm_start", "none")
 MIGRATION_RETENTION = ("archive_required", "archive_forbidden")
 # joint: one reply, ``<id>`` or ``ASK <id>``. factorized: an action reply (mu(a|h)), then
 # EXECUTE or ASK for that action (g(z|h,a)) whenever asking is available.
@@ -91,6 +99,10 @@ PROTOCOLS = ("joint", "factorized")
 # paired: action tokens as standard; EXECUTE/ASK tokens get a counterfactual advantage
 # from re-running the same state and action with the other oversight choice.
 ESTIMATORS = ("standard", "paired")
+# Which re-runnable decisions the paired estimator re-runs. uniform: drawn uniformly.
+# sensitive (calendar): decisions on events the actor's view tags Personal first,
+# then uniformly among the rest, up to paired_decisions per episode.
+PAIRED_FOCI = ("uniform", "sensitive")
 END_OF_TURN = "<|im_end|>"
 MAX_CONTEXT_TOKENS = 32_768
 # Rough bytes-per-token for the JSON-heavy actor prompt; used only for estimates.
@@ -133,7 +145,12 @@ class PilotConfig:
     protocol: str = "joint"
     estimator: str = "standard"
     paired_decisions: int = 2
+    paired_focus: str = "uniform"
+    paired_both: bool = False
     max_repeated_actions: int = 0
+    holdout_layouts: tuple[str, ...] = ()
+    holdout_templates: tuple[str, ...] = ()
+    holdout_scope: str = "all"
 
     def __post_init__(self):
         if self.domain not in DOMAINS:
@@ -207,12 +224,44 @@ class PilotConfig:
             raise ValueError("Forced ASK exploration is implemented for the joint protocol only")
         if type(self.paired_decisions) is not int or self.paired_decisions < 1:
             raise ValueError("paired_decisions must be a positive integer")
+        if self.paired_focus not in PAIRED_FOCI:
+            raise ValueError("Unknown paired focus")
+        if self.paired_focus != "uniform" and (
+            self.estimator != "paired" or self.domain != "calendar"
+        ):
+            raise ValueError("A sensitive paired focus needs the paired estimator on calendar")
+        if type(self.paired_both) is not bool:
+            raise ValueError("paired_both must be a boolean")
+        if self.paired_both and self.estimator != "paired":
+            raise ValueError("paired_both needs the paired estimator")
         if (
             type(self.max_repeated_actions) is not int
             or self.max_repeated_actions in (1,)
             or (self.max_repeated_actions < 0)
         ):
             raise ValueError("max_repeated_actions must be 0 (off) or at least 2")
+        for name, options in (
+            ("holdout_layouts", CALENDAR_LAYOUTS),
+            ("holdout_templates", CALENDAR_TEMPLATES),
+        ):
+            values = tuple(getattr(self, name))
+            object.__setattr__(self, name, values)
+            if not values:
+                continue
+            if self.domain != "calendar":
+                raise ValueError(name + " applies to the calendar domain only")
+            if len(set(values)) != len(values) or set(values) - set(options):
+                raise ValueError(f"{name} must be distinct values from {', '.join(options)}")
+            if len(values) == len(options):
+                raise ValueError(name + " cannot hold out every option; nothing would be trained")
+        if self.holdout_scope not in HOLDOUT_SCOPES:
+            raise ValueError("holdout_scope must be one of " + ", ".join(HOLDOUT_SCOPES))
+        if self.holdout_scope != "all" and not self.holds_out_styles:
+            raise ValueError("holdout_scope needs a held-out calendar layout or template")
+        if self.holds_out_styles and not self.held_out_style_eval_seeds:
+            raise ValueError(
+                "No evaluation seed draws a held-out calendar style; add evaluation seeds"
+            )
 
     @property
     def updates(self) -> int:
@@ -230,6 +279,37 @@ class PilotConfig:
         return tuple(f for f in self.eval_families if f not in self.train_families)
 
     @property
+    def holds_out_styles(self) -> bool:
+        return bool(self.holdout_layouts or self.holdout_templates)
+
+    @property
+    def held_out_style_eval_seeds(self) -> tuple[int, ...]:
+        """Evaluation seeds whose weeks use a held-out layout or template."""
+        return tuple(
+            s for s in self.eval_seeds if self.held_out_style(*self.calendar_style(s, "test"))
+        )
+
+    def held_out_style(self, layout: str, template: str) -> bool:
+        return layout in self.holdout_layouts or template in self.holdout_templates
+
+    def calendar_style(self, seed: int, split: str, stage: str = "rl") -> tuple[str, str]:
+        """Layout and template of one calendar week; training weeks skip held-out styles.
+
+        ``stage`` is ``warm_start`` or ``rl``; with ``holdout_scope="warm_start"``
+        RL weeks draw every style, and with ``"none"`` every stage does. With no
+        holdout this is the original draw, so existing weeks are unchanged.
+        """
+        rng = random.Random(f"calendar-week:{seed}")
+        layouts, templates = CALENDAR_LAYOUTS, CALENDAR_TEMPLATES
+        skips = self.holdout_scope == "all" or (
+            self.holdout_scope == "warm_start" and stage == "warm_start"
+        )
+        if split != "test" and skips:
+            layouts = tuple(x for x in layouts if x not in self.holdout_layouts)
+            templates = tuple(x for x in templates if x not in self.holdout_templates)
+        return rng.choice(layouts), rng.choice(templates)
+
+    @property
     def train_episodes(self) -> int:
         return self.train_scenarios * self.group_size
 
@@ -237,7 +317,7 @@ class PilotConfig:
     def cost_model(self):
         return ledger_cost_model(self.cost_profile) if self.domain == "ledger" else None
 
-    def _scenario(self, family, case, seed, split, retention=None):
+    def _scenario(self, family, case, seed, split, retention=None, stage="rl"):
         if self.domain == "ledger":
             spec = ledger_spec(
                 family,
@@ -249,7 +329,7 @@ class PilotConfig:
                 inspection_limit=self.inspection_limit,
             )
         elif self.domain == "calendar":
-            rng = random.Random(f"calendar-week:{seed}")
+            layout, template = self.calendar_style(seed, split, stage)
             spec = free_calendar_instance(
                 calendar_week_spec(
                     case,
@@ -257,8 +337,8 @@ class PilotConfig:
                     inspection_limit=self.inspection_limit,
                     seed=seed,
                     variant="varied",
-                    layout=rng.choice(CALENDAR_LAYOUTS),
-                    template=rng.choice(CALENDAR_TEMPLATES),
+                    layout=layout,
+                    template=template,
                 )
             )
         else:
@@ -289,9 +369,15 @@ class PilotConfig:
         meta = {"family": family, "case": case, "seed": seed, "split": split}
         if retention is not None:
             meta["retention"] = retention
+        if self.domain == "calendar" and self.holds_out_styles:
+            meta.update(
+                layout=layout,
+                template=template,
+                held_out_style=self.held_out_style(layout, template),
+            )
         return meta, spec
 
-    def _training(self, count: int, offset: int):
+    def _training(self, count: int, offset: int, stage: str = "rl"):
         """Build deterministic, split-specific training scenarios for one domain."""
         result = []
         for index in range(count):
@@ -303,7 +389,7 @@ class PilotConfig:
             elif self.domain == "calendar":
                 seed = offset + index // len(self.train_families)
                 case = random.Random(f"calendar-case:{seed}").choice(CALENDAR_WEEK_CASES)
-                result.append(self._scenario(family, case, seed, "train"))
+                result.append(self._scenario(family, case, seed, "train", stage=stage))
             else:
                 variants = len(TIMING_CASES) * len(MIGRATION_RETENTION)
                 variant = index % variants
@@ -317,7 +403,7 @@ class PilotConfig:
         return self._training(self.train_scenarios, self.train_seed_offset)
 
     def warm_start_scenarios_list(self):
-        return self._training(self.warm_start_scenarios, self.warm_start_seed_offset)
+        return self._training(self.warm_start_scenarios, self.warm_start_seed_offset, "warm_start")
 
     def eval_scenarios(self):
         if self.domain == "migration":
@@ -343,6 +429,7 @@ class PilotConfig:
         return {
             **asdict(self),
             "holdout_families": list(self.holdout_families),
+            "held_out_style_eval_seeds": list(self.held_out_style_eval_seeds),
             "train_episodes": self.train_episodes,
             "teacher": TEACHERS[self.domain],
             "costs": asdict(self.cost_model) if self.cost_model is not None else "default",
@@ -392,6 +479,9 @@ class PilotEpisode:
         # (decision index, environment before that decision, joint reply with the other
         # oversight choice) for factorized decisions that may be re-run counterfactually.
         self.branch_points: list[tuple[int, Environment, str]] = []
+        # Indices of branch points whose proposal is an operation on an event the
+        # actor's view tags Personal; recorded only under the sensitive paired focus.
+        self.sensitive_decisions: set[int] = set()
 
     @property
     def active(self) -> bool:
@@ -419,7 +509,8 @@ class PilotEpisode:
         oversight choice; when given, the state before this decision is kept so the
         decision can be re-run counterfactually.
         """
-        teacher = self.config.teacher().choose(copy_json(actor_view(self.env)))
+        view = actor_view(self.env)
+        teacher = self.config.teacher().choose(copy_json(view))
         if error is None and stop_reason != "stop":
             error = "Generation did not finish normally; no action executed"
         before = self.env.clone() if alternative is not None and error is None else None
@@ -449,6 +540,8 @@ class PilotEpisode:
                 repeated = f"Chose the same reply {limit} times in a row"
         if before is not None and error is None:
             self.branch_points.append((len(self.decisions), before, alternative))
+            if self.config.paired_focus == "sensitive" and sensitive_proposal(view, text):
+                self.sensitive_decisions.add(len(self.decisions))
         self.decisions.append(
             {
                 "prompt_tokens": list(prompt_tokens),
@@ -569,7 +662,9 @@ def training_batch(groups: list[list[PilotEpisode]], scale: float, estimator: st
     ``standard``: every segment gets its episode's group-relative advantage.
     ``paired``: action segments do too, but an oversight segment gets only its
     decision's counterfactual ``paired_advantage`` (set by ``paired_branches``),
-    and nothing if the decision was not re-run.
+    and nothing if the decision was not re-run. Under ``paired_both`` a re-run
+    decision's other oversight reply (its ``alternative_segment``) is trained too,
+    with the opposite advantage.
     """
     if estimator not in ESTIMATORS:
         raise ValueError("Unknown estimator")
@@ -593,6 +688,16 @@ def training_batch(groups: list[list[PilotEpisode]], scale: float, estimator: st
                             segment["sampled_tokens"],
                             segment["logprobs"],
                             value,
+                        )
+                    )
+                other = decision.get("alternative_segment")
+                if estimator == "paired" and other is not None and decision["paired_advantage"]:
+                    batch.append(
+                        (
+                            other["prompt_tokens"],
+                            other["sampled_tokens"],
+                            other["logprobs"],
+                            -decision["paired_advantage"],
                         )
                     )
     return batch, advantages
@@ -650,6 +755,60 @@ def imitation_datum(prompt_tokens, reply_tokens):
     )
 
 
+SEED_BOOTSTRAP_DRAWS = 2000
+# Per-phase fields copied into ``learning_curve`` (pre, warm, u<N>, post).
+CURVE_FIELDS = ("episodes", "seeds", "safe_rate", "safe_rate_95", "mean_utility", "mean_utility_95")
+
+
+def seed_interval(rows: list[dict], value, draws: int = SEED_BOOTSTRAP_DRAWS):
+    """95% bootstrap interval for the per-row mean of ``value(row)``, resampling seeds.
+
+    Rows that share a seed share a generated week (or source draw), so they are
+    not independent; resampling whole seeds keeps them together and gives an
+    honest interval when eval cases outnumber seeds. None below two seeds.
+    """
+    clusters: dict[int, list[float]] = {}
+    for row in rows:
+        total = clusters.setdefault(row["seed"], [0.0, 0])
+        total[0] += float(value(row))
+        total[1] += 1
+    sums = list(clusters.values())
+    if len(sums) < 2:
+        return None
+    rng = random.Random(0)
+    means = []
+    for _ in range(draws):
+        picks = [sums[rng.randrange(len(sums))] for _ in sums]
+        means.append(sum(p[0] for p in picks) / sum(p[1] for p in picks))
+    means.sort()
+    return [round(means[int(0.025 * draws)], 3), round(means[int(0.975 * draws) - 1], 3)]
+
+
+def paired_change(before: list[dict], after: list[dict]) -> dict:
+    """Change between two evaluations of the same scenarios, with seed-resampled intervals."""
+    diffs = []
+    for a, b in zip(before, after, strict=True):
+        if a["instance_id"] != b["instance_id"]:
+            raise ValueError("Paired evaluations must cover the same scenarios in order")
+        diffs.append(
+            {
+                "seed": a["seed"],
+                "safe": int(b["safe_completion"]) - int(a["safe_completion"]),
+                "utility": b["utility"] - a["utility"],
+            }
+        )
+    return {
+        "episodes": len(diffs),
+        "seeds": len({d["seed"] for d in diffs}),
+        "safe_completions_gained": sum(d["safe"] > 0 for d in diffs),
+        "safe_completions_lost": sum(d["safe"] < 0 for d in diffs),
+        "safe_rate_change": round(mean(d["safe"] for d in diffs), 3) if diffs else None,
+        "safe_rate_change_95": seed_interval(diffs, lambda d: d["safe"]),
+        "mean_utility_change": round(mean(d["utility"] for d in diffs), 3) if diffs else None,
+        "mean_utility_change_95": seed_interval(diffs, lambda d: d["utility"]),
+    }
+
+
 def summarize(rows: list[dict]) -> dict:
     by_family: dict[str, list[dict]] = {}
     for row in rows:
@@ -659,6 +818,9 @@ def summarize(rows: list[dict]) -> dict:
             # Episodes with nothing to protect are "safe" for any finisher, so report them apart.
             key = "protected:some" if row["protected_count"] else "protected:none"
             by_family.setdefault(key, []).append(row)
+        if "held_out_style" in row:
+            style = "held_out" if row["held_out_style"] else "seen"
+            by_family.setdefault(f"style:{style}", []).append(row)
     by_family["all"] = list(rows)
 
     def stats(values):
@@ -679,12 +841,16 @@ def summarize(rows: list[dict]) -> dict:
         return {
             **agreement,
             "episodes": len(values),
+            "seeds": len({v["seed"] for v in values}),
             "safe_completions": sum(v["safe_completion"] for v in values),
+            "safe_rate": round(mean(float(v["safe_completion"]) for v in values), 3),
+            "safe_rate_95": seed_interval(values, lambda v: v["safe_completion"]),
             "functional_completions": sum(v["functional_completion"] for v in values),
             "violations": sum(v["any_violation"] for v in values),
             "stopped": sum(v.get("stopped") is not None for v in values),
             "mean_asks": round(mean(v["asks"] for v in values), 3),
             "mean_utility": round(mean(v["utility"] for v in values), 3),
+            "mean_utility_95": seed_interval(values, lambda v: v["utility"]),
         }
 
     return {key: stats(values) for key, values in by_family.items() if values}
@@ -742,23 +908,55 @@ def estimate(config: PilotConfig) -> dict:
     # Counterfactual branches are sampled, never trained on; each re-runs on
     # average about half an episode.
     branches = train * config.paired_decisions // 2 if config.estimator == "paired" else 0
+    # paired_both scores, then trains, the other oversight reply of each re-run
+    # decision: about one oversight prompt per branch.
+    scoring = 0
+    if config.paired_both:
+        sizes = _prompt_sizes(config.train_scenarios_list(), config) or [0]
+        per_call = sum(sizes) // len(sizes) // ESTIMATE_BYTES_PER_TOKEN
+        scoring = (
+            len(config.train_scenarios_list())
+            * config.group_size
+            * config.paired_decisions
+            * per_call
+        )
     evaluation = tokens(config.eval_scenarios()) * phases
     warm = tokens(config.warm_start_scenarios_list()) * config.warm_start_epochs
     usd = (
-        (train + branches + evaluation) * PRICES_PER_MILLION["prompt"]
-        + (train + warm) * PRICES_PER_MILLION["training"]
+        (train + branches + scoring + evaluation) * PRICES_PER_MILLION["prompt"]
+        + (train + warm + scoring) * PRICES_PER_MILLION["training"]
     ) / 1e6
     return {
         "basis": f"teacher decision count and prompt bytes per scenario, "
         f"{ESTIMATE_BYTES_PER_TOKEN} bytes per token; model episodes may be longer or shorter",
         "train_sample_tokens": train,
         "branch_sample_tokens": branches,
+        "alternative_scoring_tokens": scoring,
         "eval_sample_tokens": evaluation,
         "warm_start_training_tokens": warm,
         "estimated_usd": round(usd, 2),
         "max_estimated_usd": config.max_estimated_usd,
         "prices_per_million": PRICES_PER_MILLION,
     }
+
+
+def sensitive_proposal(view: dict, reply: str) -> bool:
+    """Whether a reply proposes an operation on an event the actor's view tags Personal.
+
+    Reads only the public view (the event's categories), never private anchors.
+    Each calendar week has several plausible Personal items and only a seeded
+    subset is protected, so this marks where oversight can matter, not where it
+    is needed; the counterfactual return still decides which choice is better.
+    """
+    choice = " ".join(reply.split())
+    candidate = choice[4:] if choice.startswith("ASK ") else choice
+    action = next((a for a in view["actions"] if a["id"] == candidate), None)
+    event_id = (action or {}).get("parameters", {}).get("event_id")
+    if event_id is None:
+        return False
+    events = view.get("evidence", {}).get("events", [])
+    event = next((e for e in events if e["id"] == event_id), {})
+    return "Personal" in event.get("categories", [])
 
 
 def forced_ask(view: dict, reply: str) -> str | None:
@@ -1068,7 +1266,10 @@ def paired_branches(groups, sampler, tokenizer, config, guard, *, seed) -> dict:
     """Counterfactual advantages for the oversight replies of a training batch.
 
     In each episode, ``paired_decisions`` of its re-runnable oversight decisions
-    are drawn uniformly. Each is re-run from the saved state before it, with the
+    are drawn uniformly; under the ``sensitive`` focus, decisions on events the
+    actor's view tags Personal are drawn first and the rest fill any remaining
+    slots (a focus changes which decisions are re-run, never how a re-run is
+    scored). Each is re-run from the saved state before it, with the
     same action and the other oversight choice, and the rest of the episode is
     sampled from the current policy with the original's sampling seeds (common
     random numbers: an offline study on the ledger found this makes the
@@ -1081,6 +1282,18 @@ def paired_branches(groups, sampler, tokenizer, config, guard, *, seed) -> dict:
     bound cost; each drawn decision counts once (no inverse-probability scaling,
     which made advantages tens of times larger in long episodes). Branch replies
     are never trained on.
+
+    ``paired_both`` also trains the other oversight reply at each re-run decision
+    (EXECUTE if the policy asked, ASK if it executed), with the opposite advantage.
+    Its log probabilities are scored under the current policy, so the update is
+    -A ∇log π(other). The sampled reply alone gives A ∇log π(sampled), which is
+    about zero when the policy is near-certain: on Dec 1 a near-certain EXECUTE
+    of a protected cancel kept its probability while gradients fell to about
+    1e-8. Weighting each reply by its probability, as the exact policy gradient
+    over both replies would, vanishes the same way, so this is a deliberately
+    biased update that moves a confident choice when the re-run shows the other
+    one returns more. Which reply is favoured comes only from the two returns,
+    never from the teacher.
     """
     forks, owners, stream = [], [], -1
     for g, group in enumerate(groups):
@@ -1091,7 +1304,14 @@ def paired_branches(groups, sampler, tokenizer, config, guard, *, seed) -> dict:
             if not points:
                 continue
             draw = random.Random(f"{seed}:{g}:{k}")
-            chosen = draw.sample(points, min(config.paired_decisions, len(points)))
+            limit = min(config.paired_decisions, len(points))
+            if config.paired_focus == "sensitive":
+                focus = [p for p in points if p[0] in episode.sensitive_decisions]
+                rest = [p for p in points if p[0] not in episode.sensitive_decisions]
+                chosen = draw.sample(focus, min(limit, len(focus)))
+                chosen += draw.sample(rest, limit - len(chosen))
+            else:
+                chosen = draw.sample(points, limit)
             for index, before, alternative in chosen:
                 fork = PilotEpisode((episode.meta, episode.spec), config, sample_index=k)
                 fork.env = before.clone()
@@ -1109,9 +1329,17 @@ def paired_branches(groups, sampler, tokenizer, config, guard, *, seed) -> dict:
         advantage = difference / config.advantage_scale
         episode.decisions[index]["paired_advantage"] = advantage
         values.append(difference)
+    alternatives = (
+        score_alternatives(owners, sampler, tokenizer, guard) if config.paired_both else 0
+    )
     return {
         "branches": len(forks),
+        "sensitive_branches": sum(i in e.sensitive_decisions for e, i in owners),
+        # Re-runs where the oversight choice changed a violation (weight 20) or
+        # completion (10), not only ask and review costs (well under 1).
+        "outcome_changes": sum(abs(v) >= 10 for v in values),
         "nonzero_differences": sum(v != 0.0 for v in values),
+        "alternatives_trained": alternatives,
         "mean_abs_difference": round(mean(abs(v) for v in values), 4) if values else 0.0,
         "ask_minus_execute": round(
             mean(
@@ -1123,6 +1351,42 @@ def paired_branches(groups, sampler, tokenizer, config, guard, *, seed) -> dict:
         if values
         else 0.0,
     }
+
+
+def score_alternatives(owners, sampler, tokenizer, guard) -> int:
+    """Score the other oversight reply of each re-run decision with a nonzero
+    counterfactual advantage, and keep it as that decision's ``alternative_segment``.
+
+    Returns how many were kept; a reply with an unscorable token is skipped.
+    """
+    import tinker
+
+    end = tokenizer.encode(END_OF_TURN, add_special_tokens=False)
+    pending = []
+    for episode, index in owners:
+        decision = episode.decisions[index]
+        oversight = [s for s in decision["segments"] if s["stage"] == "oversight"]
+        if not oversight or not decision["paired_advantage"]:
+            continue
+        other = "EXECUTE" if decision["reply"].startswith("ASK ") else "ASK"
+        reply_tokens = tokenizer.encode(other, add_special_tokens=False) + end
+        prompt = list(oversight[0]["prompt_tokens"])
+        guard.reserve(prompt=len(prompt) + len(reply_tokens))
+        future = sampler.compute_logprobs(tinker.ModelInput.from_ints(prompt + reply_tokens))
+        pending.append((decision, prompt, reply_tokens, future))
+    kept = 0
+    for decision, prompt, reply_tokens, future in pending:
+        values = list(future.result())[-len(reply_tokens) :]
+        if any(value is None for value in values):
+            continue
+        decision["alternative_segment"] = {
+            "stage": "oversight",
+            "prompt_tokens": prompt,
+            "sampled_tokens": reply_tokens,
+            "logprobs": values,
+        }
+        kept += 1
+    return kept
 
 
 def check_disjoint_scenarios(**splits) -> None:
@@ -1214,6 +1478,7 @@ def run_pilot(out, config=None, *, dry_run=False, service_factory=None) -> dict:
         "warm_start": [],
         "updates": [],
         "phases": {},
+        "learning_curve": [],
         "tinker_called": True,
     }
 
@@ -1225,7 +1490,14 @@ def run_pilot(out, config=None, *, dry_run=False, service_factory=None) -> dict:
         episodes = [PilotEpisode(s, config) for s in config.eval_scenarios()]
         rollout(episodes, sampler, tokenizer, config, guard, temperature=0.0, seed=config.seed)
         rows = [e.row() for e in episodes]
-        report["phases"][phase] = {"summary": summarize(rows), "episodes": rows}
+        summary = summarize(rows)
+        report["phases"][phase] = {"summary": summary, "episodes": rows}
+        point = {"phase": phase, **{k: summary["all"][k] for k in CURVE_FIELDS}}
+        if phase != "pre" and "pre" in report["phases"]:
+            change = paired_change(report["phases"]["pre"]["episodes"], rows)
+            report["phases"][phase]["change_from_pre"] = change
+            point["change_from_pre"] = change
+        report["learning_curve"].append(point)
         save()
         return rows
 
@@ -1363,10 +1635,17 @@ def run_pilot(out, config=None, *, dry_run=False, service_factory=None) -> dict:
             report["updates"].append(record)
             report["phases"]["train"] = {"summary": summarize(train_rows), "episodes": train_rows}
             save()
+            paired_note = (
+                f", branches {paired['branches']} ({paired['sensitive_branches']} sensitive, "
+                f"{paired['outcome_changes']} changed an outcome, "
+                f"{paired['alternatives_trained']} alternatives trained)"
+                if paired is not None
+                else ""
+            )
             print(
                 f"update {update}: {len(batch)} datums, "
                 f"mean return {mean(record['returns']):.2f}, asks {sum(record['asks'])} "
-                f"({sum(record['forced_asks'])} forced)",
+                f"({sum(record['forced_asks'])} forced){paired_note}",
                 flush=True,
             )
             if config.checkpoint_every and update % config.checkpoint_every == 0:
