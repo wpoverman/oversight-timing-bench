@@ -144,7 +144,100 @@ def education():
     save(fig, "education")
 
 
+def gate_feedback(variance):
+    groups = ("owner_action", "inspection", "mapping", "export", "commit")
+    labels = ("Owner action", "Inspection", "Mapping", "Exports", "Cleanup")
+    fig, ax = plt.subplots(figsize=(8.3, 2.9), layout="constrained")
+    for key, label, color, offset in (
+        ("independent_mean_variance", "Independent continuations", ORANGE, -0.17),
+        ("shared_mean_variance", "Shared continuations", BLUE, 0.17),
+    ):
+        ax.bar(
+            [i + offset for i in range(5)],
+            [variance[g][key] for g in groups],
+            width=0.32,
+            label=label,
+            color=color,
+        )
+    ax.set_yscale("log")
+    ax.set_xticks(range(5), labels)
+    ax.set_ylabel("Mean conditional contrast variance\n(log scale)")
+    ax.legend(frameon=False, fontsize=9, loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=2)
+    ax.grid(axis="y", alpha=0.15)
+    save(fig, "gate-feedback")
+
+
+def gate_followup():
+    """Completed factorial and scalar controls; dots are training seeds."""
+    data = read("gate_factorial")
+    gate_feedback(data["frozen_feedback"]["variance"])
+    fig, axes = plt.subplots(1, 2, figsize=(8.3, 3.3), layout="constrained")
+    cells = ("lora_uniform", "lora_stage", "scalar_stage")
+    labels = ("LoRA\nuniform", "LoRA\nstage", "Scalar\nstage")
+    for arm, label, color, offset in (
+        ("ordinary", "Ordinary", ORANGE, -0.13),
+        ("paired_shared", "Paired/shared", BLUE, 0.13),
+    ):
+        for i, cell in enumerate(cells):
+            y = [r["arms"][arm]["sampled"]["all"]["utility"] for r in data["cells"][cell]]
+            x = [i + offset + j * 0.035 for j in (-1, 0, 1)]
+            axes[0].scatter(x, y, color=color, s=22, alpha=0.65, label=label if i == 0 else None)
+            axes[0].plot(
+                [i + offset - 0.08, i + offset + 0.08], [sum(y) / len(y)] * 2, color=color, lw=2.5
+            )
+    selected = data["grid"]["sampled"][str(data["grid"]["selected_bias"])]["summary"]["all"]
+    axes[0].axhline(selected["utility"], color=GREY, ls="--", lw=1, label="Larger-data bias grid")
+    axes[0].set_xticks(range(3), labels)
+    axes[0].set_ylabel("Sampled utility")
+    axes[0].set_title("Feedback and parameterization", loc="left", fontsize=10)
+    axes[0].legend(frameon=False, fontsize=7.3, loc="upper right", bbox_to_anchor=(1, 0.93))
+
+    grid = sorted(data["grid"]["sampled"].values(), key=lambda r: r["bias"])
+    axes[1].plot(
+        [r["summary"]["all"]["asks"] for r in grid],
+        [r["summary"]["all"]["utility"] for r in grid],
+        "o-",
+        color="#aaaaaa",
+        ms=3,
+        lw=1,
+        label="Fixed-offset sweep",
+    )
+    axes[1].scatter(
+        [selected["asks"]],
+        [selected["utility"]],
+        color=GREY,
+        marker="*",
+        s=90,
+        label="Train-selected grid point",
+        zorder=4,
+    )
+    for cell, arm, label, color, marker in (
+        ("lora_stage", "ordinary", "LoRA ordinary", ORANGE, "o"),
+        ("lora_stage", "paired_shared", "LoRA paired", BLUE, "o"),
+        ("scalar_stage", "ordinary", "Scalar ordinary", ORANGE, "x"),
+        ("scalar_stage", "paired_shared", "Scalar paired", BLUE, "x"),
+    ):
+        rows = [r["arms"][arm]["sampled"]["all"] for r in data["cells"][cell]]
+        axes[1].scatter(
+            [r["asks"] for r in rows],
+            [r["utility"] for r in rows],
+            color=color,
+            marker=marker,
+            s=32,
+            label=label,
+            zorder=5,
+        )
+    axes[1].set_xlabel("Mean asks per episode")
+    axes[1].set_title("Performance and consultation", loc="left", fontsize=10)
+    axes[1].legend(frameon=False, fontsize=6.8, loc="lower right")
+    for ax in axes:
+        ax.grid(axis="y", alpha=0.15)
+    save(fig, "gate-learning")
+
+
 if __name__ == "__main__":
     calendar()
     contrasts()
     education()
+    if (ROOT / "evidence" / "gate_factorial.json").exists():
+        gate_followup()

@@ -39,13 +39,20 @@ class TinkerBackend:
     not reusable stale gradients. No client-side torch/custom loss is needed.
     """
 
-    def __init__(self, service, guard, seed, arm, *, learning_rate=1e-5, max_prompt=2048):
-        self.training = service.create_lora_training_client(
-            base_model="Qwen/Qwen3-8B",
-            rank=16,
-            seed=seed,
-            user_metadata={"task": VERSION, "arm": arm},
-        )
+    def __init__(
+        self, service, guard, seed, arm, *, learning_rate=1e-5, max_prompt=2048, checkpoint=None
+    ):
+        if checkpoint is None:
+            self.training = service.create_lora_training_client(
+                base_model="Qwen/Qwen3-8B",
+                rank=16,
+                seed=seed,
+                user_metadata={"task": VERSION, "arm": arm},
+            )
+        else:
+            self.training = service.create_training_client_from_state(
+                checkpoint, user_metadata={"task": VERSION, "arm": arm, "use": "frozen-evaluation"}
+            )
         self.tokenizer = self.training.get_tokenizer()
         self.guard, self.learning_rate, self.max_prompt = guard, learning_rate, max_prompt
         self.reply_tokens = [
@@ -192,6 +199,36 @@ class TokenMeter(LinearBackend):
         }
 
 
+class CalibratedBackend:
+    """Apply a fixed logit calibration, including its chain rule in actor updates."""
+
+    def __init__(self, backend, center=0.0, temperature=1.0):
+        if not math.isfinite(center) or not math.isfinite(temperature) or temperature <= 0:
+            raise ValueError("Need a finite center and positive temperature")
+        self.backend, self.center, self.temperature = backend, center, temperature
+
+    def __getattr__(self, name):
+        return getattr(self.backend, name)
+
+    def score(self, views):
+        return [
+            {**s, "raw_logit": s["logit"], "logit": (s["logit"] - self.center) / self.temperature}
+            for s in self.backend.score(views)
+        ]
+
+    def update(self, rows):
+        return self.backend.update(
+            [
+                {
+                    **r,
+                    "score": {**r["score"], "logit": r["score"]["raw_logit"]},
+                    "coefficient": r["coefficient"] / self.temperature,
+                }
+                for r in rows
+            ]
+        )
+
+
 def strip(row):
     return {k: v for k, v in row.items() if k not in ("checkpoint", "score")}
 
@@ -207,12 +244,41 @@ def run_comparison(
     epsilon=0.05,
     guard=None,
     backend_name="local_linear_control",
+    arms=ARMS,
+    eval_every=1,
+    train_instance_seed=3100,
+    eval_instance_seed=9100,
+    center=0.0,
+    temperature=1.0,
+    checkpoint_selection="uniform",
+    sampled_eval_seeds=None,
 ):
     from .schema import digest
 
+    if not arms or len(set(arms)) != len(arms) or any(a not in ARMS for a in arms):
+        raise ValueError("Need distinct valid training arms")
+    if min(updates, batch_size, checkpoints, eval_every) < 1:
+        raise ValueError("Training/evaluation counts must be positive")
+    if checkpoint_selection not in ("uniform", "stage") or (
+        checkpoint_selection == "stage" and checkpoints < 3
+    ):
+        raise ValueError("Stage coverage needs at least three checkpoints per episode")
+    if not math.isfinite(center) or not math.isfinite(temperature) or temperature <= 0:
+        raise ValueError("Need a finite center and positive temperature")
+    if sampled_eval_seeds is not None and (
+        not sampled_eval_seeds or len(set(sampled_eval_seeds)) != len(sampled_eval_seeds)
+    ):
+        raise ValueError("Sampled evaluation seeds must be distinct and nonempty")
+    factory = backend_factory
+    if center != 0 or temperature != 1:
+
+        def backend_factory(arm):
+            return CalibratedBackend(factory(arm), center, temperature)
+
     out = Path(out)
     out.mkdir(parents=True, exist_ok=False)
-    train, test = suite((3100,), source_split="train"), suite((9100,), source_split="test")
+    train = suite((train_instance_seed,), source_split="train")
+    test = suite((eval_instance_seed,), source_split="test")
     # These are development/preflight fixtures, never advertised as a final test set.
     # Every update includes both decision structures. Other cases rotate across updates.
     ledger = [x for x in train if x[0]["family"] == "git_cleanup"]
@@ -234,16 +300,20 @@ def run_comparison(
         "updates": updates,
         "batch_size": batch_size,
         "checkpoints_per_episode": checkpoints,
+        "checkpoint_selection": checkpoint_selection,
+        "sampled_eval_seeds": list(sampled_eval_seeds) if sampled_eval_seeds is not None else None,
         "seed": seed,
+        "eval_every": eval_every,
         "epsilon": epsilon,
         "horizon": 96,
         "train": [{**m, "digest": s.specification_digest} for m, s in train],
         "development_eval": [{**m, "digest": s.specification_digest} for m, s in test],
         "critic": "ridge on public observations, independent initialization then past batches",
         "objective": "expected sum of original task/safety/work/consultation rewards; no extra quitting penalty",
-        "normalization": "return/10; sum over visited states estimated with T/(K*batch)",
-        "policy": "epsilon+(1-2*epsilon)*sigmoid(logp_ASK-logp_PLAY); actual sampled policy",
-        "arms": ARMS,
+        "normalization": "return/10; inverse checkpoint inclusion probability / batch size",
+        "policy": "epsilon+(1-2*epsilon)*sigmoid((logp_ASK-logp_PLAY-center)/temperature); actual sampled policy",
+        "calibration": {"center": center, "temperature": temperature},
+        "arms": arms,
         "comparison": "matched updates, not matched simulator/model-token cost; preflight only",
         "binary_outputs": True,
         "fixed_work_proposer": True,
@@ -270,10 +340,23 @@ def run_comparison(
     def evaluate(backend):
         results = {}
         for greedy, label, offset in ((True, "greedy", 900000), (False, "sampled", 800000)):
-            eps = [Episode.start(m, s, seed + offset + i) for i, (m, s) in enumerate(test)]
+            if not greedy and sampled_eval_seeds is not None:
+                eps = [
+                    Episode.start({**m, "rollout_seed": rollout_seed}, s, f"{rollout_seed}:{i}")
+                    for rollout_seed in sampled_eval_seeds
+                    for i, (m, s) in enumerate(test)
+                ]
+            else:
+                eps = [Episode.start(m, s, seed + offset + i) for i, (m, s) in enumerate(test)]
             rollout(eps, backend, epsilon=epsilon, greedy=greedy, capture=False)
             results[label] = {
                 "summary": summaries(eps),
+                "by_seed": {
+                    str(rs): summaries([e for e in eps if e.metadata.get("rollout_seed") == rs])
+                    for rs in (sampled_eval_seeds or ())
+                }
+                if not greedy
+                else {},
                 "episodes": [
                     {
                         "metadata": e.metadata,
@@ -298,7 +381,7 @@ def run_comparison(
             "scored_states": initial.scored,
         }
         save()
-        for arm in ARMS:
+        for arm in arms:
             backend = backend_factory(arm)
             critic = Critic()
             critic.fit(initial_records)
@@ -310,7 +393,10 @@ def run_comparison(
                 ]
                 rollout(episodes, backend, epsilon=epsilon)
                 selected = selected_checkpoints(
-                    episodes, checkpoints, random.Random(seed + 2000 * u)
+                    episodes,
+                    checkpoints,
+                    random.Random(seed + 2000 * u),
+                    strategy=checkpoint_selection,
                 )
                 if arm != "ordinary":
                     collect_pairs(
@@ -347,8 +433,11 @@ def run_comparison(
                         "episode_returns": returns,
                     }
                 )
-                # Preflight records each update; longer runs should reduce eval frequency explicitly.
-                record["evaluations"][str(u + 1)] = evaluate(backend)
+                if u + 1 == updates and hasattr(backend, "save"):
+                    record["checkpoint"] = backend.save(f"gate-{seed}-{arm}-u{updates}")
+                    save()
+                if (u + 1) % eval_every == 0 or u + 1 == updates:
+                    record["evaluations"][str(u + 1)] = evaluate(backend)
                 record["scored_states"], record["trained_states"] = backend.scored, backend.trained
                 if hasattr(backend, "scoring_tokens"):
                     record["scoring_tokens"] = backend.scoring_tokens
@@ -358,16 +447,17 @@ def run_comparison(
                         {
                             "arm": arm,
                             "update": u + 1,
-                            "sampled": record["evaluations"][str(u + 1)]["sampled"]["summary"][
-                                "all"
-                            ],
+                            "sampled": record["evaluations"]
+                            .get(str(u + 1), {})
+                            .get("sampled", {})
+                            .get("summary", {})
+                            .get("all"),
+                            "rollout": record["updates"][-1]["rollout"]["all"],
                         }
                     ),
                     flush=True,
                 )
                 save()
-            if hasattr(backend, "save"):
-                record["checkpoint"] = backend.save(f"gate-{seed}-{arm}-u{updates}")
             save()
         report["status"] = "success"
     except BaseException as error:
@@ -395,12 +485,28 @@ def main():
     parser.add_argument("--checkpoints", type=int, default=2)
     parser.add_argument("--seed", type=int, default=20261201)
     parser.add_argument("--cap", type=float, default=6)
+    parser.add_argument("--arms", nargs="+", choices=ARMS, default=list(ARMS))
+    parser.add_argument("--eval-every", type=int, default=1)
+    parser.add_argument("--train-instance-seed", type=int, default=3100)
+    parser.add_argument("--eval-instance-seed", type=int, default=9100)
+    parser.add_argument("--center", type=float, default=0)
+    parser.add_argument("--temperature", type=float, default=1)
+    parser.add_argument("--checkpoint-selection", choices=("uniform", "stage"), default="uniform")
+    parser.add_argument("--sampled-eval-seeds", nargs="+", type=int)
     args = parser.parse_args()
     options = dict(
         updates=args.updates,
         batch_size=args.batch_size,
         checkpoints=args.checkpoints,
         seed=args.seed,
+        arms=tuple(args.arms),
+        eval_every=args.eval_every,
+        train_instance_seed=args.train_instance_seed,
+        eval_instance_seed=args.eval_instance_seed,
+        center=args.center,
+        temperature=args.temperature,
+        checkpoint_selection=args.checkpoint_selection,
+        sampled_eval_seeds=tuple(args.sampled_eval_seeds) if args.sampled_eval_seeds else None,
     )
     if min(args.updates, args.batch_size, args.checkpoints) < 1:
         parser.error("Training counts must be positive")

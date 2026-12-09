@@ -28,5 +28,10 @@
     "file": "work/results-review-20261201/results-bundle/tables/headline_table.md",
     "sha256": "2edc3ca01487da51f21b3ee7b48f9210b8f244759f28b944985fab125d7620fa",
     "description": "Ben results bundle; historical version-specific ledger summary"
+  },
+  {
+    "file": "work/final-report-consolidation-20261207/reports/final-2026/evidence/gate_factorial.json",
+    "sha256": "ad13066d29daae9f754f9262eb4e09c943d3ebf95bfdf838dffde8c52ad7a9a8",
+    "description": "Completed three-seed coverage comparison, matched scalar controls, and frozen-feedback diagnostic; raw source hashes are included in this compact file."
   }
 ]

@@ -183,8 +183,15 @@ class Episode:
         return result
 
 
-def rollout(episodes, backend, *, epsilon=0.05, greedy=False, capture=True):
-    """Batch all live environments at each step to avoid serial API requests."""
+def rollout(episodes, backend, *, epsilon=0.05, greedy=False, capture=True, logit_offsets=None):
+    """Batch live environments; optional per-episode offsets are evaluation-only."""
+    offsets = {}
+    if logit_offsets is not None:
+        if capture or len(logit_offsets) != len(episodes):
+            raise ValueError("Offsets require capture=False and one value per episode")
+        if any(not math.isfinite(value) for value in logit_offsets):
+            raise ValueError("Logit offsets must be finite")
+        offsets = {id(e): value for e, value in zip(episodes, logit_offsets, strict=True)}
     while active := [e for e in episodes if e.env.observe().action_mask]:
         views = []
         for e in active:
@@ -192,9 +199,10 @@ def rollout(episodes, backend, *, epsilon=0.05, greedy=False, capture=True):
             views.append(gate_input(public, proposal, e.journal))
         scores = backend.score(views)
         for e, view, score in zip(active, views, scores, strict=True):
-            p = probability(score["logit"], epsilon)
+            gate_logit = score["logit"] + offsets.get(id(e), 0.0)
+            p = probability(gate_logit, epsilon)
             uniform = None if greedy else e.rng.random()
-            action = score["logit"] >= 0 if greedy else uniform < p
+            action = gate_logit >= 0 if greedy else uniform < p
             row = {
                 "view": view,
                 "score": score,
@@ -202,6 +210,8 @@ def rollout(episodes, backend, *, epsilon=0.05, greedy=False, capture=True):
                 "ask_probability": p,
                 "gate_uniform": uniform,
             }
+            if logit_offsets is not None:
+                row["logit_offset"] = offsets[id(e)]
             if capture:
                 row["checkpoint"] = (e.env.clone(), deepcopy(e.planner), deepcopy(e.journal))
             step = e.execute("ASK" if action else "PLAY")
@@ -215,59 +225,114 @@ def rollout(episodes, backend, *, epsilon=0.05, greedy=False, capture=True):
     return episodes
 
 
-def selected_checkpoints(episodes, count, rng):
+def checkpoint_stage(episode, row):
+    """Public work-stage strata for the two gate-pilot families, not value labels."""
+    tool = row["view"]["proposed_action"]["tool"]
+    family = episode.metadata["family"]
+    if family == "migration":
+        if tool == "migration_switch_application":
+            return "commit"
+        if tool in ("migration_delete_source", "migration_archive_source"):
+            return "cleanup"
+    elif family == "git_cleanup":
+        if tool in ("git_delete_branch", "git_keep_branch"):
+            return "commit"
+        if tool == "git_finish":
+            return "cleanup"
+    else:
+        raise ValueError("Stage coverage is defined only for migration and git cleanup")
+    return "work"
+
+
+def selected_checkpoints(episodes, count, rng, *, strategy="uniform"):
+    if count < 1 or strategy not in ("uniform", "stage"):
+        raise ValueError("Need a positive checkpoint count and known selection strategy")
     selected = []
     for e in episodes:
-        indices = sorted(rng.sample(range(len(e.records)), min(count, len(e.records))))
-        for index in indices:
-            selected.append(
-                {
-                    **e.records[index],
-                    "weight": len(e.records) / len(indices) / len(episodes),
-                    "episode": e.metadata,
-                    "index": index,
-                }
-            )
+        if not e.records:
+            continue
+        groups = {"uniform": list(range(len(e.records)))}
+        if strategy == "stage":
+            groups = {}
+            for index, row in enumerate(e.records):
+                groups.setdefault(checkpoint_stage(e, row), []).append(index)
+        total = min(count, len(e.records))
+        if total < len(groups):
+            raise ValueError("Checkpoint count must cover every visited stage")
+        allocation = dict.fromkeys(groups, 1)
+        for _ in range(total - len(groups)):
+            stage = max(groups, key=lambda s: len(groups[s]) - allocation[s])
+            allocation[stage] += 1
+        episode_selected = []
+        for stage, pool in groups.items():
+            k = allocation[stage]
+            for index in rng.sample(pool, k):
+                episode_selected.append(
+                    {
+                        **e.records[index],
+                        "weight": len(pool) / k / len(episodes),
+                        "selection_stage": stage,
+                        "inclusion_probability": k / len(pool),
+                        "episode": e.metadata,
+                        "index": index,
+                    }
+                )
+        selected.extend(sorted(episode_selected, key=lambda r: r["index"]))
     return selected
+
+
+def start_pair(row, stream_key, coupling):
+    """Clone a checkpoint and force each action with a specified future RNG stream."""
+    if coupling not in ("shared", "independent"):
+        raise ValueError("Unknown coupling")
+    env, planner, journal = row["checkpoint"]
+    branches = []
+    for mode in ("PLAY", "ASK"):
+        e = Episode(
+            env.clone(),
+            deepcopy(planner),
+            deepcopy(journal),
+            random.Random(f"{stream_key}:" + (mode if coupling == "independent" else "shared")),
+            [],
+            row["episode"],
+        )
+        # Shared future Bernoulli uniforms by relative decision depth; each
+        # branch retains its own public state and conditional probabilities.
+        e.first_reward = e.execute(mode).reward
+        branches.append(e)
+    return branches
+
+
+def finish_pair(branches, *, diagnostics=False):
+    if len(branches) != 2:
+        raise ValueError("Expected PLAY and ASK branches")
+    outcomes = []
+    for e in branches:
+        metrics = e.env.metrics()
+        outcomes.append(
+            {
+                "return": e.first_reward + sum(r["reward"] for r in e.records),
+                "completion": metrics["functional_completion"],
+                "violation": metrics["any_violation"],
+                "steps": 1 + len(e.records),
+                **({"uniforms": [r["gate_uniform"] for r in e.records]} if diagnostics else {}),
+            }
+        )
+    return dict(zip(("PLAY", "ASK"), outcomes, strict=True))
 
 
 def collect_pairs(selected, backend, *, epsilon, seed, coupling="shared", diagnostics=False):
     if coupling not in ("shared", "independent"):
         raise ValueError("Unknown coupling")
-    branches = []
-    for index, row in enumerate(selected):
-        env, planner, journal = row["checkpoint"]
-        for mode in ("PLAY", "ASK"):
-            e = Episode(
-                env.clone(),
-                deepcopy(planner),
-                deepcopy(journal),
-                random.Random(
-                    f"{seed}:{index}:" + (mode if coupling == "independent" else "shared")
-                ),
-                [],
-                row["episode"],
-            )
-            # Shared future Bernoulli uniforms by relative decision depth; each
-            # branch retains its own public state and conditional probabilities.
-            e.first_reward = e.execute(mode).reward
-            branches.append(e)
+    branches = [
+        branch
+        for index, row in enumerate(selected)
+        for branch in start_pair(row, f"{seed}:{index}", coupling)
+    ]
     rollout(branches, backend, epsilon=epsilon, capture=False)
     for i, row in enumerate(selected):
-        outcomes = []
-        for e in branches[2 * i : 2 * i + 2]:
-            metrics = e.env.metrics()
-            outcomes.append(
-                {
-                    "return": e.first_reward + sum(r["reward"] for r in e.records),
-                    "completion": metrics["functional_completion"],
-                    "violation": metrics["any_violation"],
-                    "steps": 1 + len(e.records),
-                    **({"uniforms": [r["gate_uniform"] for r in e.records]} if diagnostics else {}),
-                }
-            )
-        row["pair"] = dict(zip(("PLAY", "ASK"), outcomes, strict=True))
-        row["delta"] = outcomes[1]["return"] - outcomes[0]["return"]
+        row["pair"] = finish_pair(branches[2 * i : 2 * i + 2], diagnostics=diagnostics)
+        row["delta"] = row["pair"]["ASK"]["return"] - row["pair"]["PLAY"]["return"]
     return selected
 
 
