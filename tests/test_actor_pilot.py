@@ -319,9 +319,47 @@ class PilotConfigTests(unittest.TestCase):
             dict(warm_start_scenarios=2, warm_start_epochs=0),
             dict(explore_ask_rate=1.5),
             dict(init_state="C:/weights"),
+            dict(evaluate_only=True),  # still has training scenarios
+            dict(evaluate_only=True, train_scenarios=0, warm_start_scenarios=2),
+            dict(evaluate_only=1, train_scenarios=0),
         ):
             with self.assertRaises(ValueError, msg=bad):
                 PilotConfig(**bad)
+
+
+class EvaluateOnlyTests(unittest.TestCase):
+    def setUp(self):
+        sdk = patch.dict("sys.modules", {"tinker": FAKE_TINKER})
+        sdk.start()
+        self.addCleanup(sdk.stop)
+
+    def test_estimate_counts_one_evaluation_and_nothing_trained(self):
+        config = PilotConfig(**dict(SMALL, train_scenarios=0), evaluate_only=True)
+        spend = estimate(config)
+        self.assertEqual(spend["train_sample_tokens"], 0)
+        self.assertEqual(spend["warm_start_training_tokens"], 0)
+        trained = estimate(PilotConfig(**SMALL))
+        self.assertLess(spend["estimated_usd"], trained["estimated_usd"])
+        self.assertTrue(config.record()["evaluate_only"])
+
+    def test_run_scores_a_saved_state_on_another_domain_without_training(self):
+        service = FakeService("calendar")
+        config = PilotConfig(
+            **dict(CALENDAR, train_scenarios=0),
+            evaluate_only=True,
+            init_state="tinker://ledger-run/weights/final",
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            report = run_pilot(directory, config, service_factory=lambda: service)
+        self.assertEqual(report["status"], "success")
+        self.assertEqual(service.loaded, "tinker://ledger-run/weights/final")
+        self.assertEqual(set(report["phases"]), {"pre"})
+        self.assertEqual(report["optimizer_steps"], 0)
+        self.assertEqual(report["warm_start_steps"], 0)
+        self.assertEqual(service.training.batches, [])
+        self.assertNotIn("final_training_state", report["checkpoints"])
+        self.assertTrue(all(v == 0 for v in report["paired_utility_changes"].values()))
+        self.assertEqual(service.closed, "success")
 
 
 class AdvantageTests(unittest.TestCase):
