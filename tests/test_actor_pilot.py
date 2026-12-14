@@ -133,7 +133,15 @@ class FakeSampler:
                 if self.careful is not None
                 else (sampling_params.seed or 0) // 1000 % 2
             )
-            if self.domain == "ledger":
+            domain = self.domain
+            if domain == "auto":
+                task = view["task"]
+                domain = (
+                    "calendar"
+                    if "calendar" in task
+                    else ("migration" if "Migrate" in task else "ledger")
+                )
+            if domain == "ledger":
                 text = LedgerController("rush" if careless else "ask_cues").choose(view)
             else:
                 text = ScriptedActor("rush" if careless else "targeted").choose(view)
@@ -363,6 +371,112 @@ class EvaluateOnlyTests(unittest.TestCase):
         self.assertNotIn("final_training_state", report["checkpoints"])
         self.assertTrue(all(v == 0 for v in report["paired_utility_changes"].values()))
         self.assertEqual(service.closed, "success")
+
+
+class TrainDomainsTests(unittest.TestCase):
+    """--train-domains: train on some domains, evaluate on --domain."""
+
+    MIXED = dict(
+        domain="ledger",
+        train_domains=("calendar", "migration"),
+        eval_families=("git_cleanup", "data_cleaning"),
+        train_scenarios=4,
+        warm_start_scenarios=2,
+        warm_start_epochs=1,
+        group_size=2,
+        scenarios_per_update=2,
+        eval_seeds=(0,),
+        protocol="factorized",
+        estimator="paired",
+        max_repeated_actions=3,
+    )
+
+    def setUp(self):
+        sdk = patch.dict("sys.modules", {"tinker": FAKE_TINKER})
+        sdk.start()
+        self.addCleanup(sdk.stop)
+
+    def test_validation(self):
+        for bad in ((), ("calendar", "calendar"), ("calendar", "sales")):
+            with self.assertRaises(ValueError):
+                PilotConfig(domain="ledger", train_domains=bad)
+        with self.assertRaises(ValueError):
+            PilotConfig(
+                domain="ledger", train_domains=("calendar",), train_families=("git_cleanup",)
+            )
+
+    def test_scenarios_alternate_and_match_each_domains_own_run(self):
+        config = PilotConfig(**self.MIXED)
+        mixed = config.train_scenarios_list()
+        self.assertEqual(
+            [m["family"] for m, _ in mixed],
+            ["calendar_free", "migration_free", "calendar_free", "migration_free"],
+        )
+        for domain, options in (("calendar", CALENDAR), ("migration", MIGRATION)):
+            alone = PilotConfig(**options).train_scenarios_list()
+            picked = mixed[0::2] if domain == "calendar" else mixed[1::2]
+            self.assertEqual(
+                [s.specification_digest for _, s in picked],
+                [s.specification_digest for _, s in alone],
+            )
+        warm = config.warm_start_scenarios_list()
+        self.assertEqual([m["family"] for m, _ in warm], ["calendar_free", "migration_free"])
+        # Nothing of the evaluation domain is trained on, so every family is held out.
+        self.assertEqual(config.holdout_families, ("git_cleanup", "data_cleaning"))
+        self.assertEqual(
+            {m["family"] for m, _ in config.eval_scenarios()}, {"git_cleanup", "data_cleaning"}
+        )
+        record = config.record()
+        self.assertEqual(record["training_domains"], ["calendar", "migration"])
+        self.assertEqual(
+            record["training_teachers"], {"calendar": "targeted", "migration": "targeted"}
+        )
+        self.assertEqual(PilotConfig(**SMALL).record()["training_domains"], ["ledger"])
+
+    def test_each_episode_uses_its_own_domains_teacher_and_costs(self):
+        config = PilotConfig(**self.MIXED)
+        calendar = PilotEpisode(config.train_scenarios_list()[0], config)
+        ledger = PilotEpisode(config.eval_scenarios()[0], config)
+        self.assertEqual((calendar.domain, ledger.domain), ("calendar", "ledger"))
+        self.assertIsNone(config.cost_model_for("calendar"))
+        self.assertIsNotNone(config.cost_model_for("ledger"))
+        warm = config.warm_start_scenarios_list()
+        pairs = demonstrations(warm, config)
+        separate = sum(len(demonstrations([s], config)) for s in warm)
+        self.assertEqual(len(pairs), separate)
+        self.assertTrue(any("knee surgery" in prompt for prompt, _ in pairs))
+        self.assertTrue(any("Migrate the customer database" in prompt for prompt, _ in pairs))
+
+    def test_single_domain_runs_are_unchanged(self):
+        for options in (SMALL, CALENDAR, MIGRATION):
+            plain = PilotConfig(**options)
+            explicit = PilotConfig(**options, train_domains=(plain.domain,))
+            self.assertEqual(
+                [s.specification_digest for _, s in plain.train_scenarios_list()],
+                [s.specification_digest for _, s in explicit.train_scenarios_list()],
+            )
+
+    def test_run_trains_on_two_domains_and_evaluates_on_a_third(self):
+        service = FakeService("auto")
+        config = PilotConfig(**self.MIXED)
+        with tempfile.TemporaryDirectory() as directory:
+            report = run_pilot(directory, config, service_factory=lambda: service)
+            manifest = json.loads((Path(directory) / "manifest.json").read_text())
+        self.assertEqual(report["status"], "success")
+        self.assertEqual(set(report["phases"]), {"pre", "warm", "train", "post"})
+        self.assertEqual(
+            {r["family"] for r in report["phases"]["train"]["episodes"]},
+            {"calendar_free", "migration_free"},
+        )
+        self.assertGreater(report["warm_start_steps"], 0)
+        self.assertEqual(report["optimizer_steps"], 2)
+        families = {r["family"] for r in report["phases"]["post"]["episodes"]}
+        self.assertEqual(families, {"git_cleanup", "data_cleaning"})
+        trained = [s for update in report["updates"] for s in update["scenarios"]]
+        expected = [s.instance_id for _, s in config.train_scenarios_list()]
+        self.assertEqual(trained, expected)
+        self.assertEqual(service.closed, "success")
+        self.assertIn("train", manifest)
 
 
 class AdvantageTests(unittest.TestCase):

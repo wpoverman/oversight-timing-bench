@@ -161,6 +161,13 @@ def main(argv=None):
         nargs="+",
         help="Ledger only; evaluated families left out here are a whole-family holdout",
     )
+    p.add_argument(
+        "--train-domains",
+        type=lambda v: tuple(x.strip() for x in v.split(",") if x.strip()),
+        help="Comma-separated domains to warm-start and train on (default: --domain). "
+        "Evaluation stays on --domain, so e.g. --domain ledger --train-domains "
+        "calendar,migration tests transfer to an environment never trained on",
+    )
     p.add_argument("--train-scenarios", type=int, default=16)
     p.add_argument(
         "--warm-start-scenarios",
@@ -536,6 +543,7 @@ def main(argv=None):
             PilotConfig(
                 domain=args.domain,
                 train_families=tuple(args.train_families) if args.train_families else None,
+                train_domains=args.train_domains,
                 train_scenarios=args.train_scenarios,
                 warm_start_scenarios=args.warm_start_scenarios,
                 warm_start_epochs=args.warm_start_epochs,

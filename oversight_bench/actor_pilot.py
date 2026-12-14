@@ -88,6 +88,19 @@ from .tinker_loop import TINKER_BASE_MODEL, policy_gradient_datum, render_nonthi
 PILOT_VERSION = "actor-pilot-v3-checkpoint-normalization"
 DOMAINS = ("ledger", "calendar", "migration")
 TEACHERS = {"ledger": "ask_cues", "calendar": "targeted", "migration": "targeted"}
+DOMAIN_OF_FAMILY = {"calendar_free": "calendar", "migration_free": "migration"}
+
+
+def scenario_domain(meta: dict) -> str:
+    """The domain a scenario belongs to, from its family (every ledger family is "ledger")."""
+    return DOMAIN_OF_FAMILY.get(meta["family"], "ledger")
+
+
+def teacher_for(domain: str):
+    name = TEACHERS[domain]
+    return LedgerController(name) if domain == "ledger" else ScriptedActor(name)
+
+
 CALENDAR_LAYOUTS = ("mixed", "clustered", "late")
 CALENDAR_TEMPLATES = ("errands", "appointments", "mixed_ownership")
 # Which training stages skip held-out calendar styles: all (warm start and RL),
@@ -157,6 +170,10 @@ class PilotConfig:
     holdout_layouts: tuple[str, ...] = ()
     holdout_templates: tuple[str, ...] = ()
     holdout_scope: str = "all"
+    # Domains to warm-start and train on; None trains on ``domain``. Evaluation is always on
+    # ``domain``, so leaving it out (e.g. train calendar + migration, evaluate ledger) makes
+    # the whole evaluation a held-out-environment test. Scenarios alternate between domains.
+    train_domains: tuple[str, ...] | None = None
 
     def __post_init__(self):
         if self.domain not in DOMAINS:
@@ -164,6 +181,15 @@ class PilotConfig:
         reviewers = LEDGER_REVIEWERS if self.domain == "ledger" else ("bounded", "reference")
         if self.reviewer not in reviewers:
             raise ValueError("Unsupported reviewer for pilot domain")
+        if self.train_domains is not None:
+            if (
+                not self.train_domains
+                or len(set(self.train_domains)) != len(self.train_domains)
+                or set(self.train_domains) - set(DOMAINS)
+            ):
+                raise ValueError("train_domains must be distinct supported domains")
+            if self.train_families is not None and self.domain not in self.train_domains:
+                raise ValueError("train_families applies only when training on the eval domain")
         if self.domain == "ledger":
             families, cases = LEDGER_FAMILIES, LEDGER_CASES
         elif self.domain == "calendar":
@@ -185,7 +211,9 @@ class PilotConfig:
         for values, label in ((self.train_families, "train"), (self.eval_families, "eval")):
             if not values or len(set(values)) != len(values) or set(values) - set(families):
                 raise ValueError(f"Expected distinct supported {label} families")
-        if set(self.train_families) - set(self.eval_families):
+        if self.domain in self.training_domains and set(self.train_families) - set(
+            self.eval_families
+        ):
             raise ValueError("Every training family must also be evaluated")
         if not self.eval_cases or set(self.eval_cases) - set(cases):
             raise ValueError("Unknown evaluation case")
@@ -298,6 +326,8 @@ class PilotConfig:
 
     @property
     def holdout_families(self) -> tuple[str, ...]:
+        if self.domain not in self.training_domains:
+            return tuple(self.eval_families)
         return tuple(f for f in self.eval_families if f not in self.train_families)
 
     @property
@@ -332,12 +362,35 @@ class PilotConfig:
         return rng.choice(layouts), rng.choice(templates)
 
     @property
+    def training_domains(self) -> tuple[str, ...]:
+        return self.train_domains if self.train_domains is not None else (self.domain,)
+
+    def _domain_config(self, domain: str) -> PilotConfig:
+        """This config with ``domain`` as its single domain, for building its scenarios."""
+        keep = domain == self.domain
+        return replace(
+            self,
+            domain=domain,
+            train_domains=None,
+            train_families=self.train_families if keep else None,
+            eval_families=self.eval_families if keep else None,
+            eval_cases=self.eval_cases if keep else None,
+            holdout_layouts=self.holdout_layouts if keep else (),
+            holdout_templates=self.holdout_templates if keep else (),
+            holdout_scope=self.holdout_scope if keep else "all",
+            paired_focus=self.paired_focus if domain == "calendar" else "uniform",
+        )
+
+    @property
     def train_episodes(self) -> int:
         return self.train_scenarios * self.group_size
 
     @property
     def cost_model(self):
-        return ledger_cost_model(self.cost_profile) if self.domain == "ledger" else None
+        return self.cost_model_for(self.domain)
+
+    def cost_model_for(self, domain: str):
+        return ledger_cost_model(self.cost_profile) if domain == "ledger" else None
 
     def _scenario(self, family, case, seed, split, retention=None, stage="rl"):
         if self.domain == "ledger":
@@ -400,7 +453,23 @@ class PilotConfig:
         return meta, spec
 
     def _training(self, count: int, offset: int, stage: str = "rl"):
-        """Build deterministic, split-specific training scenarios for one domain."""
+        """Build deterministic, split-specific training scenarios.
+
+        With several training domains, scenario i comes from domain i mod k, built exactly as
+        that domain's own run would build its (i // k)-th scenario.
+        """
+        if self.train_domains is not None:
+            domains = self.train_domains
+            per_domain = {
+                d: self._domain_config(d)._single_domain_training(
+                    -(-count // len(domains)), offset, stage
+                )
+                for d in domains
+            }
+            return [per_domain[domains[i % len(domains)]][i // len(domains)] for i in range(count)]
+        return self._single_domain_training(count, offset, stage)
+
+    def _single_domain_training(self, count: int, offset: int, stage: str = "rl"):
         result = []
         for index in range(count):
             family = self.train_families[index % len(self.train_families)]
@@ -444,8 +513,7 @@ class PilotConfig:
         ]
 
     def teacher(self):
-        name = TEACHERS[self.domain]
-        return LedgerController(name) if self.domain == "ledger" else ScriptedActor(name)
+        return teacher_for(self.domain)
 
     def record(self):
         return {
@@ -454,6 +522,8 @@ class PilotConfig:
             "held_out_style_eval_seeds": list(self.held_out_style_eval_seeds),
             "train_episodes": self.train_episodes,
             "teacher": TEACHERS[self.domain],
+            "training_domains": list(self.training_domains),
+            "training_teachers": {d: TEACHERS[d] for d in self.training_domains},
             "costs": asdict(self.cost_model) if self.cost_model is not None else "default",
             "base_model": TINKER_BASE_MODEL,
             "output_protocol": (
@@ -480,9 +550,10 @@ def protected_count(spec) -> int | None:
     return None if ids is None else len(ids)
 
 
-def _env(spec, config: PilotConfig) -> Environment:
+def _env(spec, config: PilotConfig, domain: str | None = None) -> Environment:
     env = Environment(record_trace=False)
-    env.reset(spec, budget=None, horizon=config.horizon, cost_model=config.cost_model)
+    cost_model = config.cost_model_for(domain or config.domain)
+    env.reset(spec, budget=None, horizon=config.horizon, cost_model=cost_model)
     return env
 
 
@@ -490,12 +561,13 @@ class PilotEpisode:
     def __init__(self, scenario, config: PilotConfig, *, sample_index: int = 0):
         self.meta, self.spec = scenario
         self.config, self.sample_index = config, sample_index
+        self.domain = scenario_domain(self.meta)
         # Sampling-seed stream and decision offset. A counterfactual fork takes its
         # original's stream and starts at the original's decision index, so both
         # continuations draw the same sampling seeds (common random numbers).
         self.stream: int | None = None
         self.decision_offset = 0
-        self.env = _env(self.spec, config)
+        self.env = _env(self.spec, config, self.domain)
         self.decisions: list[dict] = []
         self.stopped: dict | None = None
         # (decision index, environment before that decision, joint reply with the other
@@ -532,7 +604,7 @@ class PilotEpisode:
         decision can be re-run counterfactually.
         """
         view = actor_view(self.env)
-        teacher = self.config.teacher().choose(copy_json(view))
+        teacher = teacher_for(self.domain).choose(copy_json(view))
         if error is None and stop_reason != "stop":
             error = "Generation did not finish normally; no action executed"
         before = self.env.clone() if alternative is not None and error is None else None
@@ -736,8 +808,9 @@ def demonstrations(scenarios, config: PilotConfig) -> list[tuple[str, str]]:
     EXECUTE or ASK.
     """
     result = []
-    for _, spec in scenarios:
-        env, teacher = _env(spec, config), config.teacher()
+    for meta, spec in scenarios:
+        domain = scenario_domain(meta)
+        env, teacher = _env(spec, config, domain), teacher_for(domain)
         while env.observe().action_mask:
             view = actor_view(env)
             reply = teacher.choose(copy_json(view))
@@ -916,8 +989,9 @@ def _prompt_sizes(scenarios, config: PilotConfig) -> list[int]:
     """Prompt bytes per model call along the teacher's rollouts (two calls per
     factorized decision when asking is available)."""
     sizes = []
-    for _, spec in scenarios:
-        env, teacher = _env(spec, config), config.teacher()
+    for meta, spec in scenarios:
+        domain = scenario_domain(meta)
+        env, teacher = _env(spec, config, domain), teacher_for(domain)
         while env.observe().action_mask:
             view = actor_view(env)
             reply = teacher.choose(copy_json(view))
