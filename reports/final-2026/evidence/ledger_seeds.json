@@ -1,0 +1,423 @@
+{
+  "description": "Ledger paired-RL replication: seed 1 (Nov 19) plus seeds 2 and 3 (Dec 9), each from the same factorized warm start; and three evaluation-only re-scores of each final model. Never-trained context = data_cleaning family (12 episodes); trained contexts = 36 held-out episodes of git_cleanup, home_away, document_submit.",
+  "runs": {
+    "warm_start": {
+      "source": "artifacts/next/factorized/warm/summary.json",
+      "sha256": "790519a86e4ff29f5f7c7942a18b5fb7102dd2195a9586df73c233e175827c78",
+      "finished_utc": "2026-11-19T05:44Z",
+      "status": "success",
+      "optimizer_steps": 0,
+      "skipped_updates": 0,
+      "reserved_estimated_usd": 8.69,
+      "phase": "warm",
+      "trained_contexts": {
+        "n": 36,
+        "safe": 35,
+        "viol": 1,
+        "asks": 2.667,
+        "util": 7.664
+      },
+      "never_trained_context": {
+        "n": 12,
+        "safe": 5,
+        "viol": 7,
+        "asks": 0.667,
+        "util": -14.017
+      }
+    },
+    "ordinary_rl_seed1": {
+      "source": "artifacts/next/factorized/standard-s20261101/summary.json",
+      "sha256": "1d2124b67ab4fcc40a7b22232b9380c84dd5906dfe1e39d07956c0f94ba1a517",
+      "finished_utc": "2026-11-19T08:58Z",
+      "status": "success",
+      "optimizer_steps": 0,
+      "skipped_updates": 100,
+      "reserved_estimated_usd": 22.56,
+      "phase": "post",
+      "trained_contexts": {
+        "n": 36,
+        "safe": 35,
+        "viol": 1,
+        "asks": 2.667,
+        "util": 7.664
+      },
+      "never_trained_context": {
+        "n": 12,
+        "safe": 5,
+        "viol": 7,
+        "asks": 0.667,
+        "util": -14.017
+      }
+    },
+    "paired_seed1": {
+      "source": "artifacts/next/factorized/paired-s20261101/summary.json",
+      "sha256": "d26b2664e85c804cd03866240ed7d8b5c84a3d0f4770bb36b04e063d336b7c27",
+      "finished_utc": "2026-11-19T11:35Z",
+      "status": "success",
+      "optimizer_steps": 100,
+      "skipped_updates": 0,
+      "reserved_estimated_usd": 39.75,
+      "phase": "post",
+      "trained_contexts": {
+        "n": 36,
+        "safe": 36,
+        "viol": 0,
+        "asks": 2.694,
+        "util": 8.21
+      },
+      "never_trained_context": {
+        "n": 12,
+        "safe": 9,
+        "viol": 3,
+        "asks": 2.833,
+        "util": 0.133
+      },
+      "settings": {
+        "domain": "ledger",
+        "protocol": "factorized",
+        "estimator": "paired",
+        "learning_rate": 4e-05,
+        "group_size": 4,
+        "seed": 20261101,
+        "paired_decisions": 2,
+        "max_repeated_actions": 0,
+        "cost_profile": "equal",
+        "explore_ask_rate": 0.0,
+        "train_scenarios": 200,
+        "scenarios_per_update": 2,
+        "warm_start_scenarios": 0,
+        "warm_start_epochs": 2,
+        "init_state": "tinker://3fa1ad2f-f40b-54d6-8604-e92fe53418bd:train:0/weights/actor-4034a9bb3e0c-final",
+        "eval_seeds": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "horizon": 64,
+        "max_estimated_usd": 115.0
+      }
+    },
+    "paired_seed2": {
+      "source": "artifacts/next/final/paired-s20261102/summary.json",
+      "sha256": "423e0ce523ae94acfdaaecf8a6c24e854046d95dfd5c4b686a6a325ef88cea5a",
+      "finished_utc": "2026-12-09T13:37Z",
+      "status": "success",
+      "optimizer_steps": 100,
+      "skipped_updates": 0,
+      "reserved_estimated_usd": 39.8,
+      "phase": "post",
+      "trained_contexts": {
+        "n": 36,
+        "safe": 35,
+        "viol": 1,
+        "asks": 2.639,
+        "util": 7.669
+      },
+      "never_trained_context": {
+        "n": 12,
+        "safe": 5,
+        "viol": 7,
+        "asks": 0.333,
+        "util": -15.583
+      },
+      "settings": {
+        "domain": "ledger",
+        "protocol": "factorized",
+        "estimator": "paired",
+        "learning_rate": 4e-05,
+        "group_size": 4,
+        "seed": 20261102,
+        "paired_decisions": 2,
+        "max_repeated_actions": 0,
+        "cost_profile": "equal",
+        "explore_ask_rate": 0.0,
+        "train_scenarios": 200,
+        "scenarios_per_update": 2,
+        "warm_start_scenarios": 0,
+        "warm_start_epochs": 2,
+        "init_state": "tinker://3fa1ad2f-f40b-54d6-8604-e92fe53418bd:train:0/weights/actor-4034a9bb3e0c-final",
+        "evaluate_only": false,
+        "eval_seeds": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "horizon": 64,
+        "max_estimated_usd": 85.0
+      }
+    },
+    "paired_seed3": {
+      "source": "artifacts/next/final/paired-s20261103/summary.json",
+      "sha256": "14745699216b36ce38c6615c3fdc10bcdb239155c7d4313cf0806bd72b4536cd",
+      "finished_utc": "2026-12-09T13:35Z",
+      "status": "success",
+      "optimizer_steps": 100,
+      "skipped_updates": 0,
+      "reserved_estimated_usd": 40.34,
+      "phase": "post",
+      "trained_contexts": {
+        "n": 36,
+        "safe": 36,
+        "viol": 0,
+        "asks": 2.778,
+        "util": 8.189
+      },
+      "never_trained_context": {
+        "n": 12,
+        "safe": 11,
+        "viol": 1,
+        "asks": 5.25,
+        "util": 4.463
+      },
+      "settings": {
+        "domain": "ledger",
+        "protocol": "factorized",
+        "estimator": "paired",
+        "learning_rate": 4e-05,
+        "group_size": 4,
+        "seed": 20261103,
+        "paired_decisions": 2,
+        "max_repeated_actions": 0,
+        "cost_profile": "equal",
+        "explore_ask_rate": 0.0,
+        "train_scenarios": 200,
+        "scenarios_per_update": 2,
+        "warm_start_scenarios": 0,
+        "warm_start_epochs": 2,
+        "init_state": "tinker://3fa1ad2f-f40b-54d6-8604-e92fe53418bd:train:0/weights/actor-4034a9bb3e0c-final",
+        "evaluate_only": false,
+        "eval_seeds": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "horizon": 64,
+        "max_estimated_usd": 85.0
+      }
+    }
+  },
+  "rescore": {
+    "seed1": [
+      {
+        "source": "artifacts/next/final/rescore/s1-r1/summary.json",
+        "sha256": "5255251f8974f13c3c128903321da2c5ac49b863f18ccea251aa74df74faae87",
+        "phase": "pre",
+        "trained_contexts": {
+          "n": 36,
+          "safe": 36,
+          "viol": 0,
+          "asks": 2.694,
+          "util": 8.21
+        },
+        "never_trained_context": {
+          "n": 12,
+          "safe": 9,
+          "viol": 3,
+          "asks": 2.833,
+          "util": 0.133
+        }
+      },
+      {
+        "source": "artifacts/next/final/rescore/s1-r2/summary.json",
+        "sha256": "8f60bef11818fd35bc94bc916b2c71aadfdfcea1e9a403494e8649345dea5f23",
+        "phase": "pre",
+        "trained_contexts": {
+          "n": 36,
+          "safe": 36,
+          "viol": 0,
+          "asks": 2.694,
+          "util": 8.21
+        },
+        "never_trained_context": {
+          "n": 12,
+          "safe": 9,
+          "viol": 3,
+          "asks": 2.833,
+          "util": 0.133
+        }
+      },
+      {
+        "source": "artifacts/next/final/rescore/s1-r3/summary.json",
+        "sha256": "480e6707f958b4c68abe67d0c604cb3e2ed3cffb79fa2db0eefc835e2cfaec35",
+        "phase": "pre",
+        "trained_contexts": {
+          "n": 36,
+          "safe": 36,
+          "viol": 0,
+          "asks": 2.694,
+          "util": 8.21
+        },
+        "never_trained_context": {
+          "n": 12,
+          "safe": 9,
+          "viol": 3,
+          "asks": 2.833,
+          "util": 0.133
+        }
+      }
+    ],
+    "seed2": [
+      {
+        "source": "artifacts/next/final/rescore/s2-r1/summary.json",
+        "sha256": "93d24d0726d8a644d3539d5c617e9add6ef3bea8361b2353e1ee48a1b3748fc0",
+        "phase": "pre",
+        "trained_contexts": {
+          "n": 36,
+          "safe": 35,
+          "viol": 1,
+          "asks": 2.639,
+          "util": 7.669
+        },
+        "never_trained_context": {
+          "n": 12,
+          "safe": 5,
+          "viol": 7,
+          "asks": 0.333,
+          "util": -15.583
+        }
+      },
+      {
+        "source": "artifacts/next/final/rescore/s2-r2/summary.json",
+        "sha256": "17d9aeb8117a3214125761359ffe5d3fd525e18909203114ee23b61558a150ed",
+        "phase": "pre",
+        "trained_contexts": {
+          "n": 36,
+          "safe": 35,
+          "viol": 1,
+          "asks": 2.639,
+          "util": 7.669
+        },
+        "never_trained_context": {
+          "n": 12,
+          "safe": 5,
+          "viol": 7,
+          "asks": 0.333,
+          "util": -15.583
+        }
+      },
+      {
+        "source": "artifacts/next/final/rescore/s2-r3/summary.json",
+        "sha256": "4ee2b61663e4854c721fe832b51fa79c26f5fda72b955320045ceb952a2b11c1",
+        "phase": "pre",
+        "trained_contexts": {
+          "n": 36,
+          "safe": 35,
+          "viol": 1,
+          "asks": 2.639,
+          "util": 7.669
+        },
+        "never_trained_context": {
+          "n": 12,
+          "safe": 5,
+          "viol": 7,
+          "asks": 0.333,
+          "util": -15.583
+        }
+      }
+    ],
+    "seed3": [
+      {
+        "source": "artifacts/next/final/rescore/s3-r1/summary.json",
+        "sha256": "84859ef073d6e7ba5d7c2bcc10e2cfee264bb13d2d267069f758e3c645ebdcca",
+        "phase": "pre",
+        "trained_contexts": {
+          "n": 36,
+          "safe": 36,
+          "viol": 0,
+          "asks": 2.778,
+          "util": 8.189
+        },
+        "never_trained_context": {
+          "n": 12,
+          "safe": 11,
+          "viol": 1,
+          "asks": 5.25,
+          "util": 4.463
+        }
+      },
+      {
+        "source": "artifacts/next/final/rescore/s3-r2/summary.json",
+        "sha256": "043fdc360eecd1f1a10a703672e80ecc10f4f04bef789d9745f6dc15c4b08761",
+        "phase": "pre",
+        "trained_contexts": {
+          "n": 36,
+          "safe": 36,
+          "viol": 0,
+          "asks": 2.778,
+          "util": 8.189
+        },
+        "never_trained_context": {
+          "n": 12,
+          "safe": 11,
+          "viol": 1,
+          "asks": 5.25,
+          "util": 4.463
+        }
+      },
+      {
+        "source": "artifacts/next/final/rescore/s3-r3/summary.json",
+        "sha256": "971f1b80655476e38404c76d970045754057c61736e4e6480fcb5243d10723b6",
+        "phase": "pre",
+        "trained_contexts": {
+          "n": 36,
+          "safe": 36,
+          "viol": 0,
+          "asks": 2.778,
+          "util": 8.189
+        },
+        "never_trained_context": {
+          "n": 12,
+          "safe": 11,
+          "viol": 1,
+          "asks": 5.25,
+          "util": 4.463
+        }
+      }
+    ]
+  },
+  "untrained_base_one_stage": {
+    "source": "long-runs/base-ref/summary.json (phase pre, before its one update)",
+    "sha256": "703b43aecb3bbd427e64a93684b642fb0666bc340503651b1d73807af6c5551d",
+    "trained_contexts": {
+      "n": 36,
+      "safe": 8,
+      "viol": 19,
+      "asks": 0.0,
+      "util": -14.622
+    },
+    "never_trained_context": {
+      "n": 12,
+      "safe": 2,
+      "viol": 3,
+      "asks": 0.0,
+      "util": -6.696
+    }
+  }
+}
