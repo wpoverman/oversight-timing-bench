@@ -2,6 +2,11 @@
 
 A benchmark for learning **when an AI should ask a human for help** during a task. The aim is useful, timely oversight when supervision is limited, with task success, safety outcomes and the cost of asking measured separately.
 
+The [first SPAR final-report draft (PDF)](reports/final-2026/report.pdf) brings together
+the environment design, version-specific learning results, and three reproducible
+figures. See the [consolidation notes](docs/final-report-consolidation.md) for the
+reviewer fixes, estimator modes, and PRs included in this revision.
+
 The main agent interface lets the model choose a complete work-action candidate,
 then execute it or request **ASK** review of that proposal. Review can approve,
 correct, or leave the action pending when evidence is insufficient. Migration,
@@ -40,7 +45,7 @@ These are synthetic environments with simulated reviewers or students. The bench
 Use Python 3.13+ and run from this repository:
 
 ```bash
-uv sync --extra dev --extra test
+uv sync --extra dev --extra test --extra experiments
 uv run python -B -m unittest discover -s tests -q
 uv run python -m oversight_bench migration-compare --out artifacts/migration-comparison
 uv run python -m oversight_bench migration-pilot --dry-run --out artifacts/migration-pilot-dry
@@ -57,7 +62,10 @@ For larger generated corpora, see [generation, splits and evaluation](docs/migra
 
 ## Train an oversight controller
 
-Live RL uses the optional Tinker dependencies and requires `TINKER_API_KEY`. Install them with `uv sync --extra tinker --extra dev --extra test`. Training uses paid API calls; the dry run above does not.
+Live RL uses the optional Tinker dependencies and authenticated access. The shared
+actor pilot accepts stored Tinker CLI credentials as well as `TINKER_API_KEY`.
+Install dependencies with `uv sync --extra tinker --extra dev --extra test --extra experiments`.
+Training uses paid API calls; the dry run above does not.
 
 For an agent that chooses both work and consultation, start with the [migration free-actor pilot](docs/migration-free-actor-pilot.md) or [ledger and calendar training guide](docs/attributed-environments.md). Warm-start, RL, and evaluation scenarios must be disjoint. Reviewer behavior stays fixed while the agent is trained.
 

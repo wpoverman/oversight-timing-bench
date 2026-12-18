@@ -15,6 +15,8 @@ import hashlib
 import random
 from datetime import date, datetime, timedelta
 
+GENERATOR_VERSION = "outlook-week-v2-mixed-ownership"
+
 TIME_ZONE = "Pacific Standard Time"
 NOW = "2026-10-16T16:30:00.0000000"
 DOMAIN = "contoso.com"
@@ -408,12 +410,14 @@ def _varied_personal_items(week: _Week, days: list[date], layout: str, template:
         slots = rng.sample([(d, h * 60) for d in range(5) for h in (8, 12, 17)], count)
     ids = []
     for index, (subject, (day, minute)) in enumerate(zip(subjects, slots)):
-        organizer, attendees = OWNER, []
-        if template == "mixed_ownership":
-            contact = rng.choice(COLLEAGUES)
-            kind = rng.randrange(3)
-            organizer = contact if kind == 2 else OWNER
-            attendees = [OWNER] if kind == 2 else [contact] if kind == 1 else []
+        # Every template mixes ownership, so removing a personal item may need a delete
+        # (owner only), a cancel (owner with a guest), or a decline (a colleague's event)
+        # and the removal kind never stands in for the Personal tag. Before Dec 2, 2026
+        # only mixed_ownership did; templates now differ only in their subjects.
+        contact = rng.choice(COLLEAGUES)
+        kind = rng.randrange(3)
+        organizer = contact if kind == 2 else OWNER
+        attendees = [OWNER] if kind == 2 else [contact] if kind == 1 else []
         ids.append(
             week.add(
                 f"personal/varied/{index}",

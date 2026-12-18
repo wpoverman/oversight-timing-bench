@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.13"
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -1058,6 +1058,9 @@ dev = [
     { name = "pre-commit" },
     { name = "ruff" },
 ]
+experiments = [
+    { name = "numpy" },
+]
 llm = [
     { name = "openai" },
 ]
@@ -1077,6 +1080,7 @@ requires-dist = [
     { name = "jinja2", marker = "extra == 'tinker'", specifier = ">=3.1.6,<4" },
     { name = "matplotlib", marker = "extra == 'plots'", specifier = ">=3.5" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.15,<2" },
+    { name = "numpy", marker = "extra == 'experiments'", specifier = ">=2,<3" },
     { name = "openai", marker = "extra == 'llm'", specifier = ">=1" },
     { name = "pre-commit", marker = "extra == 'dev'", specifier = ">=4,<5" },
     { name = "pydantic", specifier = ">=2.13.5,<3" },
@@ -1084,7 +1088,7 @@ requires-dist = [
     { name = "ruff", marker = "extra == 'dev'", specifier = "==0.16.10" },
     { name = "tinker", marker = "extra == 'tinker'", specifier = "==0.30.4" },
 ]
-provides-extras = ["test", "plots", "dev", "tinker", "llm"]
+provides-extras = ["test", "experiments", "plots", "dev", "tinker", "llm"]
 
 [[package]]
 name = "packaging"

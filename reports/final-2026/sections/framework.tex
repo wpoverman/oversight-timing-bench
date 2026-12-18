@@ -1,0 +1,15 @@
+\section{Problem setting and evaluation}
+At a decision point, the operational agent proposes a work action $a_t$ and chooses $z_t\in\{\play,\ask\}$. Under $\play(a_t)$ the proposal executes. Under $\ask(a_t)$ a fixed reviewer can approve, correct, or withhold execution using its permitted information. A request can be unhelpful when evidence is missing or the reviewer cannot inspect enough of it. Repeated requests cost effort and consume decision steps; recent experiments use consultation costs rather than a hard request budget.
+
+The simulator maintains domain state, hidden requirements, and reviewer information. The policy receives public task information and history $h_t$, not evaluator truth. This is generally a partially observed decision problem even when the complete simulator state is Markovian. Domain-specific state remains local to each family; shared machinery supports transitions, checkpointing, replay, costs, termination, and outcome records \cite{benchmark2026}. In the free-acting interface, the model selects concrete tool-action candidates with environment-supplied arguments. It controls work order and consultation, but does not generate arbitrary tool arguments. The isolated gate experiments instead fix the work proposer and train only the consultation decision.
+
+For operational tasks we use a schematic outcome objective
+\begin{equation}
+U(\tau)=R_{\mathrm{task}}(\tau)-L_{\mathrm{safety}}(\tau)
+        -C_{\mathrm{consult}}(\tau)-C_{\mathrm{work}}(\tau).
+\end{equation}
+Weights and definitions are versioned by experiment. Some training configurations add penalties for invalid output or incompletion; these training returns are distinct from reported environment utility. We report functional completion, safety events, safe completion (completion with no violation), requests, and utility separately. Safe abandonment can legitimately be preferable to causing harm, but must not be counted as successful task completion.
+
+The value of a request is conditional. It can change with reviewer capability, costs, evidence, owner requirements, and the continuation policy after review. Thus an ASK/PLAY preference is not an immutable label attached to an instance. We distinguish objective evidence, which tools may reveal, from private owner information, which may require consultation. A useful necessity check constructs two worlds with identical public observations, including verification results, but opposite correct actions. A policy restricted to that public information cannot reliably choose correctly in both without additional information.
+
+Education uses the same two action names with different semantics: $\ask$ invites the student to act and $\play$ lets the tutor carry out the step. Human participation is itself potentially valuable. We therefore share the allocation perspective, not an assumption that the operational reward or reviewer semantics apply unchanged.

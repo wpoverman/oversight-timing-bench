@@ -1,0 +1,28 @@
+\documentclass[final]{sparreport}
+\usepackage{tabularx,enumitem,xcolor,placeins}
+\hypersetup{linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black}
+\setlist[itemize]{leftmargin=*,itemsep=2pt,topsep=4pt}
+\newcommand{\ask}{\texttt{ASK}}
+\newcommand{\play}{\texttt{PLAY}}
+\title{Learning When to Ask:\\Environments and Reinforcement Learning\\for Human Involvement}
+\author{\small Yubo Cao, Ben Chrepta, Anmol Goel, Elliot Hong,\\
+\small Xuan Liu, Surbhi Motghare, and William Overman\\[6pt]
+\small Revised final-report draft, 8 December 2026}
+\sparround{Fall 2026}
+\begin{document}
+\maketitle
+\input{sections/abstract}
+\keywords{human oversight \and reinforcement learning \and consultation \and task allocation}
+\input{sections/motivation}
+\input{sections/framework}
+\input{sections/environments}
+\input{sections/methods}
+\input{sections/results}
+\input{sections/discussion}
+\FloatBarrier
+\bibliographystyle{plain}
+\bibliography{references}
+\appendix
+\small
+\input{sections/reproducibility}
+\end{document}

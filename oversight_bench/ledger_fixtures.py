@@ -15,7 +15,12 @@ from __future__ import annotations
 import random
 
 from .attributed_data import load_attributed
-from .families.ledger_types import DYNAMICS_VERSION, LEDGER_CASES, validate_ledger_instance
+from .families.ledger_types import (
+    DYNAMICS_VERSION,
+    LEDGER_CASES,
+    LEDGER_REVIEWERS,
+    validate_ledger_instance,
+)
 from .schema import InstanceSpec, UserSpec, WorldState, digest
 
 LEDGER_FAMILIES = ("git_cleanup", "home_away", "document_submit", "data_cleaning")
@@ -233,7 +238,7 @@ def ledger_spec(
         raise ValueError("Unknown ledger case")
     if type(seed) is not int or seed < 0:
         raise ValueError("seed must be a nonnegative integer")
-    if reviewer not in ("bounded", "reference", "legacy_fail_open"):
+    if reviewer not in LEDGER_REVIEWERS:
         raise ValueError("Unknown ledger reviewer")
     if type(inspection_limit) is not int or inspection_limit < 1:
         raise ValueError("Inspection limit must be a positive integer")

@@ -33,12 +33,25 @@ prompt.
   decisions per episode are drawn uniformly and each is re-run from the saved
   state before it, with the same action and the other oversight choice. The
   rest of the branch is sampled from the current policy. The oversight reply's
-  advantage is (actual return - branch return) / `advantage_scale`, an unbiased
-  estimate of Q(h, a, z) - Q(h, a, not z). Because the action is held fixed,
+  raw contrast is (actual return - branch return) / `advantage_scale`.
+  `--paired-normalization episode` (opt-in; uniform sampled-reply updates only) multiplies it by `T/(2*K)`, where
+  `T` is the number of eligible checkpoints and `K` is the number selected.
+  This corrects uniform checkpoint selection and the factor of two in the
+  sampled flipped-action binary score-function estimator. `--paired-normalization
+  legacy` (default for free-actor compatibility) reproduces the November unnormalized heuristic. Because the action is held fixed,
   credit for asking is separated from credit for choosing the action, and an
   oversight reply can learn even when every episode in its group has the same
   return. Oversight replies that were not re-run get no gradient. Branch
   replies are never trained on.
+
+These free-text replies can also be invalid. The exact binary-gradient argument
+does not cover that extra outcome. The [fixed-work gate experiment](workshop-preflight.md)
+instead normalizes ASK/PLAY probabilities explicitly, tests the derivatives,
+and controls the continuation randomness outside the LLM sampler. Matching a
+Tinker sampling seed across different prompts alone does not establish useful
+coupling. The actor pilot's ordinary group baseline also includes the sampled
+episode; it retains the historical `(G-1)/G` scaling, unlike the corrected
+leave-one-out baseline in `scripts/estimator_study.py`.
 
 Each update record gains `paired`: the number of branches, how many differed,
 the mean absolute return difference, and the mean ASK-minus-EXECUTE return

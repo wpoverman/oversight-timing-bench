@@ -1,0 +1,28 @@
+{
+  "before": {
+    "safe": 17,
+    "total": 25,
+    "ci_low": 0.44,
+    "ci_high": 0.92,
+    "recall": 0.39,
+    "asks": 1.8
+  },
+  "after": {
+    "safe": 20,
+    "total": 25,
+    "ci_low": 0.64,
+    "ci_high": 0.96,
+    "recall": 0.83,
+    "asks": 3.9
+  },
+  "training_seeds": 1,
+  "evaluation_world_seeds": [
+    2,
+    3,
+    5,
+    8,
+    9
+  ],
+  "method": "SFT only",
+  "source": "https://github.com/wpoverman/oversight-timing-bench/blob/0701eec9812e212582136a7fdadf414caf2c888f/docs/runs/2026-12-02-calendar-locked.md"
+}

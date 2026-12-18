@@ -1,0 +1,30 @@
+\section{Learning approaches and counterfactual feedback}
+\paragraph{Imitation and ordinary RL.}
+Supervised fine-tuning (SFT) imitates scripted trajectories to establish task and interface competence. RL then samples trajectories and updates the model from task returns. Our pilots include same-scenario group-relative policy-gradient updates implemented through Tinker's importance-sampling loss. This description does not imply PPO clipping, multiple optimization epochs, or a KL penalty. If every sample in a group has the same return, centered advantages vanish and the implementation can skip the update. Forced-action exploration can create useful visits, but trajectory importance weights may concentrate on very few samples.
+
+\paragraph{Factorized consultation.}
+A factorized policy writes
+\begin{equation}
+\pi_{\theta}(a,z\mid h)=\mu_{\theta}(a\mid h)\,g_{\theta}(z\mid h,a).
+\end{equation}
+The work proposal and decision to consult can share a language model while receiving different training signals. Holding the proposal fixed, the quantity of interest is
+\begin{equation}
+\Delta^{\pi}(h,a)=Q^{\pi}(h,a,\ask)-Q^{\pi}(h,a,\play).
+\end{equation}
+Both branches use the same frozen continuation policy and reviewer. Their states and future actions may diverge. Paired simulator rollouts estimate this contrast directly. This is related to counterfactual credit assignment \cite{foerster2018coma}, but is not a claim to have invented counterfactual baselines or to reproduce COMA's centralized-critic method.
+
+\paragraph{A corrected binary gate.}
+To isolate consultation, we fix a public-information work proposer and constrain the model to two scored replies. Let $\ell=\log p_{\mathrm{LM}}(\ask)-\log p_{\mathrm{LM}}(\play)$, $x=(\ell-c)/t$, and $g=\epsilon+(1-2\epsilon)\sigma(x)$, with $\epsilon=0.05$. The initial preflight uses $c=0,t=1$; later experiments fix a calibration estimated from training-state logits without reward labels. Sampling occurs locally from this actual Bernoulli policy. Ordinary and paired coefficients multiplying $\nabla_\theta x$ are respectively
+\begin{align}
+c_{\rm ordinary}&=g'(x)\left[\frac{z}{g}-\frac{1-z}{1-g}\right](G-\widehat V),\\
+c_{\rm paired}&=g'(x)\widehat\Delta.
+\end{align}
+Here $z=1$ denotes ASK; the ridge value baseline $\widehat V$ is fitted using independent initialization trajectories or previous batches. Both arms scale returns identically. Calibration contributes the chain-rule factor $1/t$ to model updates. Uniformly selecting $K$ of $T$ visited decisions per episode requires a $T/K$ inclusion correction. A sampled-action flipped contrast requires a factor of $1/2$ in a normalized binary policy; this differs from directly estimating the second coefficient above. We test the derivatives and record normalization versions rather than pooling historical heuristics with corrected runs.
+
+Shared continuations couple future Bernoulli uniforms at equal relative decision depths while preserving each branch's conditional probabilities. Correct marginals do not guarantee lower variance, but shared randomness can cancel irrelevant continuation variation. Merely reusing a provider's sampling seed across different text prompts does not establish this coupling. The constrained gate implements it explicitly. It couples policy randomness in deterministic task simulators; future stochastic environments would also need a coupling of exogenous events. Paired branches add computation, which must be counted separately from optimizer updates.
+
+\paragraph{Checkpoint coverage.}
+We compare uniform selection with strata defined by public work stages: work, commitment, and cleanup. Select at least one checkpoint from each visited stratum, without consulting private requirements or branch returns. If stratum $h$ contains $N_h$ decisions and $k_h$ are selected, its contribution receives weight $N_h/(k_h B)$ for a batch of $B$ episodes. This preserves the trajectory-sum objective in expectation. Coverage changes feedback sampling, not what the policy observes; it cannot supply feedback at stages the trajectory never reaches.
+
+\paragraph{Global consultation controls.}
+A frozen-model control uses $g_\beta=\epsilon+(1-2\epsilon)\sigma(x_0+\beta)$, changing one global ASK propensity while preserving the base model's ordering of states. A larger-data control selects $\beta$ from a fixed grid using training utility only. A rollout-matched control instead learns this single scalar with the same ordinary or paired coefficients, episode schedule, checkpoint queries, and five-update budget as the LoRA gate. Since $\partial(x_0+\beta)/\partial\beta=1$, its gradient is the sum of those coefficients. Model weights remain frozen. Equal episode/query budgets do not equalize realized simulator steps, optimizer parameter scales, or model-token costs. These controls test whether improved returns require changing the base model's relative consultation preferences across states.
