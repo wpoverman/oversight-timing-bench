@@ -380,7 +380,7 @@ def run(
         files += [DATA / f"prm800k_mdps_{s}.json" for s in ("train", "test")]
     hashes = {}
     for path in files:
-        name = str(path.relative_to(package.parent))
+        name = path.relative_to(package.parent).as_posix()
         hashes[name] = hashlib.sha256(path.read_bytes()).hexdigest()
         target = out / "source_snapshot" / name
         target.parent.mkdir(parents=True, exist_ok=True)
