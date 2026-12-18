@@ -136,6 +136,9 @@ class PilotConfig:
     learning_rate: float = 1e-5
     explore_ask_rate: float = 0.0
     init_state: str | None = None
+    # Score init_state (or the base model) on the evaluation set once, with no warm
+    # start and no RL: one "pre" evaluation and nothing trained.
+    evaluate_only: bool = False
     lora_rank: int = 32
     seed: int = 20261019
     invalid_penalty: float = 5.0
@@ -194,8 +197,15 @@ class PilotConfig:
         for name in ("train_scenarios", "warm_start_scenarios", "warm_start_epochs"):
             if type(getattr(self, name)) is not int or getattr(self, name) < 0:
                 raise ValueError(name + " must be a nonnegative integer")
-        if self.train_scenarios == 0 and self.warm_start_scenarios == 0:
-            raise ValueError("Nothing to train: set train_scenarios or warm_start_scenarios")
+        if type(self.evaluate_only) is not bool:
+            raise ValueError("evaluate_only must be a boolean")
+        if self.evaluate_only and (self.train_scenarios or self.warm_start_scenarios):
+            raise ValueError("evaluate_only needs train_scenarios=0 and warm_start_scenarios=0")
+        if self.train_scenarios == 0 and self.warm_start_scenarios == 0 and not self.evaluate_only:
+            raise ValueError(
+                "Nothing to train: set train_scenarios or warm_start_scenarios, "
+                "or evaluate_only to score a model without training"
+            )
         if self.warm_start_scenarios and not self.warm_start_epochs:
             raise ValueError("A warm start needs at least one epoch")
         if type(self.group_size) is not int or self.group_size < 2:
@@ -1683,10 +1693,15 @@ def run_pilot(out, config=None, *, dry_run=False, service_factory=None) -> dict:
                     f"u{update}",
                 )
                 print(f"evaluation after update {update}: {summarize(rows)}", flush=True)
-        report["checkpoints"]["final_training_state"] = (
-            training.save_state(run_id + "-final").result().path
-        )
-        if train_scenarios:
+        if not config.evaluate_only:
+            report["checkpoints"]["final_training_state"] = (
+                training.save_state(run_id + "-final").result().path
+            )
+        if config.evaluate_only:
+            # Nothing was trained: the one evaluation is both the start and the end.
+            post = pre
+            print(f"evaluation only: {summarize(pre)['all']}", flush=True)
+        elif train_scenarios:
             final = checkpoint(training, "final")
             post = evaluate(service.create_sampling_client(model_path=final), tokenizer, "post")
         else:

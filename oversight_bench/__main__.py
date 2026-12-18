@@ -180,6 +180,13 @@ def main(argv=None):
         help="tinker:// training-state path to start from, e.g. a previous run's final state",
     )
     p.add_argument(
+        "--evaluate-only",
+        action="store_true",
+        help="Score --init-state (or the base model) on the evaluation set once, with no warm "
+        "start or RL; needs --train-scenarios 0 --warm-start-scenarios 0. The domain may "
+        "differ from the one the state was trained on, for transfer tests",
+    )
+    p.add_argument(
         "--explore-ask-rate",
         type=float,
         default=0.0,
@@ -535,6 +542,7 @@ def main(argv=None):
                 warm_start_learning_rate=args.warm_start_learning_rate,
                 explore_ask_rate=args.explore_ask_rate,
                 init_state=args.init_state,
+                evaluate_only=args.evaluate_only,
                 train_seed_offset=args.train_seed_offset,
                 group_size=args.group_size,
                 scenarios_per_update=args.scenarios_per_update,
