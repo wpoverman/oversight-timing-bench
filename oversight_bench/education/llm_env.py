@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 
 from . import hard_set, prm800k_mdps
 from .env import StepResult
+from .hints import chosen_hint_model, write_hint
 from .judge import judge
 from .learning import learning_gain
 from .student import DEFAULT, STUDENT, TUTOR, Persona, chosen_persona, student_step
@@ -58,6 +59,16 @@ def chosen_reward() -> str:
     return parser.parse_known_args()[0].reward
 
 
+# what doing a key step is worth in utility_key, the solved bonus for earlier runs
+KEY_CREDIT = 1.0
+
+
+def chosen_key_credit() -> float:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--key-credit", type=float, default=KEY_CREDIT)
+    return parser.parse_known_args()[0].key_credit
+
+
 def importance(step: dict) -> float:
     # importance score from 0 to 10 when there is one, otherwise key steps count as 10
     if step.get("importance") is not None:
@@ -82,6 +93,8 @@ class _State:
     reward: str
     horizon: int
     measure_learning: bool
+    key_credit: float
+    hint_model: str | None
     work: list[tuple[str, str]] = field(default_factory=list)
     next_index: int = 0
     consecutive_failures: int = 0
@@ -98,6 +111,9 @@ class _State:
     student_steps: int = 0
     student_key_steps: int = 0
     misses: int = 0
+    hints: int = 0
+    # hints that gave the step away and were swapped for a plain one
+    plain_hints: int = 0
     frustration: float = 0.0
     truncated: bool = False
     learning: float = 0.0
@@ -115,6 +131,7 @@ class LLMTutorEnv:
         scoring: Scoring | None = None,
         measure_learning: bool = False,
         reward: str | None = None,
+        key_credit: float | None = None,
     ) -> LLMTutorEnv:
         if not problem.get("steps"):
             raise ValueError("A tutoring problem needs at least one solution step")
@@ -130,6 +147,8 @@ class LLMTutorEnv:
             reward=reward or chosen_reward(),
             horizon=3 * len(problem["steps"]) + 3,
             measure_learning=measure_learning,
+            key_credit=chosen_key_credit() if key_credit is None else key_credit,
+            hint_model=chosen_hint_model(),
         )
         return self
 
@@ -191,7 +210,22 @@ class LLMTutorEnv:
             s.last_try = None
             event.update(text=reference)
         else:
-            attempt = student_step(s.persona, s.problem, s.work, s.last_try, s.trial)
+            # a retry gets a hint that is stronger after each miss
+            hint = None
+            if s.hint_model and s.last_try is not None:
+                hint, plain = write_hint(
+                    s.hint_model,
+                    s.problem,
+                    s.work,
+                    reference,
+                    s.last_try,
+                    s.consecutive_failures,
+                    s.trial,
+                )
+                s.hints += 1
+                s.plain_hints += plain
+                event.update(hint=hint)
+            attempt = student_step(s.persona, s.problem, s.work, s.last_try, s.trial, hint)
             remaining = self.steps[s.next_index :]
             verdict = judge(s.problem, s.work, remaining, attempt, s.trial)
             correct, covered = verdict.correct, verdict.covered
@@ -233,7 +267,7 @@ class LLMTutorEnv:
         tutor = 1.0 - s.label_cost
         # extra credit for the share of key steps the student did
         keys = sum(importance(step) > 0 for step in s.problem["steps"])
-        utility_key = utility + c.solved_bonus * (s.student_key_steps / keys if keys else 0.0)
+        utility_key = utility + s.key_credit * (s.student_key_steps / keys if keys else 0.0)
         scores = {
             "utility": utility,
             "utility_key": utility_key,
@@ -254,6 +288,8 @@ class LLMTutorEnv:
             "plays": s.plays,
             "play_cost": s.play_cost,
             "misses": s.misses,
+            "hints": s.hints,
+            "plain_hints": s.plain_hints,
             "frustration": s.frustration,
             "decisions": s.decisions,
             "truncated": s.truncated,

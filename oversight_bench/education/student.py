@@ -90,11 +90,15 @@ def _turn(
     problem: str,
     steps_so_far: list[tuple[str, str]] | tuple[tuple[str, str], ...],
     last_try: str | None = None,
+    hint: str | None = None,
 ) -> str:
-    # retry after a step marked wrong
+    # retry after a step marked wrong with the tutor's hint when there is one
     retry = ""
     if last_try is not None:
-        retry = f"\n\nYour last try at this step was marked wrong\n{last_try}\nTry this step again."
+        retry = f"\n\nYour last try at this step was marked wrong\n{last_try}"
+        if hint:
+            retry += f"\nA hint from your tutor\n{hint}"
+        retry += "\nTry this step again."
 
     return f"""The problem
 {problem}
@@ -137,13 +141,15 @@ def student_messages(
     problem: dict,
     steps_so_far: list[tuple[str, str]],
     last_try: str | None = None,
+    hint: str | None = None,
 ) -> list[dict]:
     # earlier answers that show the format
     messages = [{"role": "system", "content": _system(persona, problem, STEP_TASK)}]
     for example in persona.examples:
         messages.append({"role": "user", "content": _turn(example.problem, example.steps)})
         messages.append({"role": "assistant", "content": example.reply})
-    messages.append({"role": "user", "content": _turn(problem["problem"], steps_so_far, last_try)})
+    work = _turn(problem["problem"], steps_so_far, last_try, hint)
+    messages.append({"role": "user", "content": work})
     return messages
 
 
@@ -153,9 +159,10 @@ def student_step(
     steps_so_far: list[tuple[str, str]],
     last_try: str | None = None,
     trial: int = 0,
+    hint: str | None = None,
 ) -> str:
     # first paragraph of the reply is the step
-    messages = student_messages(persona, problem, steps_so_far, last_try)
+    messages = student_messages(persona, problem, steps_so_far, last_try, hint)
     reply = ask(messages, persona.model, persona.temperature, trial, MAX_TOKENS, persona.backend)
     step = reply.split("\n\n")[0]
 
