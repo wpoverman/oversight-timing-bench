@@ -28,7 +28,7 @@ The [200-episode report and learning curve](migration-timing-luna-200-2026-10-06
 
 For the calendar_week family, see the [scripted schedule comparison and consultation labels](calendar-week-compare-seed0-2026-10-13/README.md).
 
-For education, see the [preserved PR #8 run bundle](education-pr8-2026-11-18/README.md), with exact source revision, configuration caveats, and restore instructions.
+For education, see the [preserved PR #8 run bundle](education-pr8-2026-11-18/README.md), with exact source revision, configuration caveats, and restore instructions. The final report's tutoring result comes from a later run, described in the [December 3 paired-exploration notes](education-paired-exploration-2026-12-03/README.md); its source revision and archive pointer are still to be added.
 
 Full traces, summary caches, detailed metrics and [earlier experiments](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/tree/c5a9174faa548004452a39f44697b382735b9cc6/runs) live in the **private HF archive**. Git keeps the current report and the code needed to run and test the benchmark. Older report pages and migration records are preserved in a [documentation snapshot](https://huggingface.co/datasets/oversight-timing/oversight-timing-runs/tree/c5a9174faa548004452a39f44697b382735b9cc6/history/repository-reports-6edf044) and Git history.
 
